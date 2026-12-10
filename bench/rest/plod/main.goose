@@ -55,7 +55,7 @@
 import std;
 import os;
 import json;
-import http from "github.com/kaitk/goose-http@v0.5.22";
+import http from "github.com/kaitk/goose-http@v0.5.23";
 import plod from "../../../";
 import http.bench.rest.goose.app;
 // app.goose's templates use the store, which app.goose can't import itself

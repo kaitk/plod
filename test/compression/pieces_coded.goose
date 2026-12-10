@@ -2,7 +2,7 @@
 // piece flushed in a chunk of its own, every encoder back after, and one
 // entry reused by each response in turn.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.22";
+import http from "github.com/kaitk/goose-http@v0.5.23";
 import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import plod from "../../";
 import plod.compression;

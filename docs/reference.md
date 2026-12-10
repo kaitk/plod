@@ -149,7 +149,7 @@ use them, declare goose-tls in the root file at the reference goose-http's `tls.
 names, import the module, and give each worker goose-http's `http::TlsServer`:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.22";
+import http from "github.com/kaitk/goose-http@v0.5.23";
 import tls from "github.com/kaitk/goose-tls@v0.0.7";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.tls;
@@ -306,7 +306,7 @@ the root file at the tag goose-http's `compression.goose` names, and import the
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.22";
+import http from "github.com/kaitk/goose-http@v0.5.23";
 import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.compression;
@@ -487,7 +487,7 @@ them, declare goose-hash in the root file at the tag `jwt.goose` names, and impo
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.22";
+import http from "github.com/kaitk/goose-http@v0.5.23";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.jwt;
@@ -951,7 +951,7 @@ goose-hash in the root file at the tag goose-http's `websocket.goose` names, imp
 module, and keep the connection's `http::WebSocket` in the request state:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.22";
+import http from "github.com/kaitk/goose-http@v0.5.23";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.websocket;
