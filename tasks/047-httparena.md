@@ -13,14 +13,29 @@ less its pool's hand-overs ("Bounding production-stack's memory", below). What a
 of the pull request found, and what it leaves to do, is under "The pull request",
 below.
 
-The entry imports Plod `v0.5.11`, goose-http `v0.5.16`, and goose-postgres `v0.0.10`
-(2026-10-30), the security review's fixes, which the merged pull request predates. Its
-image builds, and `validate.sh` at HttpArena's `25f5f411d` (`main`, 2026-10-30) passes,
-146 checks, h3 and production-stack included, under Docker Desktop on an M1 Pro. No pull
-request from the fork's `plod` is open, so `bench/httparena-submit.sh` would start
-`plod` again from HttpArena's `main`; left to send the update: run it, force-push the
-fork's `plod`, open the pull request (asked for first), and ask for a `--save` run once
-the branch holds `main`'s latest commit ("The pull request", below).
+The entry imports Plod `v0.5.14`, goose-http `v0.5.22`, goose-postgres `v0.0.11`,
+goose-tls `v0.0.7`, goose-hash `v0.0.5`, and goose-compress `v0.1.5`, and builds with
+Goose `v2026.6` (2026-12-10). `meta.json` drops `latency-500k-8cpu`, which HttpArena
+retired. At HttpArena's `58f6174` (`main`, 2026-12-10), under Docker Desktop 29.9.3 on
+an M1 Pro (10 CPUs, 8 GB VM), with `VALIDATE_TIMEOUT=1800`, since the image's build alone
+took about 450 s of the default 800 under the machine's load:
+
+- `validate.sh` passes, 146 checks, h3 and production-stack included.
+- The compliance suites, which the entry doesn't subscribe to (`spec` in `meta.json`),
+  run locally with `spec` set to `h3` and `ws`: ws 244 of 244; h3 72 of 85, failing
+  13 checks that expect an error code for malformed QUIC, HTTP/3, or QPACK input, such
+  as `H3_MESSAGE_ERROR` without the mandatory pseudo-headers. `h1` and `h2` need a
+  `/spec` route the entry hasn't got. On arm64, h3spec's image runs only when built
+  for `linux/amd64`.
+- The resilience suite, which the entry doesn't opt into, ran 15 of its 41 attacks,
+  forced from the command line with 16,000 connections, before it was stopped: through
+  `window-stall`, every one left the server running, with no OOM kill. Docker Desktop
+  gives the suite no peak memory.
+
+Left: the other 26 attacks, from `window-stall` on; a baseline of every profile the
+entry runs; then the pull request from the fork's `plod-v0.5.14` (`f404148`, the entry
+on HttpArena's `58f6174`), which isn't opened yet, and a `--save` run once the branch
+holds `main`'s latest commit ("The pull request", below).
 
 This task is the master plan: which profiles the entry can run, what each one needs, and
 which repository builds it. The protocol and database work happens in those
