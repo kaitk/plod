@@ -32,9 +32,47 @@ took about 450 s of the default 800 under the machine's load:
   `window-stall`, every one left the server running, with no OOM kill. Docker Desktop
   gives the suite no peak memory.
 
-Left: the other 26 attacks, from `window-stall` on; a baseline of every profile the
-entry runs; then the pull request from the fork's `plod-v0.5.14` (`f404148`, the entry
-on HttpArena's `58f6174`), which isn't opened yet, and a `--save` run once the branch
+Plod `v0.5.15` and goose-http `v0.5.23` replaced Plod `v0.5.14` and goose-http
+`v0.5.22` in the entry later that day (`1ce1bee3`; the fork's `plod-v0.5.15`,
+`04ce749e0`, is the entry on HttpArena's `58f6174`). The results above are
+`v0.5.14`'s. The HttpArena runs then moved from the M1 Pro to the desktop, Tiamat
+(2026-12-10); none of the runs below had started on the Mac.
+
+To run on the desktop, on the `v0.5.15` entry, through WSL2 and the harness container
+as `bench/README.md` describes ("In WSL under Docker Desktop"), with Plod's `main`
+checked out and `HTTPARENA_COMMIT=58f61745bfe5c323cc6841f27b8518f017951686`:
+
+1. The resilience suite's other 26 attacks: `window-stall slow-read large-upload
+   keepalive-hoard content-length-prealloc expect-100-continue chunk-size-overflow
+   trailer-flood chunk-extension-flood tiny-chunk-flood header-bomb header-count-flood
+   duplicate-header-merge pipelining-flood decomp-codec-bypass qvalue-cpu-bomb
+   cookie-flood percent-decode-quadratic range-bomb json-bignum ws-giant-frame
+   ws-fragment-bomb ws-deflate-bomb ws-pong-flood tls-handshake-flood dheat`. Whether
+   to repeat the first 15 on `v0.5.15` is open. `bench/httparena.sh` has no
+   resilience command: it prepares the checkout under `CACHE` on any call, so call it
+   (any unknown command prints its usage after preparing), then in that checkout run
+   `./scripts/resilience.sh plod ATTACK...` in the harness container, with
+   `SKIP_TUNE=true` and `RES_CONNS`, `RES_H2_CONNS`, and `RES_DECOMP_CONNS` at 16000,
+   as the first 15 ran. Record each verdict, liveness, and recovery from
+   `results/resilience/`; whether WSL's Docker Desktop reports peak memory, which the
+   Mac's didn't, is unknown.
+2. A baseline of every profile in `meta.json` (23): `FRAMEWORKS=plod PROFILES="..."
+   bench/httparena.sh run`, the server on `SERVER_CPUS` 0-3 and the load on
+   `LOAD_CPUS` 4-15, the script's defaults on the desktop's 16 CPUs. async-db's split
+   needs `DB_SERVER_CPUS`, `DB_LOADGEN_CPUS`, and `DB_POSTGRES_CPUS` too: the
+   harness's defaults name CPUs up to 127, and on a smaller machine it leaves the
+   load generator and Postgres unpinned. No split for 16 CPUs has been chosen or
+   tried; `0-3`, `8-15`, and `4-7` is a start. The gateway profiles take their
+   cpusets from the variables `bench/README.md` lists.
+
+Each needs on any Docker Desktop: the harness in its container, `SKIP_TUNE` (the
+script sets it; the harness's tuning restarts Docker), and a `CACHE` of the run's own,
+so the checkout it resets isn't one another agent is using. On the Mac the plan was
+`SERVER_CPUS=0-3 LOAD_CPUS=4-9`, `VALIDATE_TIMEOUT=1800` for a validation, and one
+heavy job at a time, since parallel builds ran the 8 GB VM out of memory.
+
+Left after those: the pull request from the fork's `plod-v0.5.15` (`04ce749e0`, the
+entry on HttpArena's `58f6174`), which isn't opened yet, and a `--save` run once the branch
 holds `main`'s latest commit ("The pull request", below).
 
 This task is the master plan: which profiles the entry can run, what each one needs, and
