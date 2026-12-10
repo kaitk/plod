@@ -50,12 +50,12 @@ functions:
 ## Workers and `main`
 
 A program's root file declares both packages, goose-http at the reference that its
-Plod imports. The latest Plod release, `v0.5.13`, and the goose-http tag it
-imports, `v0.5.20`, build with Goose `v2026.4`:
+Plod imports. The latest Plod release, `v0.5.14`, and the goose-http tag it
+imports, `v0.5.22`, build with Goose `v2026.6`:
 
 ```text
-import http from "github.com/kaitk/goose-http@v0.5.20";
-import plod from "github.com/kaitk/plod@v0.5.13";
+import http from "github.com/kaitk/goose-http@v0.5.22";
+import plod from "github.com/kaitk/plod@v0.5.14";
 ```
 
 This tutorial tracks the libraries' `main` branches until their next releases. Its

@@ -3,6 +3,20 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.14 (2026-12-10)
+
+goose-http `v0.5.22` and Goose `v2026.6`. goose-compress `v0.1.5`; `plod.websocket`
+and `plod.jwt` declare goose-hash `v0.0.5`, and `plod.tls` and `plod.h3` goose-tls
+`v0.0.7`. No breaking changes in the API; a program needs Goose `v2026.5` or later, as
+goose-http `v0.5.21` does.
+
+Changed:
+
+- Goose `v2026.6`, from `v2026.4`.
+- goose-http `v0.5.22`, from `v0.5.20`: the WebSocket client's masks and HTTP/3's
+  connection IDs come from the OS's random bytes, and an exchange that waits when its
+  worker has no timer free keeps waiting until its `TIMEOUT` comes.
+
 ## v0.5.13 (2026-11-14)
 
 goose-http `v0.5.20` and Goose `v2026.4`. goose-compress `v0.1.4`; `plod.websocket`
