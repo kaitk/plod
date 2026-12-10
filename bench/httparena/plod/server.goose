@@ -3,11 +3,11 @@
 // on the host network, the entry's own container can hold 8080 meanwhile.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.5.22";
+import http from "github.com/kaitk/goose-http@v0.5.23";
 import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import pg from "github.com/kaitk/goose-postgres@v0.0.11";
-import plod from "github.com/kaitk/plod@v0.5.14";
+import plod from "github.com/kaitk/plod@v0.5.15";
 import app;
 
 thread_fn worker(cfg: http::Config) {
