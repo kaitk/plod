@@ -19,23 +19,23 @@
 # Run directly, it prints the compiler's path, downloading it if needed:
 #   GOOSE=$(scripts/goose.sh)
 
-goose_release=v2026.4
+goose_release=v2026.6
 goose_commit=
 
 goose_fetch() {
     case ${GOOSE_ASSET:-$(uname -s)-$(uname -m)} in
     linux-x64 | Linux-x86_64)
         asset=linux-x64
-        sum=559ad7572df89fcd1273512d8679528bcdf876c252ec1f31608d3808b24125b3 ;;
+        sum=76a4b32b72f8af6e2dbe117a7bcb39318a95781c1f0292e27bc946a83702640b ;;
     macos-arm64 | Darwin-arm64)
         asset=macos-arm64
-        sum=8ef0b5a864a719bd095b8376bed069d0edc77a0ce8f3cb9d59fdf87291a3a922 ;;
+        sum=5630064dfe42fab06e43f198e3a37586cf7bdb66e75b3a0ba72c23c0ee1b0452 ;;
     macos-x64 | Darwin-x86_64)
         asset=macos-x64
-        sum=471beefd5787ff96b68c1a059ac4de0973a86a540efda9f2b084b540b5d73db0 ;;
+        sum=142fe45993e7d856431daf7d39fb89b9ab3f686433d08a5d9903990e388ab359 ;;
     windows-x64 | MINGW*-x86_64 | MSYS*-x86_64 | CYGWIN*-x86_64)
         asset=windows-x64
-        sum=87ceb0ff2394e0ac4154b6c6b865c084cadbf236558cc956b114f37d6e619cdb ;;
+        sum=dd1d8aa6020809e148a6b9161fa16e0d7cfce309e3859108908253b742d46d0d ;;
     *) return 2 ;;
     esac
     name=goose-$goose_release-$asset

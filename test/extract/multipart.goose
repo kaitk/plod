@@ -60,7 +60,7 @@ fn main() {
         let none, nf, nk, found = plod::file_part(cx, "none");
         str(data, "|", filename.len, "|", kind, "|", has, "|", found)
     }), "wild goose|0|application/octet-stream|true|false");
-    expect::same(expect::body_of(says_of(TYPE, b) { cx => let v, has = plod::part(cx, "after"); v }), "last");
+    expect::same(expect::body_of(says_of(TYPE, b) { cx => let v, has = plod::part(cx, "after"); str(v) }), "last");
     expect::same(expect::body_of(says_of(TYPE, b) { cx => let v, has = plod::part_int(cx, "name"); v }),
                  bad("name: integer"));
     expect::same(expect::body_of(says_of(TYPE, b) { cx => let v, has = plod::part_bool(cx, "n"); v }),
@@ -68,7 +68,7 @@ fn main() {
     expect::same(expect::body_of(says_of(TYPE, b) { cx =>
         let v, has = plod::part(cx, "none");
         plod::require(cx, "none", has);
-        v
+        str(v)
     }), bad("none: required"));
 
     // A quoted boundary, and the body starting at its first delimiter.
@@ -78,12 +78,12 @@ fn main() {
     expect::same(expect::body_of(says_of(quoted, q) { cx => let v, has = plod::part_int(cx, "a"); v }), "1");
 
     // Another media type, or no usable boundary: 415.
-    let wrong = says_of("Content-Type: application/x-www-form-urlencoded\r\n", "a=1") { cx => let v, has = plod::part(cx, "a"); v };
+    let wrong = says_of("Content-Type: application/x-www-form-urlencoded\r\n", "a=1") { cx => let v, has = plod::part(cx, "a"); str(v) };
     expect::same(wrong, str("HTTP/1.1 415 Unsupported Media Type\r\nContent-Type: application/json\r\nContent-Length: 34\r\n\r\n",
                             "{\"error\":\"unsupported_media_type\"}"));
     for t in ["", "Content-Type: multipart/form-data\r\n", "Content-Type: multipart/form-data; boundary=\r\n",
               "Content-Type: multipart/form-data; boundary=a\"b\r\n"] {
-        expect::same(expect::status_of(says_of(t, q) { cx => let v, has = plod::part(cx, "a"); v }),
+        expect::same(expect::status_of(says_of(t, q) { cx => let v, has = plod::part(cx, "a"); str(v) }),
                      "HTTP/1.1 415 Unsupported Media Type");
     }
 
@@ -96,14 +96,14 @@ fn main() {
         "--XyZ\r\nContent-Type: text/plain\r\n\r\n1\r\n--XyZ--\r\n",                    // no Content-Disposition
     ];
     for m in bodies {
-        let out = says_of(TYPE, m) { cx => let v, has = plod::part(cx, "a"); v };
+        let out = says_of(TYPE, m) { cx => let v, has = plod::part(cx, "a"); str(v) };
         expect::same(expect::status_of(out), "HTTP/1.1 400 Bad Request");
         expect::same(expect::body_of(out), bad("body: multipart"));
     }
     // A part found before the damage is read; the rest isn't.
     var early = field("a", "1");
     early.append("--XyZ\r\nbroken");
-    expect::same(expect::body_of(says_of(TYPE, early) { cx => let v, has = plod::part(cx, "a"); v }), "1");
+    expect::same(expect::body_of(says_of(TYPE, early) { cx => let v, has = plod::part(cx, "a"); str(v) }), "1");
 
     // A body past the read buffer is gathered, and the route runs again.
     var long = str("--XyZ\r\nContent-Disposition: form-data; name=\"pad\"\r\n\r\n");
@@ -115,7 +115,7 @@ fn main() {
     expect::same(expect::body_of(says_of(TYPE, long) { cx =>
         runs++;
         let v, has = plod::part(cx, "name");
-        v
+        str(v)
     }), "last");
     assert(runs == 2);
     print("multipart fields: ok");

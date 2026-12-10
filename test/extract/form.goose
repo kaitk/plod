@@ -29,20 +29,20 @@ fn main() {
                  bad("bad: integer"));
     expect::same(expect::body_of(form_says(FORM, b) { cx => let v, has = plod::form_bool(cx, "n"); v }),
                  bad("n: boolean"));
-    expect::same(expect::body_of(form_says(FORM, b) { cx => let v, has = plod::form(cx, "esc"); v }),
+    expect::same(expect::body_of(form_says(FORM, b) { cx => let v, has = plod::form(cx, "esc"); str(v) }),
                  bad("esc: encoding"));
     expect::same(expect::body_of(form_says(FORM, b) { cx =>
         let v, has = plod::form(cx, "none");
         plod::require(cx, "none", has);
-        v
+        str(v)
     }), bad("none: required"));
     expect::same(expect::body_of(form_says("Content-Type: application/x-www-form-urlencoded\r\n", "a=1") { cx =>
         let v, has = plod::form_int(cx, "a"); v
     }), "1");
-    let out = form_says("Content-Type: application/json\r\n", "a=1") { cx => let v, has = plod::form(cx, "a"); v };
+    let out = form_says("Content-Type: application/json\r\n", "a=1") { cx => let v, has = plod::form(cx, "a"); str(v) };
     expect::same(out, str("HTTP/1.1 415 Unsupported Media Type\r\nContent-Type: application/json\r\nContent-Length: 34\r\n\r\n",
                           "{\"error\":\"unsupported_media_type\"}"));
-    expect::same(expect::status_of(form_says("", "a=1") { cx => let v, has = plod::form(cx, "a"); v }),
+    expect::same(expect::status_of(form_says("", "a=1") { cx => let v, has = plod::form(cx, "a"); str(v) }),
                  "HTTP/1.1 415 Unsupported Media Type");
     // A body past the read buffer is gathered, and the route runs again.
     var long = str("pad=");
@@ -52,7 +52,7 @@ fn main() {
     expect::same(expect::body_of(form_says(FORM, long) { cx =>
         runs++;
         let v, has = plod::form(cx, "name");
-        v
+        str(v)
     }), "last");
     assert(runs == 2);
     print("form fields: ok");

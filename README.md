@@ -94,7 +94,7 @@ Plod and its optional modules use these Goose packages, each in a repository of 
 
 ## Quick start
 
-Install Goose [`v2026.3`](https://github.com/aardappel/goose/releases/tag/v2026.3): unpack
+Install Goose [`v2026.6`](https://github.com/aardappel/goose/releases/tag/v2026.6): unpack
 the archive for your platform and put its directory on `PATH`
 ([Goose's install notes](https://github.com/aardappel/goose#install-a-release)). Building
 a program also needs a C compiler and, on Linux, liburing:
