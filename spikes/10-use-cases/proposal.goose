@@ -6,7 +6,7 @@
 namespace spike10;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.21";
+import http from "github.com/kaitk/goose-http@v0.5.22";
 import plod;
 
 // The tag of a reply that says the job failed, and holds a Refusal: the

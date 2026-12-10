@@ -1,5 +1,5 @@
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.21";
+import http from "github.com/kaitk/goose-http@v0.5.22";
 import plod from "../../";
 import expect from "../";
 import common;
