@@ -2,7 +2,7 @@
 // not_implemented in Plod's error shape, nothing promised from the
 // gather pool, and no later call.
 import std;
-import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+import http from "github.com/kaitk/goose-http@v0.6.0";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "../../";
 import plod.websocket;

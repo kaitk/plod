@@ -2,7 +2,7 @@
 // router where there is none. goose check refuses the first; README.md has
 // each refusal, found by removing the ones before it.
 import std;
-import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+import http from "github.com/kaitk/goose-http@v0.6.0";
 import plod from "../../";
 import .api_gen;
 import .app;

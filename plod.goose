@@ -2,12 +2,12 @@
 // program declares both packages in its root file, goose-http at the
 // reference this file imports it at, a release tag or a commit:
 //
-//   import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+//   import http from "github.com/kaitk/goose-http@v0.6.0";
 //   import plod from "github.com/kaitk/plod@<commit>";
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+import http from "github.com/kaitk/goose-http@v0.6.0";
 import .check;
 import .runtime;
 import .extract;

@@ -1,7 +1,7 @@
 // error: expected a value of type plod::Jobs<Reports>, got plod::Jobs<Writes>
 // wrong_jobs.goose's lane, opened with a value each thread takes too.
 import std;
-import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+import http from "github.com/kaitk/goose-http@v0.6.0";
 import plod from "../../";
 enum Writes { Create { project: i64 } }
 enum Reports { Totals { project: i64 } }

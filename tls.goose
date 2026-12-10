@@ -3,14 +3,14 @@
 // needs goose-tls, which its root file declares at the reference goose-http's
 // tls.goose names:
 //
-//   import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+//   import http from "github.com/kaitk/goose-http@v0.6.0";
 //   import tls from "github.com/kaitk/goose-tls@v0.0.7";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.tls;
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+import http from "github.com/kaitk/goose-http@v0.6.0";
 import tls from "github.com/kaitk/goose-tls@v0.0.7";
 import http.tls;
 

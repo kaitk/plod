@@ -22,7 +22,7 @@
 //   TOKEN    the bearer token the writes need, secret by default
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
+import http from "github.com/kaitk/goose-http@v0.6.0";
 import plod from "../../";
 import .api_gen;
 import .app;
