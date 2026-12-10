@@ -64,6 +64,9 @@ pass their tests on arm64 Linux. It provides:
   ([reference](docs/reference.md#2-middleware)).
 - **WebSocket and HTTPS**, in optional modules: TLS 1.3, with h2 or HTTP/1.1 by ALPN
   ([reference](docs/reference.md#13-https)).
+- **Protocol Buffers**, in an optional module: the binary wire format, read into your
+  own types without allocating, and written
+  ([reference](docs/reference.md#7-protocol-buffers)).
 - **OpenAPI 3.1 in**: types, readers, writers, and a router
   ([generator](docs/generator.md)).
 - **Testing** with `plod::serve_one`, without a socket

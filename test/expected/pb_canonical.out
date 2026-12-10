@@ -1,0 +1,20 @@
+int32 150: 08 96 01
+string testing: 12 07 74 65 73 74 69 6e 67
+message: 1a 03 08 96 01
+packed: 32 06 03 8e 02 9e a7 05
+int32 -2: 08 fe ff ff ff ff ff ff ff ff 01
+sint32 -2: 08 03
+sint64 2^31-1: 08 fe ff ff ff 0f
+sint64 -2^31: 08 ff ff ff ff 0f
+fixed: 0d 01 00 00 00 11 ff ff ff ff ff ff ff ff 1d 00 00 80 3f 21 00 00 00 00 00 00 f0 3f
+bool, enum, empty bytes: 08 01 10 02 1a 00
+field 2^29-1: f8 ff ff ff 0f 01
+lengths: 127 in one byte, 128 in two
+SumRequest: 08 01 10 02
+SumRequest read: a=1 b=2
+1: 150
+2: testing
+3.1: 150
+6: 3
+6: 270
+6: 86942

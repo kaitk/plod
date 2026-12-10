@@ -1,8 +1,9 @@
 # Reference
 
-Plod's middleware, extractors, errors, and test helper: what each call does, what
-it gives, and what it answers when it fails. The [tutorial](tutorial/README.md) introduces them
-in order, and the [generator reference](generator.md) covers what `plod gen` writes.
+Plod's middleware, extractors, errors, test helper, and Protocol Buffers codec: what
+each call does, what it gives, and what it answers when it fails. The
+[tutorial](tutorial/README.md) introduces them in order, and the
+[generator reference](generator.md) covers what `plod gen` writes.
 
 ## 1. Context and routes
 
@@ -1149,3 +1150,113 @@ gets `http::CLOSED`, as for a client that goes. A paused route gets each `Wake` 
 and the end of the response after it. No thread runs and no time passes, so a reply
 that comes late, or a client that goes while its job waits, is tested over HTTP
 ([tutorial](tutorial/16-testing.md)).
+
+## 7. Protocol Buffers
+
+The module `plod.protobuf`, which `plod` doesn't import, reads and writes Protocol
+Buffers' [binary wire format](https://protobuf.dev/programming-guides/encoding/). A
+message's reader and writer are functions of the program's, one call per field, as a
+JSON reader is with `json::each_member`. The reader hands each field's number to a
+block, which reads the value with the call for the field's type into the program's own
+struct and arrays:
+
+```rust
+import http from "github.com/kaitk/goose-http@v0.6.0";
+import plod from "github.com/kaitk/plod@<tag>";
+import plod.protobuf;
+
+// message Point { int32 x = 1; int32 y = 2; }
+// message Path { string name = 1; repeated Point points = 2; repeated sint32 deltas = 3; }
+struct Point { x: i32 = 0, y: i32 = 0 }
+
+fn read_point(r: plod::PbReader&) -> Point {
+    var p = Point { .. };
+    plod::pb_message(r) { n =>
+        match n {
+            1 => { p.x = plod::pb_int32(r); },
+            2 => { p.y = plod::pb_int32(r); },
+            _ => {},
+        }
+    };
+    return p;
+}
+
+// The name, with the points and deltas pushed. The caller makes the reader,
+// pb_reader(body), and checks r.error after.
+fn read_path(r: plod::PbReader&, points: Point[>..]&, deltas: i32[>..]&) -> const u8[:] {
+    var name = plod::pb_none(r);
+    plod::pb_fields(r) { n =>
+        match n {
+            1 => { name = plod::pb_string(r); },
+            2 => { points.push(read_point(r)); },
+            3 => plod::pb_packed(r) { deltas.push(plod::pb_sint32(r)); },
+            _ => {},
+        }
+    };
+    return name;
+}
+
+fn write_path(out: u8[>..]&, name: const u8[:], points: const Point[:], deltas: const i32[:]) {
+    if name.len > 0 { plod::pb_put_string(out, 1, name); }
+    for &p in points {
+        plod::pb_put_message(out, 2) {
+            if p.x != 0 { plod::pb_put_int32(out, 1, p.x); }
+            if p.y != 0 { plod::pb_put_int32(out, 2, p.y); }
+        };
+    }
+    plod::pb_put_packed_sint32(out, 3, deltas);
+}
+```
+
+Reading:
+
+| Call | Does |
+|---|---|
+| `plod::pb_reader(bytes)` | A `plod::PbReader` over a message's bytes |
+| `plod::pb_fields(r) { n => ... }` | Runs the block for each field, in the order they come, with its field number, an `i32`. The block reads the value, or reads nothing and it's skipped: so is a field the block doesn't know |
+| `plod::pb_message(r) { n => ... }` | The same, for the nested message that is the field's value |
+| `plod::pb_packed(r) { ... }` | For a repeated scalar field: runs the block once for a value sent on its own, and once for each value of a packed run. The block reads one element |
+| `plod::pb_int32`, `pb_int64`, `pb_uint32`, `pb_uint64`, `pb_sint32`, `pb_sint64`, `pb_bool`, `pb_enum` | A varint field's value; `sint` types are ZigZag-decoded, and `pb_enum` gives the number, an `i32` that the program maps to its own enum |
+| `plod::pb_fixed32`, `pb_sfixed32`, `pb_float` | A 32-bit field's value |
+| `plod::pb_fixed64`, `pb_sfixed64`, `pb_double` | A 64-bit field's value |
+| `plod::pb_bytes`, `pb_string` | A length-delimited field's value, as a slice of the message's bytes; a string must be UTF-8 |
+| `plod::pb_none(r)` | An empty slice, to start a variable that `pb_string` or `pb_bytes` assigns later: a variable keeps the root of the slice it's bound to first |
+| `plod::pb_error_text(r)` | The error as text, `protobuf: <what> at byte <n>` |
+
+Reading allocates nothing: values are returned, strings and bytes are slices of the
+message's bytes, and nested and repeated fields go through blocks into the program's
+storage. A singular field that comes twice is read twice, so the last value counts, as
+protobuf has it. A message read into the same struct each time it comes is merged, as
+protobuf merges it.
+
+The first malformed value ends the reading: `r.error` names it and `r.error_at` holds
+the byte where it is, every read after it returns zero or an empty slice, and every
+loop ends. A program checks `r.error.len == 0` once at the end:
+
+| `r.error` | For |
+|---|---|
+| `truncated varint` | A varint that runs past the end of its message |
+| `varint too long` | A varint of more than 10 bytes, or more than 64 bits |
+| `length past the end` | A length-delimited value, a nested message, or a packed run longer than what holds it |
+| `truncated value` | A 32-bit or 64-bit value past the end of its message |
+| `invalid wire type` | Wire type 3, 4, 6, or 7. Groups, 3 and 4, are refused: proto3 dropped them |
+| `field number 0` | A tag with field number 0 |
+| `field number too large` | A field number past 2^29 - 1 |
+| `wrong wire type` | A value read with the call for another wire type, such as `pb_int32` on a string, or read twice |
+| `string not UTF-8` | `pb_string` on bytes that aren't UTF-8 |
+| `packed element not read` | A `pb_packed` block that read nothing |
+
+Writing appends to a `u8[>..]`:
+
+| Call | Appends |
+|---|---|
+| `plod::pb_put_int32(out, field, v)`, and the same for every scalar type, `pb_put_string`, and `pb_put_bytes` | The field, its tag, and its value |
+| `plod::pb_put_message(out, field) { ... }` | A nested message: the block appends its fields, and their length goes in front of them |
+| `plod::pb_put_packed_int32(out, field, values)`, and the same for every scalar type | A repeated scalar field as one packed run, or nothing for no values |
+
+A writer writes what it's given. A proto3 field without `optional` leaves out its
+default value, 0, `false`, or empty, so the message's writer checks it, as
+`write_path` does. A field number is 1 to 2^29 - 1.
+
+Not supported: groups, and reading a `.proto` file. A message's reader and writer
+are written by hand, one line per field.

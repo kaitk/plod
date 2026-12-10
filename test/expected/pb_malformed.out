@@ -1,0 +1,29 @@
+truncated tag: protobuf: truncated varint at byte 2
+truncated varint: protobuf: truncated varint at byte 1
+no value: protobuf: truncated varint at byte 1
+varint too long: protobuf: varint too long at byte 1
+varint of 11 bytes: protobuf: varint too long at byte 1
+length past the end: protobuf: length past the end at byte 1
+length of 2^64-1: protobuf: length past the end at byte 1
+unknown field's length: protobuf: length past the end at byte 2
+length past a nested message: protobuf: length past the end at byte 3
+truncated fixed32: protobuf: truncated value at byte 1
+truncated unknown fixed64: protobuf: truncated value at byte 1
+wire type 3 (group start): protobuf: invalid wire type at byte 0
+wire type 4 (group end): protobuf: invalid wire type at byte 0
+wire type 6: protobuf: invalid wire type at byte 2
+wire type 7: protobuf: invalid wire type at byte 0
+tag 0: protobuf: field number 0 at byte 0
+field 0, length-delimited: protobuf: field number 0 at byte 0
+field 2^29: protobuf: field number too large at byte 0
+tag past 32 bits: protobuf: field number too large at byte 0
+wrong wire type: protobuf: wrong wire type at byte 1
+wrong wire type, nested: protobuf: wrong wire type at byte 3
+a message as a varint: protobuf: wrong wire type at byte 1
+string not UTF-8: protobuf: string not UTF-8 at byte 4
+truncated packed varint: protobuf: truncated varint at byte 3
+truncated packed fixed32: protobuf: truncated value at byte 2
+packed run past the end: protobuf: length past the end at byte 1
+first kept: protobuf: string not UTF-8 at byte 2, fields seen 1, at 6 of 6
+a read after it: 0 0 protobuf: string not UTF-8 at byte 2
+block that reads nothing: protobuf: packed element not read at byte 2

@@ -1154,6 +1154,44 @@ before those in `generator.md` changes the generator's output, so it goes at the
 Rejected: a section named at each of the generator's hundred or so call sites, which
 says the same as the pointer in nearly every case.
 
+## Protocol Buffers
+
+Decided (2026-12-10): Plod bundles a Protocol Buffers codec, the module
+`plod.protobuf`, for a gRPC unary route to come. HttpArena's gRPC profile asks, in
+standard mode, for the language's standard gRPC library with its default
+configuration and no custom protobuf serialization. Its general rules allow a library
+the framework itself bundles, and forbid code written only to make a benchmark fast.
+Goose has no standard protobuf library, so the codec is general, as a library is: every
+wire type and scalar type, strings, bytes, nested messages, repeated fields packed and
+unpacked, unknown fields skipped, field numbers to 2^29 - 1, and an error for
+malformed input. Nothing in it knows any one message
+([reference](reference.md#7-protocol-buffers)).
+
+- **A runtime of calls, and a message's reader and writer by hand.** The reader hands
+  each field's number to a block, which reads the value with the call for its type, as
+  a JSON reader is written with `json::each_member`. A writer calls `pb_put_<type>` for
+  each field. A generator that writes both from a schema, as protobuf's own compilers
+  do, would call the same runtime.
+- **Nothing allocated to read.** Values are returned, strings and bytes are slices of
+  the message, and nested and repeated fields go through blocks into the program's
+  storage. A nested message's length is written after its body, and the body moves up
+  by the length's size, at most 5 bytes, so a writer needs neither a first pass to
+  size it nor a buffer of its own.
+- **Errors as `json::Reader` has them:** the first one is kept with its byte, and every
+  read after it stops. A value read with the call for another wire type is an error,
+  not a skipped field. Groups, wire types 3 and 4, which proto3 dropped, are refused.
+- **An optional module**, as `plod.jwt` is, so a program that doesn't import it compiles
+  none of it.
+
+Rejected for now: reading `.proto` files in the generator. The generator's input is
+OpenAPI, whose JSON Schema has no field numbers and no way to tell `int32` from
+`sint32` or `sfixed32`, and a `.proto` front end, with the counting pass that repeated
+fields need, since a struct's array can't grow once it's built, is a project of its
+own. A codec from a struct's fields through `const for`, as `plod::format_fields`
+writes JSON: `const for` v1 has no annotations, so field numbers would have to follow
+declaration order, and a field's type can't choose among the integer encodings. A
+package of its own: nothing outside Plod uses it yet.
+
 ## Spike results (2026-10-13)
 
 On Goose `a6249a4`, and again on `46356c2` with the same results except for spike 04, whose

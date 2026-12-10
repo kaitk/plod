@@ -3,6 +3,15 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Added:
+
+- `plod.protobuf`, a module `plod` doesn't import: Protocol Buffers' binary wire
+  format, every scalar type, strings, bytes, nested messages, and repeated fields,
+  read into the program's own types without allocating, and written to a buffer
+  ([reference](docs/reference.md#7-protocol-buffers)).
+
 ## v0.5.16 (2026-12-10)
 
 goose-http `v0.6.0` and Goose `v2026.6`. goose-compress `v0.1.5`; `plod.websocket`
