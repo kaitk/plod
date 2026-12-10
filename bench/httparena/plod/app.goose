@@ -16,6 +16,9 @@
 //   GET        /async-db?min=&max=&limit=
 //                                  the items priced min to max, at most limit,
 //                                  from Postgres at DATABASE_URL
+//   GET, POST, OPTIONS  /spec      the compliance suites' route: "spec ok",
+//                                  the body echoed, and Allow
+//   GET, POST  /spec/headers       the request's header fields, one a line
 //
 // production-stack's, behind its edge, which verifies the JWT and passes
 // X-User-Id on /api:
@@ -78,6 +81,17 @@ fn handle(cx) {
         plod::get(cx, "/static/*name") { plod::cached_files(cx, STATIC, "name", STATIC_CACHE, cx.state.file, Use.File); };
         plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Echo); };
         plod::get(cx, "/async-db") { async_db(cx); };
+        plod::get(cx, "/spec") { plod::text(cx, 200, "spec ok"); };
+        plod::post(cx, "/spec") { plod::bytes(cx, 200, "application/octet-stream", plod::body(cx)); };
+        // HttpArena's contract asks for 200 where Plod's own OPTIONS answer is 204.
+        if plod::on(cx, "OPTIONS", "/spec") {
+            plod::empty(cx, 200) { plod::field(cx, "Allow", "GET, HEAD, POST, OPTIONS"); };
+        }
+        plod::get(cx, "/spec/headers") { request_fields(cx); };
+        plod::post(cx, "/spec/headers") {
+            plod::body(cx);
+            request_fields(cx);
+        };
         plod::scope(cx, "/public") {
             plod::get(cx, "/baseline") { sum(cx, ""); };
             plod::scope(cx, "/json") {
@@ -116,6 +130,18 @@ fn sum(cx, body: const u8[:]) {
     let n, _ = parse_int(trim(body));
     var text: u8[..24] = [];
     format(text, a + b + n);
+    plod::text(cx, 200, text);
+}
+
+// The request's header fields, one "Name: Value" line each, as received.
+fn request_fields(cx) {
+    var text: u8[>..] = [];
+    http::each_field(cx.req) { name, value =>
+        text.append(name);
+        text.append(": ");
+        text.append(value);
+        text.append("\n");
+    };
     plod::text(cx, 200, text);
 }
 

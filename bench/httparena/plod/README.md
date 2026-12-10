@@ -60,6 +60,15 @@ holds.
 | gateway-h3 | Stock nginx (`proxy-h3/`), as gateway-64, with the image's HTTP/3 on 8443 over UDP beside h2 |
 | production-stack | Stock nginx (`proxy-production/`) with HttpArena's authsvc on `/api/`; the server's cache-aside below |
 
+The entry also serves `/spec` and `/spec/headers`, HttpArena's
+[compliance route](https://http-arena.com/docs/test-profiles/compliance/implementation/)
+for the `h1` and `h2` suites, on 8080, 8082, and 8443, though `meta.json` lists no
+suite yet. `plod::get` answers GET and HEAD with `spec ok`, and `plod::post` echoes the
+body that `plod::body` reads, fixed-length or chunked. An `OPTIONS` route,
+`plod::on`, answers 200 with `Allow: GET, HEAD, POST, OPTIONS`, as the contract asks,
+where Plod's own answer is 204. `/spec/headers` lists the request's fields from
+goose-http's `http::each_field`.
+
 production-stack's cache is in process, which the profile allows, as tako's and
 libuvcpp's are. It holds each item's and user's row, decoded, for 1 and 30 seconds, and
 the worker serializes it per request. Lanes of one thread each, as many as the workers

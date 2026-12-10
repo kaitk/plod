@@ -25,12 +25,21 @@ took about 450 s of the default 800 under the machine's load:
   run locally with `spec` set to `h3` and `ws`: ws 244 of 244; h3 72 of 85, failing
   13 checks that expect an error code for malformed QUIC, HTTP/3, or QPACK input, such
   as `H3_MESSAGE_ERROR` without the mandatory pseudo-headers. `h1` and `h2` need a
-  `/spec` route the entry hasn't got. On arm64, h3spec's image runs only when built
+  `/spec` route the entry hadn't got then. On arm64, h3spec's image runs only when built
   for `linux/amd64`.
 - The resilience suite, which the entry doesn't opt into, ran 15 of its 41 attacks,
   forced from the command line with 16,000 connections, before it was stopped: through
   `window-stall`, every one left the server running, with no OOM kill. Docker Desktop
   gives the suite no peak memory.
+
+The entry serves `/spec` and `/spec/headers` (2026-12-10), the route that the `h1` and
+`h2` suites need, as the entry's README describes. No Plod change was needed. A local
+macOS build passed every check of `validate.sh`'s `spec_h1_checks` and
+`spec_h2_checks` at HttpArena's `58f6174`, run with curl over HTTP/1.1 on 8080 and h2c
+on 8082. The entry has not yet run the suites or `validate.sh` with the route, or
+served it over h2 on 8443, which the TLS build serves only on Linux. It's ready to
+subscribe: after `validate.sh` passes with `"spec": ["h1", "h2", "h3", "ws"]` in
+`meta.json`, and `scripts/spec.sh plod` has run, add that line.
 
 Plod `v0.5.15` and goose-http `v0.5.23` replaced Plod `v0.5.14` and goose-http
 `v0.5.22` in the entry later that day (`1ce1bee3`; the fork's `plod-v0.5.15`,
