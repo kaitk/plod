@@ -47,9 +47,16 @@ Plod `v0.5.15` and goose-http `v0.5.23` replaced Plod `v0.5.14` and goose-http
 `v0.5.14`'s. The HttpArena runs then moved from the M1 Pro to the desktop, Tiamat
 (2026-12-10); none of the runs below had started on the Mac.
 
-To run on the desktop, on the `v0.5.15` entry, through WSL2 and the harness container
-as `bench/README.md` describes ("In WSL under Docker Desktop"), with Plod's `main`
-checked out and `HTTPARENA_COMMIT=58f61745bfe5c323cc6841f27b8518f017951686`:
+Plod `v0.5.16` and goose-http `v0.6.0` then replaced them (`2683584a`; the fork's
+`plod-v0.5.16`, `ac0f6e703`), so the desktop's baseline measured that entry, the one
+that would go on the board, rather than `v0.5.15` (2026-12-10). goose-http `v0.6.0`
+still carries `7bb023a6`, TLS decryption through `t.wire`, which goose-http's `main`
+dropped after the same evening's runs (its task 014.02, item 4); the entry keeps it
+until a goose-http release without it.
+
+To run on the desktop, through WSL2 and the harness container as `bench/README.md`
+describes ("In WSL under Docker Desktop"), with Plod's `main` checked out and
+`HTTPARENA_COMMIT=58f61745bfe5c323cc6841f27b8518f017951686`:
 
 1. The resilience suite's other 26 attacks: `window-stall slow-read large-upload
    keepalive-hoard content-length-prealloc expect-100-continue chunk-size-overflow
@@ -57,7 +64,7 @@ checked out and `HTTPARENA_COMMIT=58f61745bfe5c323cc6841f27b8518f017951686`:
    duplicate-header-merge pipelining-flood decomp-codec-bypass qvalue-cpu-bomb
    cookie-flood percent-decode-quadratic range-bomb json-bignum ws-giant-frame
    ws-fragment-bomb ws-deflate-bomb ws-pong-flood tls-handshake-flood dheat`. Whether
-   to repeat the first 15 on `v0.5.15` is open. `bench/httparena.sh` has no
+   to repeat the first 15 on `v0.5.16` is open. `bench/httparena.sh` has no
    resilience command: it prepares the checkout under `CACHE` on any call, so call it
    (any unknown command prints its usage after preparing), then in that checkout run
    `./scripts/resilience.sh plod ATTACK...` in the harness container, with
@@ -65,14 +72,8 @@ checked out and `HTTPARENA_COMMIT=58f61745bfe5c323cc6841f27b8518f017951686`:
    as the first 15 ran. Record each verdict, liveness, and recovery from
    `results/resilience/`; whether WSL's Docker Desktop reports peak memory, which the
    Mac's didn't, is unknown.
-2. A baseline of every profile in `meta.json` (23): `FRAMEWORKS=plod PROFILES="..."
-   bench/httparena.sh run`, the server on `SERVER_CPUS` 0-3 and the load on
-   `LOAD_CPUS` 4-15, the script's defaults on the desktop's 16 CPUs. async-db's split
-   needs `DB_SERVER_CPUS`, `DB_LOADGEN_CPUS`, and `DB_POSTGRES_CPUS` too: the
-   harness's defaults name CPUs up to 127, and on a smaller machine it leaves the
-   load generator and Postgres unpinned. No split for 16 CPUs has been chosen or
-   tried; `0-3`, `8-15`, and `4-7` is a start. The gateway profiles take their
-   cpusets from the variables `bench/README.md` lists.
+2. (Done 2026-12-10: "The desktop baseline, 2026-12-10", below: every profile in
+   `meta.json`, with the CPU splits chosen for async-db and the gateway profiles.)
 
 Each needs on any Docker Desktop: the harness in its container, `SKIP_TUNE` (the
 script sets it; the harness's tuning restarts Docker), and a `CACHE` of the run's own,
@@ -80,13 +81,112 @@ so the checkout it resets isn't one another agent is using. On the Mac the plan 
 `SERVER_CPUS=0-3 LOAD_CPUS=4-9`, `VALIDATE_TIMEOUT=1800` for a validation, and one
 heavy job at a time, since parallel builds ran the 8 GB VM out of memory.
 
-Left after those: the pull request from the fork's `plod-v0.5.15` (`04ce749e0`, the
-entry on HttpArena's `58f6174`), which isn't opened yet, and a `--save` run once the branch
+Left after those: the pull request from the fork's `plod-v0.5.16` (`ac0f6e703`),
+which isn't opened yet, and a `--save` run once the branch
 holds `main`'s latest commit ("The pull request", below).
 
 This task is the master plan: which profiles the entry can run, what each one needs, and
 which repository builds it. The protocol and database work happens in those
 repositories, each in its own task. This task tracks only the order and the entry.
+
+## The desktop baseline, 2026-12-10
+
+Measured on Tiamat (AMD Ryzen 7 5800X3D, 8 cores, 16 threads; Windows 11) in WSL2
+(WSL 3.0.5.0, kernel 6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04) under Docker
+Desktop 29.8.2, at HttpArena's `58f6174`, through the harness container as
+`bench/README.md` describes:
+`FRAMEWORKS=plod PROFILES="..." SERVER_CPUS=0-3 LOAD_CPUS=4-15 bench/httparena.sh run`,
+the harness's 4 threads, and 3 runs a profile, of which HttpArena keeps the best. The
+entry was Plod `v0.5.16` with goose-http `v0.6.0`, built from Plod's `8c57f919`
+(20:19-21:05 UTC). Each row is the best of 3 runs; CPU is the server container's, of
+the 400% its 4 CPUs allow.
+
+| Profile | Connections | Requests/s | Server CPU | Memory |
+|---|---:|---:|---:|---:|
+| baseline | 4,096 | 562 K | 294% | 45 MiB |
+| pipelined | 4,096 | 5.51 M | 286% | 46 MiB |
+| limited-conn | 4,096 | 320 K | 246% | 52 MiB |
+| latency-1m | 1,024 | 199 K | 210% | 21 MiB |
+| latency-10k | 1,024 | 9,966 | 34% | 18 MiB |
+| async | 32,000 | 289 K | 283% | 177 MiB |
+| json-comp | 4,096 | 127 K | 285% | 58 MiB |
+| json-comp | 16,384 | 102 K | 184% | 164 MiB |
+| json-tls | 4,096 | 192 K | 229% | 73 MiB |
+| 8gbit | 512 | 48.7 K | 143% | 26 MiB |
+| static-tls | 1,024 | 154 K | 284% | 42 MiB |
+| baseline-h2 | 256 | 4.13 M | 302% | 22 MiB |
+| baseline-h2 | 1,024 | 3.98 M | 307% | 48 MiB |
+| static-h2 | 256 | 207 K | 351% | 41 MiB |
+| static-h2 | 1,024 | 201 K | 291% | 64 MiB |
+| baseline-h2c | 256 | 4.45 M | 368% | 22 MiB |
+| baseline-h2c | 1,024 | 4.42 M | 303% | 43 MiB |
+| baseline-h2c | 4,096 | 4.24 M | 291% | 130 MiB |
+| json-h2c | 1,024 | 797 K | 306% | 44 MiB |
+| json-h2c | 4,096 | 772 K | 385% | 128 MiB |
+| baseline-h3 | 64 | 1.40 M | 228% | 30 MiB |
+| static-h3 | 64 | 107 K | 311% | 90 MiB |
+| echo-ws | 512 | 607 K | 305% | 15 MiB |
+| echo-ws | 4,096 | 553 K | 388% | 45 MiB |
+| echo-ws | 16,384 | 401 K | 240% | 148 MiB |
+| echo-ws-pipeline | 512 | 8.90 M | 301% | 16 MiB |
+| echo-ws-pipeline | 4,096 | 8.56 M | 271% | 46 MiB |
+| echo-ws-pipeline | 16,384 | 5.48 M | 265% | 148 MiB |
+| echo-ws-limited | 512 | 286 K | 239% | 19 MiB |
+| echo-ws-limited | 4,096 | 279 K | 243% | 50 MiB |
+
+No response was other than 2xx. 8gbit's rate ratio was 0.974, with the harness's
+warning that its CPU isn't comparable. The sampler confirmed the pinning: the server on
+0-3, the load generators on 4-15. Postgres is unpinned while it seeds and while idle in
+the other profiles, and so is the harness's own container. Whether other agents' builds
+ran during this run wasn't sampled; the runs below each waited for a quiet machine.
+
+`6003002b`, the `/spec` route, landed during that run. A short before and after,
+`8c57f919` against `6003002b` alternated, 3 rounds of 1 run, best rate:
+
+| Profile | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| baseline | 490 K / 527 K | 487 K / 511 K | 474 K / 500 K |
+| pipelined | 4.85 M / 4.49 M | 4.62 M / 4.82 M | 5.00 M / 4.89 M |
+| json-comp, 4,096 | 89.6 K / 106 K | 119.4 K / 119.5 K | 114.6 K / 119.6 K |
+| static-h2, 256 | 201 K / 172 K | 191 K / 191 K | 193 K / 187 K |
+| static-h2, 1,024 | 184 K / 154 K | 187 K / 186 K | 180 K / 183 K |
+
+The route costs nothing beyond the spread. Round 1 may have overlapped other agents'
+builds, which ran on the machine then; rounds 2 and 3 ran on a quiet machine, and
+first runs of rounds 2 and 3 that overlapped builds were discarded.
+
+async-db needs its own split, since the harness's defaults name CPUs up to 127. The
+first, server `0-3`, load `8-15`, Postgres `4-7`, `DB_THREADS=8`, gave 35.0 K
+requests a second at 1,024 connections (34.4-35.0 K over 3 runs; server 196%, 37 MiB);
+Postgres used all of its 4 CPUs (401-407%) while the server used 232-243% and the load
+generator about 110% of its 8. The second, server `0-3`, Postgres `4-11`, load `12-15`,
+`DB_THREADS=4` (`DB_SERVER_CPUS`, `DB_POSTGRES_CPUS`, `DB_LOADGEN_CPUS`), on `6003002b`,
+gave 59.9 K (59.0-59.9 K; server 302%, 38 MiB), with Postgres at 808-814% and the
+server at 367-380%. It keeps HttpArena's ratio, Postgres twice the server and the load
+alike, and is the split to use on 16 CPUs.
+
+The gateway profiles, on `6003002b`, with whole cores: server `0-3`, proxy and edge
+`4-7`, auth `8-9`, cache and Postgres `10-11`, load `12-15` (`SERVER_CPUSET`,
+`PROXY_CPUSET`, `EDGE_CPUSET`, `AUTH_CPUSET`, `CACHE_CPUSET`, `PG_CPUSET`,
+`LOAD_CPUS`). Postgres is pinned off the server's CPUs; unpinned, it shares them.
+
+| Profile | Connections | Requests/s | CPU, all containers | Memory |
+|---|---:|---:|---:|---:|
+| gateway-64 | 512 | 40.0 K | 499% | 1.2 GiB |
+| gateway-64 | 1,024 | 22.6 K | 452% | 1.4 GiB |
+| gateway-h3 | 64 | 64.9 K | 421% | 1.0 GiB |
+| gateway-h3 | 256 | 59.3 K | 427% | 1.3 GiB |
+| production-stack | 256 | 35.4 K | 602% | 1.1 GiB |
+| production-stack | 1,024 | 30.1 K | 637% | 1.5 GiB |
+
+All 2xx, no errors. The proxy (and production-stack's edge) used all 4 of its CPUs,
+about 400%, while the server used 146-190%: on this split the proxy, not the entry,
+sets these rates. HttpArena gives the proxy and the server 16 CPUs each, so a split
+that gives the proxy more than the server is closer to the board's.
+
+Open, not investigated: async's 43-47 K connect errors a run at 32,000 connections, and
+30-110 read errors a run on json-comp, echo-ws-limited, and async-db (80-115 on the
+second async-db split).
 
 ## How HttpArena scores
 
