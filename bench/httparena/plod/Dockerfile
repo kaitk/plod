@@ -9,8 +9,8 @@ RUN apt-get update -qq && \
 
 # Goose's release, checked against its SHA-256. The release has no archive
 # for Linux on arm64, so there its tag is built from source.
-ARG GOOSE_RELEASE=v2026.4
-ARG GOOSE_SHA256=559ad7572df89fcd1273512d8679528bcdf876c252ec1f31608d3808b24125b3
+ARG GOOSE_RELEASE=v2026.6
+ARG GOOSE_SHA256=76a4b32b72f8af6e2dbe117a7bcb39318a95781c1f0292e27bc946a83702640b
 RUN set -eu; \
     case "$(uname -m)" in \
     x86_64) \

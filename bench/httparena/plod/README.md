@@ -9,17 +9,17 @@ WebSocket, and HTTP/3 over an io_uring loop per worker.
 
 The entry is `app.goose`, an application written as one on Plod is, and two root files
 that declare the packages and serve it. The Dockerfile builds both with Goose's
-`v2026.3` release, downloaded and checked against its SHA-256, or built from that tag
+`v2026.6` release, downloaded and checked against its SHA-256, or built from that tag
 on arm64, which the release has no archive for.
 
 | Package | Tag | What for |
 |---|---|---|
-| [Plod](https://github.com/kaitk/plod) | `v0.5.11` | The framework, with `plod::try_reply`, `plod::bytes`, `plod::field`, `plod::cached_files`, and `plod.h3` |
-| [goose-http](https://github.com/kaitk/goose-http) | `v0.5.16` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
-| [goose-compress](https://github.com/kaitk/goose-compress) | `v0.1.4` | gzip, deflate, and zstd |
-| [goose-tls](https://github.com/kaitk/goose-tls) | `v0.0.6` | A TLS 1.3 server in Goose, with QUIC's handshake and packet protection, over OpenSSL's libcrypto for the ciphers and keys |
-| [goose-hash](https://github.com/kaitk/goose-hash) | `v0.0.4` | SHA-1 for the WebSocket handshake, SHA-256 for SCRAM |
-| [goose-postgres](https://github.com/kaitk/goose-postgres) | `v0.0.10` | Goose's Postgres driver: the protocol, an async pool per worker, and a blocking connection |
+| [Plod](https://github.com/kaitk/plod) | `v0.5.14` | The framework, with `plod::try_reply`, `plod::bytes`, `plod::field`, `plod::cached_files`, and `plod.h3` |
+| [goose-http](https://github.com/kaitk/goose-http) | `v0.5.22` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
+| [goose-compress](https://github.com/kaitk/goose-compress) | `v0.1.5` | gzip, deflate, and zstd |
+| [goose-tls](https://github.com/kaitk/goose-tls) | `v0.0.7` | A TLS 1.3 server in Goose, with QUIC's handshake and packet protection, over OpenSSL's libcrypto for the ciphers and keys |
+| [goose-hash](https://github.com/kaitk/goose-hash) | `v0.0.5` | SHA-1 for the WebSocket handshake, SHA-256 for SCRAM |
+| [goose-postgres](https://github.com/kaitk/goose-postgres) | `v0.0.11` | Goose's Postgres driver: the protocol, an async pool per worker, and a blocking connection |
 
 ## Listeners
 
@@ -47,7 +47,7 @@ holds.
 
 | Profiles | How they're served |
 |---|---|
-| baseline, pipelined, limited-conn, latency-1m, latency-10k, latency-500k-8cpu | `/baseline11` from `plod::query_int` and `plod::body`; `/pipeline` with `plod::text` |
+| baseline, pipelined, limited-conn, latency-1m, latency-10k | `/baseline11` from `plod::query_int` and `plod::body`; `/pipeline` with `plod::text` |
 | async | `/delay/:ms` with `plod::pause`, which answers from the worker's timer |
 | json-comp, json-tls, json-h2c | `/json/:count` serialized per request with `plod::format_fields`, inside `plod::compressed` |
 | 8gbit | `POST /echo` over TLS, the body sent back with `plod::bytes` |
