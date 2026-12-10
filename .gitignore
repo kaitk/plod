@@ -22,3 +22,4 @@ CLAUDE.local.md
 !/bench/results/**/times.txt
 !/bench/results/**/instructions.txt
 !/bench/results/**/count.txt
+/test/build/
