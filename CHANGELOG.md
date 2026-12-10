@@ -3,6 +3,19 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Fixed:
+
+- A body `plod::body` gathers is promised its bytes of the worker's gather budget as
+  they arrive, at most twice what it holds and never past its route's limit, where it
+  was promised its whole `Content-Length`, or the limit for a chunked body, at its head.
+  About 64 connections that each announced 1 MB and sent a byte every few seconds held
+  a worker's 64 MB budget, and every other body the worker gathered got 503 meanwhile.
+  A piece the budget can't hold now gets 503 `unavailable` with `Retry-After: 1`
+  partway, and the connection closes. Needs goose-http past `v0.5.23`, whose
+  `http::gather_piece` grows the promise.
+
 ## v0.5.15 (2026-12-10)
 
 goose-http `v0.5.23` and Goose `v2026.6`. goose-compress `v0.1.5`; `plod.websocket`

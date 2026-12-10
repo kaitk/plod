@@ -10,7 +10,7 @@
 // spike 04. handle itself stays a function, as a function given a large block
 // does (docs/goose-findings.md).
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import plod from "../";
 
 struct Item { id: i64, owner: i64 }

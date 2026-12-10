@@ -275,10 +275,11 @@ middleware keeps for a later answer are each an `http::Gather`, a run of goose-h
 gather pool and the bytes promised it, under the budget a program sets with
 `http::gather_budget` in `main`, before `http::run`
 ([goose-http's parts](https://github.com/kaitk/goose-http/blob/main/docs/api.md#parts)).
-Each is promised its most at admission, so what the budget can't hold is refused there,
-with 503, and never partway: a body at `plod::body`, with its `Content-Length` or its
-route's limit; a reply at `plod::ask`, before its job is sent, with the ask's limit;
-and the middleware's fields at the request. The exchange keeps the body's run, or the
+A body is promised its head at `plod::body`, and then its bytes as they arrive, at most
+twice what it holds and never past its route's limit, so a piece the budget can't hold
+gets 503 partway, and the connection closes. A reply is promised its most at
+`plod::ask`, before its job is sent, with the ask's limit, and the middleware's fields
+at the request, each refused there with 503. The exchange keeps the body's run, or the
 fields', in its slot; a reply's is in a table of the worker's, which the exchange finds
 by index, so that the slot goose-http copies for each request doesn't grow for routes
 that never ask. A reply's run is freed once the `resume` has had the reply, or when the

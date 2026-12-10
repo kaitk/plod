@@ -1,7 +1,7 @@
 // The projects' routes, through plod::serve_one: the request's bytes in, the
 // response's bytes out, with no socket or thread.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import plod from "../../../../../";
 import app from "../../";
 import expect from "../";

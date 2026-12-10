@@ -31,7 +31,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 
 // A reply message's tag: REPLY_REFUSED for a job its lane refused, which
 // holds a Refusal; REPLY_VALUE on every piece of a reply_value, which the

@@ -2,7 +2,7 @@
 // its waits from there: the TIMEOUT when the wake couldn't be queued, and the
 // CLOSED of a client that goes. serve_one gives the WAKE from its wakes.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import plod from "../../";
 import expect from "../";
 

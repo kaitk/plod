@@ -1,0 +1,3 @@
+a 1 MiB body, 3000 bytes in: 3465 bytes promised past its head
+refused partway after 93112 bytes, and closed
+the budget as a body arrives: ok

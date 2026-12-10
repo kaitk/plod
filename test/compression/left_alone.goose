@@ -2,7 +2,7 @@
 // body, an error, a type not worth compressing, a coding already, and no
 // body.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import plod from "../../";
 import plod.compression;

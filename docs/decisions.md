@@ -383,6 +383,17 @@ and what the budget can't hold gets 503 `unavailable` with `Retry-After: 1` ther
   the route's wait, and gives a route reading its body `CLOSED`; before, these runs were
   placed without a check.
 
+Replaced for bodies on 2026-12-10, with goose-http's
+[a gathered body is promised its bytes as they arrive](https://github.com/kaitk/goose-http/blob/main/docs/decisions.md#a-gathered-body-is-promised-its-bytes-as-they-arrive):
+`http::gather_head` promises the head alone, and `http::gather_piece` promises a body's
+bytes as they arrive, up to twice what the run holds and never past the head and the
+route's limit. A promise of the whole body at its head let a few slow clients hold a
+worker's budget with bytes they never sent, and every other body the worker gathered got
+503. A piece the budget can't hold now gets 503 `unavailable` with `Retry-After: 1`
+partway, and the connection closes, as past the limit; the head still gets 503 at the
+request, with the connection kept. Replies and the middleware's fields keep their
+promise of their most, given to `gather_piece` as its limit.
+
 This lets go of the spill, `Budget`, `Run`, the mirror of the runs in use and the
 prediction of where the spill places the next (`track`, `untrack`, `spill_end`,
 `free_at`, `grown_end`, `grow_run`, `placed_end`, `fits`, `run_size`), goose-rest's own

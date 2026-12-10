@@ -1,7 +1,7 @@
 // plod gen's errors for types, formats, and bounds outside its
 // subset, or that leave no value.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import plod from "../../";
 import plod.gen.gen;
 import common;

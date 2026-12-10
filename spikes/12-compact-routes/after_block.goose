@@ -7,7 +7,7 @@
 // /f/x, is answered after cors has unwound, without its fields. Run it from
 // this folder with goose.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import plod from "../../";
 import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import plod.compression;

@@ -5,7 +5,7 @@ namespace plod;
 
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 
 // A request's context: its head, its body, where its answer goes, the
 // application's request state, which goose-http keeps in the
@@ -130,8 +130,10 @@ let BODY_LIMIT = 1024 * 1024;
 // program sets in main before http::run. It bounds the bodies plod::body
 // gathers, heads included, the replies plod::ask waits for, at its reply
 // limit each, and what the middleware keeps for an answer at a later call.
-// A body the budget can't promise its bytes gets 503 unavailable with
-// Retry-After at its head, and a plod::ask the same before its job is sent.
+// A body is promised its head and then its bytes as they arrive
+// (http::gather_piece), and one the budget can't hold gets 503 unavailable
+// with Retry-After when it can't, at its head or partway, and the connection
+// closes; a plod::ask gets 503 before its job is sent.
 // Bodies read with plod::body_in_pieces, and replies relayed, take nothing
 // beyond their promise.
 //
@@ -413,16 +415,17 @@ fn stash_kept(k: const Kept&, scratch: const u8[:], base: const u8[:], req: cons
     let all = scratch[k.from..k.to];
     let fields = if k.taken && starts_with(all, base) { all[base.len..] } else { "" };
     let line = if k.timed && k.log { req.method.len + 1 + req.target.len } else { 0 };
-    guard http::gather_promise(g, KEPT_HEAD + fields.len + line) else { return false; }
+    let most = KEPT_HEAD + fields.len + line;
+    guard http::gather_promise(g, most) else { return false; }
     var head: u8[..KEPT_HEAD] = [];
     for i in 8 { head.push(((k.begun >> (i * 8)) & 0xFF) as u8); }
     head.push((if k.timed { KEPT_TIMED } else { 0 }) | (if k.log { KEPT_LOG } else { 0 }));
-    http::gather_piece(g, head);
-    http::gather_piece(g, fields);
+    http::gather_piece(g, head, most);
+    http::gather_piece(g, fields, most);
     if line > 0 {
-        http::gather_piece(g, req.method);
-        http::gather_piece(g, " ");
-        http::gather_piece(g, req.target);
+        http::gather_piece(g, req.method, most);
+        http::gather_piece(g, " ", most);
+        http::gather_piece(g, req.target, most);
     }
     g.head = fields.len;
     return true;
@@ -492,17 +495,24 @@ fn drop_kept(x: Exchange&) {
 // What on_later calls H with for ev, an event after the request's first
 // call, http::NO_EVENT for nothing, and what serve does itself: a gathered
 // body's pieces, and the limit of one gathered or received. Past its limit
-// a body gets 413 and the connection closes, as http::body_within does.
+// a body gets 413 and the connection closes, as http::body_within does, and
+// a gathered one the worker's budget can't hold gets 503 and closes, as
+// http::gather does.
 fn arrived<S>(ev: http::Event, st: Slot<S>&, out: http::Reply) -> u8 {
     let x .= st.ex;
     let k = ev.kind;
     if x.mode & GATHERING != 0 {
         if k == http::BODY {
-            // The run was promised the limit, which only a chunked body can pass.
-            guard http::gather_piece(x.run, ev.data) else {
+            // Only a chunked body can pass the limit.
+            let status = http::gather_piece(x.run, ev.data, x.run.head + x.limit);
+            guard status == 200 else {
                 release(x);
                 out.keep_alive = false;
-                write_error(out, st.state, 413, "payload_too_large", "", -1, "");
+                if status == 413 {
+                    write_error(out, st.state, 413, "payload_too_large", "", -1, "");
+                } else {
+                    write_error(out, st.state, 503, "unavailable", "", -1, "", "", RETRY_AFTER);
+                }
                 return http::NO_EVENT;
             }
         } else if k == http::END {
@@ -615,7 +625,7 @@ fn promise_reply(x: Exchange&, most: i64) -> bool {
 // pieces find the exchange no longer waiting.
 fn collect_reply<S>(st: Slot<S>&, data: const u8[:], tag: i32, out: http::Reply) -> bool {
     let x .= st.ex;
-    guard (x.mode & ASKED) != 0 && http::gather_piece(replies[x.reply], data) else {
+    guard (x.mode & ASKED) != 0 && http::gather_piece(replies[x.reply], data, replies[x.reply].most) == 200 else {
         drop_reply(x);
         end_wait(st, out, 502, "reply_too_large", true);
         return false;
@@ -678,9 +688,10 @@ fn release(x: Exchange&) {
 // with 413 payload_too_large. The first call's limit holds for the request.
 // A body that hasn't come with the head leaves the route without an answer:
 // serve gathers it and calls the handler again with it whole, so a route
-// runs twice up to its first plod::body. A body the worker's gather budget
-// can't promise its bytes, a Content-Length's or a chunked body's limit,
-// with its head, fails with 503 unavailable and Retry-After (http::gather_budget). After
+// runs twice up to its first plod::body. A body whose head the worker's
+// gather budget can't hold fails with 503 unavailable and Retry-After
+// (http::gather_budget), and one that outgrows it partway gets the same
+// from serve, which closes the connection (arrived). After
 // plod::body_in_pieces, 500 body_already_read, and at a later call than the
 // request's, 500 body_too_late: the head that gathering needs has gone by
 // then.
@@ -695,7 +706,7 @@ fn body<S, A, R>(cx: Cx<S, A, R>&, limit: i64 = BODY_LIMIT) -> const u8[:] {
     if g.limit == 0 { g.limit = limit; }
     if cx.more {
         if !cx.req.chunked && cx.req.body > g.limit { fail(cx, 413, "payload_too_large"); }
-        if !http::gather_head(g.run, cx.req, g.limit) { unavailable(cx); }
+        if !http::gather_head(g.run, cx.req) { unavailable(cx); }
         g.mode |= GATHERING;
         return [Failure { status: 0, at: -1, code: "", detail: "", challenge: "" }] from attempt;
     }

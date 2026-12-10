@@ -149,7 +149,7 @@ use them, declare goose-tls in the root file at the reference goose-http's `tls.
 names, import the module, and give each worker goose-http's `http::TlsServer`:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import tls from "github.com/kaitk/goose-tls@v0.0.7";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.tls;
@@ -306,7 +306,7 @@ the root file at the tag goose-http's `compression.goose` names, and import the
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.compression;
@@ -487,7 +487,7 @@ them, declare goose-hash in the root file at the tag `jwt.goose` names, and impo
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.jwt;
@@ -613,8 +613,7 @@ schema.
 Each worker gathers bodies into goose-http's gather pool, memory it keeps for its life,
 at the most it has held at once
 ([goose-http's parts](https://github.com/kaitk/goose-http/blob/main/docs/api.md#parts)).
-A body with a `Content-Length` takes its head and its length, in one run placed at its
-head, and a chunked one 16 KB, doubling as it fills. The gather budget, 64 MB by
+A body takes a run of its head, which grows to 16 KB and doubles as the body fills it. The gather budget, 64 MB by
 default, is the most the worker promises at once, so that the memory follows the
 configuration rather than what clients send. A program sets it with goose-http's
 `http::gather_budget`, in `main` before `http::run`, for every worker:
@@ -624,11 +623,12 @@ http::gather_budget(16 * 1024 * 1024);
 http::run(cfg, worker);
 ```
 
-A body is promised its bytes at its head: a `Content-Length`'s, or for a chunked body
-the route's limit, with the head. One the budget can't promise gets 503 `unavailable`
-with `Retry-After: 1` there, in the program's error shape, before the body is sent and
-before `100 Continue`; the connection stays open. A body admitted is never refused
-later: a chunked one past its limit gets 413, and the connection closes. The pool can
+A body is promised its head, and then its bytes as they arrive, at most twice what it
+holds and never past the route's limit, so a client that sends slowly holds only what
+it has sent. A head the budget can't hold gets 503 `unavailable` with
+`Retry-After: 1`, in the program's error shape, before the body is sent and before
+`100 Continue`, and the connection stays open; a piece it can't hold gets the same
+partway, and the connection closes, as a chunked body past its limit gets 413. The pool can
 grow past the budget by what its free spaces leave unused, since a budget of promises
 can't see where the pool places a run. Bodies read with `plod::body_in_pieces` don't
 count against the budget: a route that takes large bodies, or many at once, reads them
@@ -951,7 +951,7 @@ goose-hash in the root file at the tag goose-http's `websocket.goose` names, imp
 module, and keep the connection's `http::WebSocket` in the request state:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.websocket;

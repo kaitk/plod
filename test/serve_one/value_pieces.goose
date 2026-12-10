@@ -4,7 +4,7 @@
 // the value, when the route then waits again, when the client goes
 // mid-reply, when the wait times out mid-reply, and past the limit.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import plod from "../../";
 import expect from "../";
 

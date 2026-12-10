@@ -4,7 +4,7 @@
 // then gets CLOSED when the connection ends. Event by event, as goose-http
 // gives them.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "../../";
 import plod.websocket;

@@ -2,11 +2,13 @@
 // worker, event by event as serve gives them, in the worker's gather pool
 // and under its budget, and a route that reads its body whole or in pieces.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import plod from "../../";
 import expect from "../";
 
 let UNAVAILABLE = "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Type: application/json\r\nContent-Length: 23\r\n\r\n{\"error\":\"unavailable\"}";
+// The same partway through a body, which closes the connection.
+let UNAVAILABLE_CLOSE = "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 1\r\nContent-Type: application/json\r\nContent-Length: 23\r\n\r\n{\"error\":\"unavailable\"}";
 
 // A POST's head, with a Content-Length of n, or chunked for a negative n.
 fn head(n: i64) -> u8[>..] {

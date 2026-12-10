@@ -2,7 +2,7 @@
 // signed with another secret, and one the route refuses itself, by its jti;
 // then plod::jwt_cookie: a valid cookie, an expired one, and none.
 import std;
-import http from "github.com/kaitk/goose-http@v0.5.23";
+import http from "github.com/kaitk/goose-http@e6232d2931f811d366696aa7cef12c80c0133b4f";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "../../";
 import plod.jwt;
