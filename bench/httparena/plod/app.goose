@@ -23,6 +23,8 @@
 //   GET, POST, OPTIONS  /spec      the compliance suites' route: "spec ok",
 //                                  the body echoed, and Allow
 //   GET, POST  /spec/headers       the request's header fields, one a line
+//   POST       /benchmark.BenchmarkService/GetSum
+//                                  gRPC: a SumRequest's a + b, as a SumReply
 //
 // production-stack's, behind its edge, which verifies the JWT and passes
 // X-User-Id on /api:
@@ -41,6 +43,7 @@ import json;
 import http;
 import plod;
 import plod.compression;
+import plod.protobuf;
 import plod.websocket;
 import pg;
 import pg.pool;
@@ -100,6 +103,7 @@ fn handle(cx) {
             plod::body(cx);
             request_fields(cx);
         };
+        plod::post(cx, "/benchmark.BenchmarkService/GetSum") { get_sum(cx); };
         plod::scope(cx, "/public") {
             plod::get(cx, "/baseline") { sum(cx, ""); };
             plod::scope(cx, "/json") {
@@ -232,6 +236,47 @@ recursive fn json_values(r: json::Reader&, depth: i64) -> i64 {
         json::skip(r);
     }
     return n;
+}
+
+// gRPC's GetSum (HttpArena's requests/benchmark.proto):
+//   message SumRequest { int32 a = 1; int32 b = 2; }
+//   message SumReply { int32 result = 1; }
+// The request's body is one gRPC message: a byte that says whether it's
+// compressed, which it mustn't be, the length, 4 bytes big-endian, and the
+// SumRequest. The answer is the SumReply framed the same way, and grpc-status
+// in the trailers; a malformed request gets grpc-status 3, INVALID_ARGUMENT,
+// in the head, as gRPC's Trailers-Only answer has it.
+fn get_sum(cx) {
+    let body = plod::body(cx);
+    let framed = body.len >= 5 && body[0] == 0 &&
+                 (body[1] as i64 << 24 | body[2] as i64 << 16 | body[3] as i64 << 8 | body[4] as i64) == body.len - 5;
+    var r = plod::pb_reader(if framed { body[5..] } else { body[..0] });
+    var a: i32 = 0;
+    var b: i32 = 0;
+    plod::pb_fields(r) { n =>
+        match n {
+            1 => { a = plod::pb_int32(r); },
+            2 => { b = plod::pb_int32(r); },
+            _ => {},
+        }
+    };
+    guard framed && r.error.len == 0 else {
+        plod::empty(cx, 200) {
+            plod::field(cx, "Content-Type", "application/grpc");
+            plod::field(cx, "grpc-status", "3");
+        };
+    }
+    var reply: u8[>..] = [0, 0, 0, 0, 0];
+    let sum = (a as i64 + b as i64) as! i32;
+    if sum != 0 { plod::pb_put_int32(reply, 1, sum); }
+    let n = reply.len - 5;
+    reply[1] = (n >> 24) as! u8;
+    reply[2] = (n >> 16) as! u8;
+    reply[3] = (n >> 8) as! u8;
+    reply[4] = n as! u8;
+    plod::begin(cx, 200, "application/grpc", -1, Use.None);
+    plod::send(cx, reply);
+    plod::end(cx, "grpc-status: 0\r\n");
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }

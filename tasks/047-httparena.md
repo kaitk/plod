@@ -727,6 +727,20 @@ Routes for profiles the entry doesn't subscribe to yet, on the branch `entry-rou
 until HttpArena's harness validates them (2026-12-10, HttpArena at `58f6174`):
 
 - fortunes: served through gooseneck ("fortunes on the desktop, 2026-12-11", above).
+- unary-grpc and unary-grpc-tls: `POST /benchmark.BenchmarkService/GetSum` reads the
+  SumRequest and writes the SumReply with `plod.protobuf`, and sends `grpc-status: 0`
+  in the trailers; a bad frame or message gets `grpc-status: 3` in the head.
+  `test/httparena/grpc_sum.goose` runs the route over HTTP/1.1, where the trailers end
+  the chunked body. Built in WSL against goose-http `f0de85d4` (`main`, with h2
+  response trailers) and Plod's `main`, through a root outside the repository: curl
+  got the sum and `grpc-status: 0` over h2 with ALPN on 8443 and h2c on 8082, and
+  h2load's 20,000 calls at `-m 100` each answered 2xx. Before subscribing: a Plod
+  release with `plod.protobuf` and a goose-http release with h2 trailers, both after
+  the entry's pins, which move to them; for unary-grpc, h2c with prior knowledge on
+  8080 beside HTTP/1.1, which goose-http's `main` is getting; then `validate.sh`. The
+  profile's standard rules ask for "the standard gRPC library for the language", and
+  Goose has none: whether Plod's codec and the route count as that is HttpArena's
+  call on review.
 
 ## How HttpArena scores
 

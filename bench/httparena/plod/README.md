@@ -82,6 +82,16 @@ or parts, 413 past a limit, and 400 for a body that doesn't parse. Neither Plod 
 goose-http decodes a request's `Content-Encoding`, so a body with one other than
 `identity` gets 415.
 
+It serves gRPC's `POST /benchmark.BenchmarkService/GetSum` too, for unary-grpc and
+unary-grpc-tls, which `meta.json` doesn't list yet. The SumRequest is read and the
+SumReply written with `plod.protobuf`, Plod's Protocol Buffers codec, one call per
+field; the reply goes out with `plod::begin`, `plod::send`, and `grpc-status: 0` in
+the trailers that `plod::end` gives goose-http, which sends them on h2 as a HEADERS
+frame after the DATA. A message that is compressed, framed wrong, or malformed gets
+`grpc-status: 3` in the head. It needs a Plod release with `plod.protobuf` and a
+goose-http release that sends h2 trailers, after Plod `v0.5.16` and goose-http
+`v0.6.0`; unary-grpc also needs h2 with prior knowledge on 8080, beside HTTP/1.1.
+
 production-stack's cache is in process, which the profile allows, as tako's and
 libuvcpp's are. It holds each item's and user's row, decoded, for 1 and 30 seconds, and
 the worker serializes it per request. Lanes of one thread each, as many as the workers
