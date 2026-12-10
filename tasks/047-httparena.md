@@ -328,6 +328,55 @@ Neither build refused a request at 4 workers. The edge used all of its 4 CPUs (a
 400%) while the server used under 190% of its 4, so the edge, not the server, set the
 rate. The new build peaks at under half the memory, at the same rate or better.
 
+## Settings tried and dropped (2026-12-11)
+
+Two settings of the entry were measured before and after, and neither beat the runs'
+spread, so neither is kept. Machine: Tiamat, AMD Ryzen 7 5800X3D, WSL2 kernel
+6.18.58.1 (Ubuntu 26.04), Docker 29.8.2, HttpArena `58f6174`, entry at Plod `6003002b`
+(goose-http `v0.6.0`), server on CPUs 0-3 and load on 4-15, `RUNS=1`, 5 s, three rounds
+alternating the variants, each profile's best of its one run. Other agents' work shared
+the machine between rounds, so the spread is wide: the entry's own json-comp at 4096
+connections gave 53.8 K to 112.9 K in three rounds.
+
+**json-comp's compression level.** The entry already compresses at level 1:
+`http::Compression`'s default is `level: 1`, not 6 (`zstd_level` is 1 too, and the
+profile's `Accept-Encoding: gzip, br` gets gzip). So the change tried was raising it.
+Score proxy is rps / bytes-per-response squared (scaled by 1e3), bytes per response from
+bandwidth over rate; per round, then the median:
+
+| Level | Bytes per response | 4096: rps (rounds) | 4096: proxy (rounds, median) | 16384: rps (rounds) | 16384: proxy (rounds, median) |
+|---|---:|---|---|---|---|
+| 1 (the entry) | 1477 | 91.2 K, 53.8 K, 112.9 K | 41.8, 24.7, 51.7; **41.8** | 79.8 K, 79.9 K, 83.8 K | 36.6, 36.6, 38.4; **36.6** |
+| 2 | 1466 | 79.1 K, 91.9 K, 92.3 K | 36.8, 42.8, 42.9; **42.8** | 71.5 K, 79.4 K, 79.0 K | 33.3, 36.9, 36.8; **36.8** |
+| 6 | 1338 | 57.8 K, 63.3 K, 73.5 K | 32.3, 35.3, 41.1; **35.3** | 49.8 K, 59.7 K, 68.6 K | 27.8, 33.3, 38.3; **33.3** |
+
+Level 2 saves 0.7% of the bytes and its proxy is level 1's within the spread. Level 6
+saves 9.4%, which the squared ratio turns into 1.2 times the score at equal rate, but
+it costs 20 to 30% of the rate, so its proxy is lower. Level 1 stays. Levels 3 and 4
+were not measured, since 2 showed no gain. HttpArena's standard rules don't set a
+level, but an entry's compression is "the framework's built-in response compression",
+which this is.
+
+**8gbit's `ring_buffer_size` at 16384** (default 4096), so that a 10 KB TLS record
+arrives in one completion. 8gbit's CPU per request, the fixed-rate profile's score, in
+microseconds over the three rounds:
+
+| | Rounds | Median |
+|---|---|---:|
+| 4096 | 42.03, 37.56, 37.96 | 37.96 |
+| 16384 | 37.82, 38.27, 36.81 | 37.82 |
+
+No gain: the rate held at 0.954 to 0.964 of the 50,000 offered in every run of both,
+so the profile's number isn't comparable with a run that held the rate either way.
+json-tls (148 K and 154 K medians) and static-tls (120 K and 136 K) moved less than
+their own spread, and one json-tls run at 16384 read 52.9 K in the first round, in the
+same round as the 4096 run's 146.7 K. The memory cost is not per connection: the
+provided buffers are the worker's, 64 of them (`ring_buffers`), so 16384 holds 1 MiB a
+worker whatever its connections, 4 MiB at 4 workers. 8gbit's peak memory read 27 MiB
+at 4096 and 28 to 29 MiB at 16384. Not kept because it gives no gain, and because HttpArena's standard mode allows
+a non-default setting only where the framework's production guide recommends it, and
+lists custom buffer sizes under tuned mode.
+
 ## The entry's tier
 
 `meta.json`'s `type` places a framework in one of three tiers, which grade only how
