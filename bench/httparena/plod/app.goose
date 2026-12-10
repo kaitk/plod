@@ -6,6 +6,8 @@
 //   GET, POST  /baseline11?a=&b=   a + b, plus the body's integer for a POST
 //   GET        /baseline2?a=&b=    the same, as the h2 profiles name it
 //   GET        /pipeline           "ok"
+//   POST       /json               the JSON document posted, parsed and
+//                                  written again
 //   GET        /json/:count?m=     the dataset's first count items, compressed
 //                                  as the request's Accept-Encoding takes
 //   GET        /delay/:ms          ms, after ms milliseconds
@@ -76,6 +78,7 @@ fn handle(cx) {
         plod::post(cx, "/baseline11") { sum(cx, plod::body(cx)); };
         plod::get(cx, "/baseline2") { sum(cx, ""); };
         plod::get(cx, "/pipeline") { plod::text(cx, 200, "ok"); };
+        plod::post(cx, "/json") { round_trip(cx); };
         plod::scope(cx, "/json") {
             plod::compressed(cx) { cx =>
                 plod::get(cx, "/:count") { items(cx, plod::param_int(cx, "count")); };
@@ -236,6 +239,47 @@ recursive fn json_values(r: json::Reader&, depth: i64) -> i64 {
         json::skip(r);
     }
     return n;
+}
+
+// POST /json: any JSON document, parsed into the json module's document
+// tree and written from it; 400 for a body that isn't JSON.
+fn round_trip(cx) {
+    var doc: json::Node[>..] = [];
+    var decoded: u8[>..] = [];
+    let root, why = json::parse(plod::body(cx), doc, decoded);
+    guard root else { plod::fail(cx, 400, "invalid_json"); }
+    plod::json(cx, 200, root);
+}
+
+recursive fn format(out: u8[>..]&, n: const json::Node&) {
+    match n.val {
+        Null => out.append("null"),
+        Bool b => json::format_bool(out, b.v),
+        Int i => json::format_int(out, i.v),
+        Num x => json::format_number(out, x.v),
+        Str s => json::format_string(out, s.s),
+        Arr => {
+            out.push('[');
+            var first = true;
+            json::each(n) { c =>
+                if !first { out.push(','); }
+                first = false;
+                format(out, c);
+            };
+            out.push(']');
+        },
+        Obj => {
+            out.push('{');
+            var first = true;
+            json::each(n) { c =>
+                if !first { out.push(','); }
+                first = false;
+                json::format_key(out, c.key);
+                format(out, c);
+            };
+            out.push('}');
+        },
+    }
 }
 
 // gRPC's GetSum (HttpArena's requests/benchmark.proto):

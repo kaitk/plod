@@ -741,6 +741,12 @@ until HttpArena's harness validates them (2026-12-10, HttpArena at `58f6174`):
   profile's standard rules ask for "the standard gRPC library for the language", and
   Goose has none: whether Plod's codec and the route count as that is HttpArena's
   call on review.
+- json, the round trip that HttpArena's pull request #1937 proposes, not merged:
+  `POST /json` parses any document into the json module's tree and writes it back
+  with `plod::json`. `test/httparena/json_round_trip.goose` runs it; the pull
+  request's `scripts/validate-json.py` (`4e6b33f2`) passed all 17 checks against the
+  build above, the 1 MiB body included. Before subscribing: the profile merged, the
+  pins moved as for gRPC (the entry imports `plod.protobuf`), and `validate.sh`.
 
 ## How HttpArena scores
 

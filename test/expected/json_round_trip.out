@@ -1,0 +1,9 @@
+an order: {"orders":[{"uid":482913077,"summary":"Café \"Nova\"","price":129.99,"paid":true,"coupon":null}]}
+values: [{},[],0,-1,9007199254740991,-9007199254740991,0.30000000000000004,0.0025,-1.5e-7,125.5]
+empty object: {}
+empty array: []
+keys and strings: {"":1,"Name":"a","name":"b","Arena":"A\\u0041","t\tk":"\u0000\u001f"}
+white space: {"a":[1,2],"b":{}}
+a surrogate pair: {"s":"😀"}
+32 levels: [{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":1}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]
+refused: {"error":"invalid_json"}

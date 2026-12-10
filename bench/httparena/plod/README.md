@@ -92,6 +92,11 @@ frame after the DATA. A message that is compressed, framed wrong, or malformed g
 goose-http release that sends h2 trailers, after Plod `v0.5.16` and goose-http
 `v0.6.0`; unary-grpc also needs h2 with prior knowledge on 8080, beside HTTP/1.1.
 
+`POST /json` is the proposed json profile's round trip: the body, any JSON document,
+is parsed with `json::parse`, Goose's standard library's document tree, and written
+from that tree by `plod::json`, through a `format` overload that calls Goose's `json`
+writer for each value. A body that isn't JSON gets 400 `invalid_json`.
+
 production-stack's cache is in process, which the profile allows, as tako's and
 libuvcpp's are. It holds each item's and user's row, decoded, for 1 and 30 seconds, and
 the worker serializes it per request. Lanes of one thread each, as many as the workers
