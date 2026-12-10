@@ -3,6 +3,22 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.15 (2026-12-10)
+
+goose-http `v0.5.23` and Goose `v2026.6`. goose-compress `v0.1.5`; `plod.websocket`
+and `plod.jwt` declare goose-hash `v0.0.5`, and `plod.tls` and `plod.h3` goose-tls
+`v0.0.7`. No breaking changes in the API; goose-http's `write_ms` no longer applies to
+h2.
+
+Changed:
+
+- goose-http `v0.5.23`, from `v0.5.22`: an h2 stream that closes frees its body's run
+  once, where since h2c came in goose-http `v0.4.0` it could free it twice and corrupt
+  a later request or abort the server. h2 and HTTP/3 connections stay open only while
+  a stream moves, an h2 or HTTP/3 body without `content-length` is gathered up to the
+  handler's limit, h2 and HTTP/3 check `content-length` and `Host` as HTTP/1.1 does,
+  and h2 reuses HPACK blocks.
+
 ## v0.5.14 (2026-12-10)
 
 goose-http `v0.5.22` and Goose `v2026.6`. goose-compress `v0.1.5`; `plod.websocket`
