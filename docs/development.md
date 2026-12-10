@@ -289,6 +289,23 @@ thread-local storage. Before pushing, a
 `file:///<absolute path to this repository>@<hash>` source runs the same git fetch on a
 local commit.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on GitHub Actions, as goose-http's does. On a push to
+`main`, nightly, and by manual dispatch (`gh workflow run CI`), it runs
+`scripts/test.sh` on Ubuntu 26.04, macOS 26 (arm64), and Windows Server 2025 in Git
+Bash, with Node 24 for the TypeScript helper's tests. A pull request gets only
+`test/run_tests.py` on Linux. The runners fetch Goose through `scripts/goose.sh`, and
+cache it under a key made from that script's hash, so moving the pin needs no change to
+the workflow. The Windows runner checks out with `core.autocrlf` off, since the
+generator's golden files must match its LF output byte for byte. No benchmark runs
+there (2026-12-10).
+
+Every push to `main` gets a complete run of its own: only a pull request's runs share a
+concurrency group, where a newer push cancels the older run. One group for `main`
+would leave a single run pending behind the running one and cancel it when the next
+push came, so quick pushes would leave commits with no result (2026-12-10).
+
 ## Benchmarks
 
 The REST benchmark runs on Linux. Its checks and the instruction counts from

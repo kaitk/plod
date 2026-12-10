@@ -1,0 +1,77 @@
+# What runs when, and why: docs/development.md, "Continuous integration".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request's newer push cancels its older run. Every other run has a group
+# of its own, so a push to main is never cancelled or superseded by the next.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: build/goose-v*
+          key: goose-${{ runner.os }}-${{ hashFiles('scripts/goose.sh') }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl liburing-dev cmake libssl-dev
+      # A pull request gets only the tests in test/; the rest runs on main.
+      - if: github.event_name == 'pull_request'
+        run: python3 test/run_tests.py
+      - if: github.event_name != 'pull_request'
+        run: scripts/test.sh
+
+  macos:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: build/goose-v*
+          key: goose-${{ runner.os }}-${{ hashFiles('scripts/goose.sh') }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: scripts/test.sh
+
+  windows:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      # The generator writes LF, and its golden files must match it byte for byte.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: build/goose-v*
+          key: goose-${{ runner.os }}-${{ hashFiles('scripts/goose.sh') }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: scripts/test.sh
