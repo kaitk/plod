@@ -4,9 +4,9 @@
 // client of goose-tls's that trusts the certificate.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.5.20";
-import tls from "github.com/kaitk/goose-tls@v0.0.6";
-import hash from "github.com/kaitk/goose-hash@v0.0.4";
+import http from "github.com/kaitk/goose-http@v0.5.21";
+import tls from "github.com/kaitk/goose-tls@v0.0.7";
+import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import plod from "../../";
 import plod.tls;
 import plod.websocket;
