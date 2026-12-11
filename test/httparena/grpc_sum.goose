@@ -36,13 +36,39 @@ fn main() {
     expect::same(hex(chunks(call(bytes("00 00 00 00 0d 08 ff ff ff ff ff ff ff ff ff 01 10 01")))), "00 00 00 00 00",
                  "-1 + 1");
 
-    // Each refused with grpc-status 3 in the head: a compressed message, a
-    // length that isn't the body's, a short frame, and a truncated varint.
-    for m in ["01 00 00 00 04 08 01 10 02", "00 00 00 00 05 08 01 10 02", "00 00 00", "00 00 00 00 02 08 81"] {
+    // Each refused in the head, as Trailers-Only: a compressed message with
+    // 12, a length that isn't the body's and a short frame with 13, and a
+    // truncated varint with 3.
+    for m, i in ["01 00 00 00 04 08 01 10 02", "00 00 00 00 05 08 01 10 02", "00 00 00", "00 00 00 00 02 08 81"] {
         let out = call(bytes(m));
+        let status = ["12", "13", "13", "3"][i];
         expect::same(expect::status_of(out), "HTTP/1.1 200 OK", "refused");
-        expect::same(str(find(out, "grpc-status: 3\r\n") > 0), "true", "grpc-status 3");
+        expect::same(str(find(out, str("grpc-status: ", status, "\r\n")) > 0), "true", str("grpc-status ", status));
         expect::same(expect::body_of(out), "", "no message");
     }
+    let compressed = call(bytes("01 00 00 00 04 08 01 10 02"));
+    expect::same(str(find(compressed, "grpc-accept-encoding: identity\r\n") > 0), "true", "accepted encodings");
+    let bad = call(bytes("00 00 00 00 02 08 81"));
+    expect::same(str(find(bad, "grpc-message: protobuf: truncated varint at byte 1\r\n") > 0), "true",
+                 "grpc-message");
+
+    // A request that isn't a gRPC call gets an HTTP status: 415 without
+    // gRPC's Content-Type, and 400 without TE: trailers.
+    let plain = entry("POST /benchmark.BenchmarkService/GetSum HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
+    expect::same(expect::status_of(plain), "HTTP/1.1 415 Unsupported Media Type", "no Content-Type");
+    let no_te = entry(str("POST /benchmark.BenchmarkService/GetSum HTTP/1.1\r\nHost: x\r\n",
+                          "Content-Type: application/grpc+proto\r\nContent-Length: 0\r\n\r\n"));
+    expect::same(expect::status_of(no_te), "HTTP/1.1 400 Bad Request", "no TE");
+
+    // A method no route serves gets 12, and a request that isn't gRPC's
+    // there gets Plod's 404.
+    let unknown = entry(str("POST /benchmark.BenchmarkService/GetProduct HTTP/1.1\r\nHost: x\r\n",
+                            "Content-Type: application/grpc\r\nTE: trailers\r\nContent-Length: 0\r\n\r\n"));
+    expect::same(expect::status_of(unknown), "HTTP/1.1 200 OK", "unknown method");
+    expect::same(str(find(unknown, "grpc-status: 12\r\n") > 0), "true", "unknown method: grpc-status 12");
+    expect::same(str(find(unknown, "grpc-message: unknown method /benchmark.BenchmarkService/GetProduct\r\n") > 0),
+                 "true", "unknown method: grpc-message");
+    let lost = entry("POST /benchmark.BenchmarkService/GetProduct HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
+    expect::same(expect::status_of(lost), "HTTP/1.1 404 Not Found", "not gRPC");
     print("the entry's GetSum: ok");
 }
