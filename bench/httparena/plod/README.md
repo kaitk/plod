@@ -102,6 +102,9 @@ Each is documented configuration, set as the documentation says, not tuning.
   ([answers that wait](https://github.com/kaitk/goose-http/blob/v0.5.9/docs/api.md#answers-that-wait)):
   `/delay` and `/async-db` need them. `max_waiting` is a worker's connection limit,
   `max_conns`: one wait per connection.
+- `max_conns` is 65,536 a worker, not the default 16,384: the connections-1m profiles
+  spread connections unevenly across workers (SO_REUSEPORT), and the default leaves
+  some unplaced at 1M. It costs no memory until connections arrive.
 - production-stack's cache follows Plod's production guidance for lanes that every
   worker asks
   ([sizing a lane's admissions and boxes](https://github.com/kaitk/plod/blob/v0.5.9/docs/best-practices/lanes.md#67-sizing-a-lanes-admissions-and-boxes)).
