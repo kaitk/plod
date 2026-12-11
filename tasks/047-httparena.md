@@ -754,6 +754,13 @@ directory: Goose writes the same C for both, but for the file names its checks
 report, and in one session, alternated, the package did 17.3 / 17.4 / 17.4 K and the
 copy 17.1 / 17.2 / 16.9 K.
 
+The entry declares goose-template at its first tag, `v0.0.1`, whose code is the commit above's, and
+goose-postgres at `v0.0.14`, which has the fix for the quadratic scan (2026-12-11).
+With that fix, in a later session on the same split, the goose-template image did
+23.4 / 23.0 / 23.6 K, p99 65-69 ms, every answer 2xx: about a third more than the
+same image on `v0.0.13`, though across sessions. At these pins, with Plod at `main`'s
+`0e9034e9`, `validate.sh` narrowed to async-db and fortunes: 9 passed, 0 failed.
+
 ## Routes for more profiles
 
 Routes for profiles the entry doesn't subscribe to yet, on the branch `entry-routes`
@@ -963,7 +970,7 @@ Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
 | baseline, limited-conn, json-comp, async, latency-1m, latency-10k | Nothing more: goose-http passes them (goose-http's task 018), and `rest::pause(cx, ms, u)` (done, 2026-10-21) pauses a route before its response begins so `/delay/{ms}` answers 200 `text/plain` from the worker's timer table | This task's entry |
 | json-tls, 8gbit; static-tls (reference) | TLS 1.3 on port 8081 with the mounted RSA-2048 certificate, ALPN `http/1.1`. 8gbit echoes 10 KB at a pinned 50K requests per second and is scored on CPU per request | goose-tls task 001; goose-http task 014 |
 | async-db (reference) | `/async-db`: a Postgres range query, through an async driver with a pool of `DATABASE_MAX_CONN` (256) connections. Published but not scored. HttpArena at `3717e25` has no api-4 or api-16 any more: upstream removed them (the comment in `scripts/benchmark.sh`) | goose-postgres tasks 001 (the protocol, done) and 005 (the pool) |
-| fortunes (reference) | `/fortunes`: Postgres's 200 rows and one added, sorted, in an HTML page from a template engine that escapes by default, the template in a file of its own | Done (2026-12-11): goose-template, pinned by commit ("goose-template in place of gooseneck", above) |
+| fortunes (reference) | `/fortunes`: Postgres's 200 rows and one added, sorted, in an HTML page from a template engine that escapes by default, the template in a file of its own | Done (2026-12-11): goose-template `v0.0.1` ("goose-template in place of gooseneck", above) |
 | gateway-64, gateway-h3, production-stack | `/async-db` again, behind a standard proxy that terminates TLS, h2, and h3. The rules forbid a custom proxy, so the server speaks plaintext HTTP/1.1. In production-stack the shared `authsvc` verifies the JWT at the edge, and the cache can be in-process | Done (2026-10-23): a compose file each, stock nginx for gateway-64 and production-stack and stock Caddy for gateway-h3 (stock nginx has no QUIC), and production-stack's routes in `app.goose`, its cache in lanes that each own the ids they're given and a blocking Postgres connection. The lanes start only where the compose file sets `API_CACHE`, one per worker, their connections within half of `DATABASE_MAX_CONN`, with boxes sized from the asks each worker admits (2026-10-23, below). validate.sh checks h3 only through h2; one h2load-h3 run got 2xx over h3 on Docker Desktop. Measuring remains |
 | echo-ws, echo-ws-pipeline, echo-ws-limited | WebSocket: the handshake, framing, and masking over `rest::upgrade` | goose-http task 054. Validated (2026-10-23). At goose-http's default gather budget a worker admits 1,021 WebSockets ([goose-http's decision](https://github.com/kaitk/goose-http/blob/main/docs/decisions.md#the-gather-budget-counts-bytes-promised-and-refuses-at-admission)), and the standard mode requires the defaults, so 16,384 connections need 17 workers: on 4 CPUs (2026-10-23), 4,084 upgraded, the rest got 503 and reconnected, and echo-ws fell to 7.5K messages a second. HttpArena's machine runs 64 |
 | baseline-h2c, json-h2c | h2 with prior knowledge on port 8082, without TLS | goose-http task 014, phase 4 |
