@@ -191,7 +191,8 @@ CPUs 0-1, and the attack client's CPUs, 2-15.
 
 No attack killed the server, ran it out of memory, or hung it: 35 survived, and 6 are
 `no-endpoint` (the suite doesn't count them), since they post to `/parse`, which the
-entry doesn't serve. Every survivor served again at once when its attack stopped
+entry didn't serve then; with the route, those 6 survived too ("/parse", below). Every
+survivor served again at once when its attack stopped
 (recovery 0-0.3 s). Liveness counts the suite's probes that answered, one a second;
 the suite ends an attack early once its liveness has been 100% for a while. Peak memory
 is the server container's cgroup `memory.peak`, read by a sampler beside the suite
@@ -286,6 +287,38 @@ the VM's 28,232 ephemeral ports, which fits its connect errors; that wasn't meas
 during an async run. json-comp (4,096 and 16,384), echo-ws-limited (512 and 4,096), and
 async-db (1,024) stay within the range, and conntrack stayed under 41,000 of its
 262,144 here, so neither explains their read errors.
+
+### /parse
+
+HttpArena's suite runs its six parser attacks against `POST /parse`, a route that parses
+the body with the framework's own facilities by its `Content-Type`: JSON, a form,
+multipart, or else a body only buffered, decompressed first where it has a
+`Content-Encoding`. Any answer but 404, 405, or 501 to a probe of `a=1` as a form counts
+as the route; the body isn't checked. An attack passes when the server stays up and
+answers the suite's probes, as for the others. The entry serves it from Plod's
+`9a8d3f8b` on, as the entry's README describes: `plod::body`'s 1 MiB, JSON 64 levels
+deep with numbers of at most 1,000 bytes, and at most 1,000 form pairs or parts. Neither
+Plod, goose-http, nor goose-compress has a decoder, so a body with a `Content-Encoding`
+gets 415 before it's read.
+
+The six attacks ran on that entry, Plod `v0.5.16` and goose-http `v0.6.0` as above, on
+2026-12-11 between 01:31 and 01:33 UTC, with the invocation above, the Go client built
+as above, and the harness container in the host cgroup namespace, so the peaks are the
+suite's own `memory.peak`. All six survived, each recovering at once, with the server at
+1.5-1.9 of its 2 CPUs:
+
+| Attack | Verdict | Liveness | Peak memory | The entry's answer |
+|---|---|---:|---:|---|
+| decompression-bomb | survived | 11/11 | 582 MiB | 415, gzip unread |
+| hashdos | survived | 11/11 | 728 MiB | 413, 100,000 pairs |
+| json-nesting-bomb | survived | 9/9 | 999 MiB | 400 at depth 64 |
+| multipart-flood | survived | 5/5 | 534 MiB | 413, a 3.4 MiB body |
+| decomp-codec-bypass | survived | 23/23 | 750 MiB | 415, deflate unread |
+| json-bignum | survived | 9/9 | 1,061 MiB | 400, a 100,000-digit number |
+
+The two decompression attacks measure the 415, not a decoder's output limit: the entry
+can't decompress a request body at all. Request decompression with an output limit
+would need a decoder in goose-compress first.
 
 ## How HttpArena scores
 
