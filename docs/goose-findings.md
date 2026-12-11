@@ -241,7 +241,9 @@ has no limit, and the module has no writer for the `Node` tree it builds. A prog
 that writes a parsed document back walks the tree with a `recursive fn`, a native frame
 for each level. A request body of 1 MB, `[` 524,288 times and then `]` as many, parses,
 and writing it back runs the worker out of native stack, which ends the process (spec
-§9.3), not the request:
+§9.3), not the request. In a worker thread, where a server's handlers run, this prints
+`worker parsed`, then `goose runtime error: native call stack overflow`, and exits 1,
+at -O0 and -O2 on Linux; on main's thread, whose stack is larger, it finishes:
 
     import std;
     import json;
@@ -252,16 +254,19 @@ and writing it back runs the worker out of native stack, which ends the process 
         return d + 1;
     }
 
-    fn main() {
+    thread_fn worker(levels: i64) {
         var text: u8[>..] = [];
-        for i in 524288 { text.push('['); }
-        for i in 524288 { text.push(']'); }
+        for i in levels { text.push('['); }
+        for i in levels { text.push(']'); }
         var doc: json::Node[>..] = [];
         var decoded: u8[>..] = [];
         let root, why = json::parse(text, doc, decoded);
         guard root else { return; }
+        print("worker parsed");
         print(depth(root));   // the process ends here
     }
+
+    fn main() { thread_wait(thread_spawn(worker, 524288)); }
 
 Expected: a `max_depth` for `json::parse`, refused as its other errors are, which costs
 a comparison per container its stack already counts; or a `json::format` for a `Node`
