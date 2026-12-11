@@ -10,6 +10,8 @@
 //                                  as the request's Accept-Encoding takes
 //   GET        /delay/:ms          ms, after ms milliseconds
 //   POST       /echo               the body, as it came
+//   POST       /parse              the body parsed as its Content-Type says:
+//                                  how many values, fields, or parts it has
 //   GET        /static/*name       the file of /data/static, or its .br or .gz
 //                                  copy as the request's Accept-Encoding takes
 //   GET        /ws                 a WebSocket that echoes each message
@@ -78,6 +80,7 @@ fn handle(cx) {
             plod::pause(cx, ms, Use.Delay { ms: ms });
         };
         plod::post(cx, "/echo") { plod::bytes(cx, 200, "application/octet-stream", plod::body(cx)); };
+        plod::post(cx, "/parse") { parse(cx); };
         plod::get(cx, "/static/*name") { plod::cached_files(cx, STATIC, "name", STATIC_CACHE, cx.state.file, Use.File); };
         plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Echo); };
         plod::get(cx, "/async-db") { async_db(cx); };
@@ -143,6 +146,87 @@ fn request_fields(cx) {
         text.append("\n");
     };
     plod::text(cx, 200, text);
+}
+
+// /parse's limits beyond plod::body's 1 MiB: a JSON body's nesting and the
+// bytes of a number in it, and a form's pairs or parts.
+let PARSE_DEPTH = 64;
+let PARSE_NUMBER = 1000;
+let PARSE_FIELDS = 1000;
+
+// HttpArena's /parse, for its resilience suite: the body read as JSON, a
+// form, or multipart, by its Content-Type, or else only received. Neither
+// Plod nor goose-http decodes a request's Content-Encoding, so a coded body
+// gets 415 before it's read.
+fn parse(cx) {
+    let coding, coded = plod::header(cx, "Content-Encoding");
+    guard !coded || http::same_name(coding, "identity") else { plod::fail(cx, 415, "unsupported_content_encoding"); }
+    let body = plod::body(cx);
+    var n: i64 = body.len;
+    if http::has_type(cx.req, "application/json") {
+        var r = json::reader(body);
+        n = json_values(r, 0);
+        guard json::finish(r) else { plod::fail_body(cx, r); }
+    } else if http::has_type(cx.req, "application/x-www-form-urlencoded") {
+        n = 0;
+        var ok = true;
+        var decoded: u8[>..] = [];
+        http::each_form(body) { k, v =>
+            n++;
+            if n <= PARSE_FIELDS {
+                decoded.clear();
+                ok = http::decode(k, decoded, true) && http::decode(v, decoded, true) && ok;
+            }
+        };
+        guard n <= PARSE_FIELDS else { plod::fail(cx, 413, "too_many_fields"); }
+        guard ok else { plod::fail_param(cx, "body: encoding"); }
+    } else if http::has_type(cx.req, "multipart/form-data") {
+        var m = http::Multipart { .. };
+        guard http::start_multipart(cx.req, m) else { plod::fail(cx, 415, "unsupported_media_type"); }
+        n = 0;
+        let ok = http::each_part(m, body) { part =>
+            match part {
+                Head => {
+                    n++;
+                    if n > PARSE_FIELDS { http::fail_multipart(m); }
+                },
+                _ => {},
+            }
+        };
+        guard n <= PARSE_FIELDS else { plod::fail(cx, 413, "too_many_parts"); }
+        guard ok && http::multipart_done(m) else { plod::fail_param(cx, "body: multipart"); }
+    }
+    var text: u8[..24] = [];
+    format(text, n);
+    plod::text(cx, 200, text);
+}
+
+// The values in the JSON value at r's cursor, itself included. r fails at a
+// value nested deeper than PARSE_DEPTH, or a number longer than PARSE_NUMBER,
+// which a correctly rounded read could take time quadratic in.
+recursive fn json_values(r: json::Reader&, depth: i64) -> i64 {
+    guard depth < PARSE_DEPTH else {
+        json::fail(r, "nested too deeply");
+        return 0;
+    }
+    var n: i64 = 1;
+    let c = json::peek(r);
+    if c == '{' {
+        json::each_member(r) { key => n += json_values(r, depth + 1); };
+    } else if c == '[' {
+        json::each_element(r) { n += json_values(r, depth + 1); };
+    } else if c == '-' || c >= '0' && c <= '9' {
+        var end = r.pos;
+        while end < r.text.len && end - r.pos <= PARSE_NUMBER && position("0123456789+-.eE", r.text[end]) >= 0 { end++; }
+        guard end - r.pos <= PARSE_NUMBER else {
+            json::fail(r, "number too long");
+            return 0;
+        }
+        json::read_number(r);
+    } else {
+        json::skip(r);
+    }
+    return n;
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }

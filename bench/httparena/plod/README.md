@@ -69,6 +69,17 @@ body that `plod::body` reads, fixed-length or chunked. An `OPTIONS` route,
 where Plod's own answer is 204. `/spec/headers` lists the request's fields from
 goose-http's `http::each_field`.
 
+`POST /parse` is the route of the resilience suite's
+[parser attacks](https://http-arena.com/docs/test-profiles/resilience/attacks/), which
+the suite probes for, though `meta.json` doesn't opt into the suite. It reads the body
+with `plod::body`, at most 1 MiB, as its `Content-Type` says: JSON with Goose's `json`
+reader, at most 64 levels deep and with numbers of at most 1,000 bytes; a form's pairs
+with goose-http's `http::each_form`, at most 1,000; and multipart with
+`http::each_part`, at most 1,000 parts. It answers 200 with the count of values, pairs,
+or parts, 413 past a limit, and 400 for a body that doesn't parse. Neither Plod nor
+goose-http decodes a request's `Content-Encoding`, so a body with one other than
+`identity` gets 415.
+
 production-stack's cache is in process, which the profile allows, as tako's and
 libuvcpp's are. It holds each item's and user's row, decoded, for 1 and 30 seconds, and
 the worker serializes it per request. Lanes of one thread each, as many as the workers
