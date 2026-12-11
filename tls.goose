@@ -4,14 +4,14 @@
 // tls.goose names:
 //
 //   import http from "github.com/kaitk/goose-http@v0.6.0";
-//   import tls from "github.com/kaitk/goose-tls@v0.0.7";
+//   import tls from "github.com/kaitk/goose-tls@v0.0.8";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.tls;
 namespace plod;
 
 import std;
 import http from "github.com/kaitk/goose-http@v0.6.0";
-import tls from "github.com/kaitk/goose-tls@v0.0.7";
+import tls from "github.com/kaitk/goose-tls@v0.0.8";
 import http.tls;
 
 // serve, whose listeners with tls (http::Listener.tls, or Config.tls for

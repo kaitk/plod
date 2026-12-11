@@ -4,14 +4,14 @@
 // only where a program imports this module and a listener asks:
 //
 //   import http from "github.com/kaitk/goose-http@v0.6.0";
-//   import tls from "github.com/kaitk/goose-tls@v0.0.7";
+//   import tls from "github.com/kaitk/goose-tls@v0.0.8";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.h3;
 namespace plod;
 
 import std;
 import http from "github.com/kaitk/goose-http@v0.6.0";
-import tls from "github.com/kaitk/goose-tls@v0.0.7";
+import tls from "github.com/kaitk/goose-tls@v0.0.8";
 import http.tls;
 import http.h3;
 

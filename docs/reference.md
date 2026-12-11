@@ -151,7 +151,7 @@ names, import the module, and give each worker goose-http's `http::TlsServer`:
 
 ```rust
 import http from "github.com/kaitk/goose-http@v0.6.0";
-import tls from "github.com/kaitk/goose-tls@v0.0.7";
+import tls from "github.com/kaitk/goose-tls@v0.0.8";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.tls;
 
