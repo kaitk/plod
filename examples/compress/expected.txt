@@ -4,15 +4,15 @@ GET /v1/events?limit=2 200 [{"id":1,"level":"info","message":"disk check on node
 GET /v1/events?limit=x 400 {"error":"invalid_parameter","detail":"limit: integer"}
 GET /v1/nope 404 {"error":"not_found"}
 GET /v1/events?limit=100 200 encoding=none vary=Accept-Encoding sent=5793 body=1564805783/5793
-GET /v1/events?limit=100 200 encoding=gzip vary=Accept-Encoding sent=492 body=1564805783/5793
-GET /v1/events?limit=100 200 encoding=deflate vary=Accept-Encoding sent=480 body=1564805783/5793
-GET /v1/events?limit=100 200 encoding=gzip vary=Accept-Encoding sent=492 body=1564805783/5793
+GET /v1/events?limit=100 200 encoding=gzip vary=Accept-Encoding sent=501 body=1564805783/5793
+GET /v1/events?limit=100 200 encoding=deflate vary=Accept-Encoding sent=489 body=1564805783/5793
+GET /v1/events?limit=100 200 encoding=gzip vary=Accept-Encoding sent=501 body=1564805783/5793
 GET /v1/events/7 200 encoding=none vary=Accept-Encoding sent=56 body=2088668682/56
 GET /v1/events/0 404 encoding=none vary=Accept-Encoding sent=27 body=1177042288/27
 GET /nope 404 encoding=none vary=none sent=21 body=401450075/21
 GET /v1/export?limit=1000 200 encoding=none vary=Accept-Encoding sent=58893 body=3403885530/58893
-GET /v1/export?limit=1000 200 encoding=gzip vary=Accept-Encoding sent=3907 body=3403885530/58893
-GET /v1/export?limit=1000 200 encoding=deflate vary=Accept-Encoding sent=3895 body=3403885530/58893
+GET /v1/export?limit=1000 200 encoding=gzip vary=Accept-Encoding sent=3909 body=3403885530/58893
+GET /v1/export?limit=1000 200 encoding=deflate vary=Accept-Encoding sent=3897 body=3403885530/58893
 GET /v1/export?limit=0 200 encoding=gzip vary=Accept-Encoding sent=20 body=4294967295/0
 GET /archive/events?limit=100 200 encoding=gzip vary=Accept-Encoding sent=402 body=1564805783/5793
 GET /archive/events?limit=100 200 encoding=gzip vary=Accept-Encoding sent=402 body=1564805783/5793

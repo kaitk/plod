@@ -2,7 +2,7 @@
 // valid credentials, and one the block refuses; then plod::require_role and
 // plod::require_any_role over a principal's roles.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.1";
+import http from "github.com/kaitk/goose-http@v0.6.2";
 import plod from "../../";
 import expect from "../";
 import common;

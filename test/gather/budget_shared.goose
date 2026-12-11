@@ -2,7 +2,7 @@
 // beside the bytes another holds, a route on plod::body_in_pieces beside
 // them, and a body that fits once another has finished.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.1";
+import http from "github.com/kaitk/goose-http@v0.6.2";
 import plod from "../../";
 import expect from "../";
 import common;

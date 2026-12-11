@@ -15,11 +15,11 @@ on arm64, which the release has no archive for.
 | Package | Tag | What for |
 |---|---|---|
 | [Plod](https://github.com/kaitk/plod) | `v0.5.17` | The framework, with `plod::try_reply`, `plod::bytes`, `plod::field`, `plod::cached_files`, and `plod.h3` |
-| [goose-http](https://github.com/kaitk/goose-http) | `v0.6.1` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
-| [goose-compress](https://github.com/kaitk/goose-compress) | `v0.1.5` | gzip, deflate, and zstd |
+| [goose-http](https://github.com/kaitk/goose-http) | `v0.6.2` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
+| [goose-compress](https://github.com/kaitk/goose-compress) | `v0.1.6` | gzip, deflate, and zstd |
 | [goose-tls](https://github.com/kaitk/goose-tls) | `v0.0.8` | A TLS 1.3 server in Goose, with QUIC's handshake and packet protection, over OpenSSL's libcrypto for the ciphers and keys |
-| [goose-hash](https://github.com/kaitk/goose-hash) | `v0.0.5` | SHA-1 for the WebSocket handshake, SHA-256 for SCRAM |
-| [goose-postgres](https://github.com/kaitk/goose-postgres) | `v0.0.12` | Goose's Postgres driver: the protocol, an async pool per worker, and a blocking connection |
+| [goose-hash](https://github.com/kaitk/goose-hash) | `v0.0.6` | SHA-1 for the WebSocket handshake, SHA-256 for SCRAM |
+| [goose-postgres](https://github.com/kaitk/goose-postgres) | `v0.0.13` | Goose's Postgres driver: the protocol, an async pool per worker, and a blocking connection |
 | [gooseneck](https://github.com/paulosuzart/gooseneck) | commit `51534fb` (no tags) | A Handlebars-style template engine in Goose, which escapes HTML by default, for `/fortunes` |
 
 ## Listeners
@@ -89,7 +89,7 @@ field; the reply goes out with `plod::begin`, `plod::send`, and `grpc-status: 0`
 the trailers that `plod::end` gives goose-http, which sends them on h2 as a HEADERS
 frame after the DATA. A message that is compressed, framed wrong, or malformed gets
 `grpc-status: 3` in the head. unary-grpc is served by h2 with prior knowledge on
-8080, beside HTTP/1.1, which goose-http serves from `v0.6.1`.
+8080, beside HTTP/1.1, which goose-http serves from `v0.6.2`.
 
 `POST /json` is the proposed json profile's round trip: the body, any JSON document,
 is parsed with `json::parse`, Goose's standard library's document tree, and written

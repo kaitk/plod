@@ -1,7 +1,7 @@
 // A chunked body, gathered in a run of its head that grows as the body
 // fills it, never past twice what it holds.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.1";
+import http from "github.com/kaitk/goose-http@v0.6.2";
 import plod from "../../";
 import expect from "../";
 import common;

@@ -2,7 +2,7 @@
 // arrive, so one the budget can't hold gets 503 once it outgrows it, and the
 // connection closes, and one it can hold is gathered whole.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.1";
+import http from "github.com/kaitk/goose-http@v0.6.2";
 import plod from "../../";
 import expect from "../";
 import common;
