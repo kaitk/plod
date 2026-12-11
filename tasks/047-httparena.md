@@ -462,6 +462,167 @@ connections-1m-tls, capped at 262,144:
 
 The cap's other two windows gave p99s of 3.70 and 3.62 ms, at 40.4 µs a request.
 
+## Desktop run at goose-http cf909888, 2026-12-11
+
+Every profile in `meta.json`, on the entry of `b6dbb845` (Plod `v0.5.16`) with its
+roots' goose-http import pointed at goose-http's `cf909888` (`h2-head-cache`: `main`'s
+`e12ededa` and the h2 head cache, the HTTP/3 head memo, and the file piece buffer),
+as `github.com/kaitk/goose-http@cf9098885f74e9f704564250f05e8f8702c6e30e`. Plod
+`v0.5.16` built against it unchanged. The image's build stage fetched goose-http at
+`cf9098885f74e9f704564250f05e8f8702c6e30e` and no other goose-http, and every run used
+that image. The setup was the baseline's above: Tiamat (AMD Ryzen 7 5800X3D, 8 cores,
+16 threads) in WSL2 (kernel 6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04) under
+Docker Desktop 29.8.2, HttpArena's `58f6174` through the harness container with a
+`CACHE` of the run's own, 5 s runs, the harness's 4 threads, and the baseline's CPU
+splits: server `0-3` and load `4-15`; for async-db, server `0-3`, Postgres `4-11`,
+load `12-15`, `DB_THREADS=4`; for the gateway profiles, the baseline's split. Every
+profile ran once (`RUNS=1`, 03:45-04:17 UTC), and those that moved more than 5% from
+the baseline in any connection count ran again with `RUNS=3` (04:17-04:47 UTC);
+baseline-h2c, at 5.0%, ran again with them. A row is the best of its runs, as the
+harness keeps it; "Runs" says which. No other agent's compilers or load generators ran
+during any of it (a sampler every 15 s).
+
+| Profile | Connections | Runs | This run | Baseline | Change | Server CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 4,096 | 3 | 570 K | 562 K | +1.3% | 285% |
+| pipelined | 4,096 | 1 | 5.47 M | 5.51 M | -0.8% | 277% |
+| limited-conn | 4,096 | 3 | 315 K | 320 K | -1.6% | 243% |
+| latency-1m | 1,024 | 1 | 199 K | 199 K | CPU +0.8% | 212% |
+| latency-10k | 1,024 | 3 | 9,956 | 9,966 | CPU -13% | 30% |
+| async | 32,000 | 3 | 279 K | 289 K | -3.5% | 262% |
+| json-comp | 4,096 | 1 | 130 K | 127 K | +2.3% | 343% |
+| json-comp | 16,384 | 1 | 97.0 K | 102 K | -4.9% | 196% |
+| json-tls | 4,096 | 1 | 185 K | 192 K | -3.6% | 219% |
+| 8gbit | 512 | 3 | 48.8 K | 48.7 K | CPU -9% | 130% |
+| static-tls | 1,024 | 1 | 154 K | 154 K | 0% | 264% |
+| async-db | 1,024 | 1 | 61.2 K | 59.9 K | +2.2% | 305% |
+| baseline-h2 | 256 | 3 | 4.05 M | 4.13 M | -1.8% | 317% |
+| baseline-h2 | 1,024 | 3 | 3.86 M | 3.98 M | -2.9% | 301% |
+| static-h2 | 256 | 3 | 276 K | 207 K | +33% | 306% |
+| static-h2 | 1,024 | 3 | 260 K | 201 K | +29% | 302% |
+| baseline-h2c | 256 | 3 | 4.33 M | 4.45 M | -2.6% | 313% |
+| baseline-h2c | 1,024 | 3 | 4.29 M | 4.42 M | -3.0% | 306% |
+| baseline-h2c | 4,096 | 3 | 4.12 M | 4.24 M | -2.9% | 307% |
+| json-h2c | 1,024 | 3 | 924 K | 797 K | +16% | 296% |
+| json-h2c | 4,096 | 3 | 862 K | 772 K | +12% | 297% |
+| baseline-h3 | 64 | 1 | 1.42 M | 1.40 M | +1.2% | 229% |
+| static-h3 | 64 | 1 | 108 K | 107 K | +0.8% | 315% |
+| echo-ws | 512 | 1 | 603 K | 607 K | -0.7% | 289% |
+| echo-ws | 4,096 | 1 | 566 K | 553 K | +2.4% | 276% |
+| echo-ws | 16,384 | 1 | 415 K | 401 K | +3.4% | 320% |
+| echo-ws-pipeline | 512 | 1 | 8.93 M | 8.90 M | +0.3% | 282% |
+| echo-ws-pipeline | 4,096 | 1 | 8.58 M | 8.56 M | +0.2% | 279% |
+| echo-ws-pipeline | 16,384 | 1 | 5.50 M | 5.48 M | +0.3% | 253% |
+| echo-ws-limited | 512 | 3 | 304 K | 286 K | +6.1% | 317% |
+| echo-ws-limited | 4,096 | 3 | 306 K | 279 K | +9.6% | 243% |
+| gateway-64 | 512 | 3 | 41.5 K | 40.0 K | +3.8% | 488%, all |
+| gateway-64 | 1,024 | 3 | 21.7 K | 22.6 K | -4.0% | 409%, all |
+| gateway-h3 | 64 | 1 | 67.2 K | 64.9 K | +3.5% | 525%, all |
+| gateway-h3 | 256 | 1 | 61.8 K | 59.3 K | +4.2% | 520%, all |
+| production-stack | 256 | 1 | 35.6 K | 35.4 K | +0.5% | 590%, all |
+| production-stack | 1,024 | 1 | 29.7 K | 30.1 K | -1.3% | 597%, all |
+
+The fixed-rate rows change in CPU per request (the server's CPU over the rate), which is
+what they score on: latency-1m 11.5 µs, p99 4.4 ms (at the 200,000 a second the
+desktop offers); latency-10k 32.6 µs, p99 1.4 ms; 8gbit 35.8 µs, p99 3.0 ms, at a rate
+ratio of 0.975, which the harness warns makes its CPU not comparable, as the baseline's
+0.974 was. Memory moved little, but static-h3's fell from 90 to 48 MiB.
+
+What moved, and the changes since `v0.6.0` that bear on it:
+
+- static-h2, +29-33%: the 128 KB file cache and the memo of missing compressed copies,
+  the h2 head cache, the unindexed etag, length, and modified time, and the file piece
+  buffer all touch this path; one run can't separate them.
+- json-h2c, +12-16%: the h2 head cache (eight heads and eight requests kept per
+  connection) and the unindexed fields.
+- echo-ws-limited, +6-10%: each connection's upgrade request is parsed afresh, which
+  the h1 field-block memo and `move_from` shorten; not measured apart.
+- latency-10k's CPU per request, -13%, and 8gbit's, -9%: not attributed. 8gbit is TLS,
+  where `cf909888` no longer decrypts through `t.wire` (goose-http's `8f2fb7da`).
+- async, -3.5%: within its runs' spread, 239-279 K. The async never-early fix makes a
+  delay end no sooner than asked, which can only lengthen it.
+- baseline, limited-conn, and baseline-h2's first runs were 6-7% below the baseline;
+  their 3 runs were within 3%. baseline-h2 and baseline-h2c stay 2-3% below, within the
+  spread of baseline-h2c's 9 runs, 4.16-4.39 M.
+
+Errors, all 2xx otherwise: async's 35,244-44,180 connect errors a run (32,000
+connections against the VM's 28,232 ephemeral ports, as above); echo-ws-limited's
+71-272 read errors a run; json-comp's 36 and 82; async-db's 88; echo-ws and
+echo-ws-pipeline at 16,384, 2 and 1. The same kinds as the baseline's.
+
+### Points lost against the board's leaders
+
+The board is HttpArena's `site/data` at `58f6174`, the latest `main` on 2026-12-11,
+scored with `scripts/gen_leaderboard_data.py`'s data and the board's own rules
+(`site/content/docs/scoring/composite-score.md`): each profile's rate averaged over its
+scored connection counts and normalized to its leader's 1,000, json-comp scaled by the
+square of the smallest bytes per response over its own, the fixed-rate profiles by
+their 0-100 score of CPU per request, p99, and mean, and weights of 0.5 for
+latency-1m and latency-10k, json-comp and json-tls, and connections-1m and
+connections-1m-tls. The leader is the best of the framework types (flagship,
+emerging, experimental), standard or tuned. The committed `site/leaderboard/data.js`
+is older (2026-11-16), so the data was generated afresh.
+
+Plod's board numbers are from the `--save` run of 2026-10-24 (Plod `v0.5.9`, goose-http
+`v0.5.12`) on HttpArena's 64-core machine; local numbers can't be compared with them, or
+with the leaders', since the desktop gives the server 4 CPUs. So the estimate scales
+Plod's board number by this run's change from the baseline (the average over
+connection counts; CPU per request for the fixed-rate profiles) and scores that. It
+assumes the board would see the same change, and it ignores whatever changed between
+`v0.5.9` and `v0.6.0`.
+
+| Profile | Board | Weight | Leader, public score | Plod on the board | Points now | Estimate | Lost, estimate |
+|---|---|---:|---|---:|---:|---:|---:|
+| async-db | Database | 1 | valk, 409 K | none | 0 | 0 | 1,000 |
+| fortunes | Database | 1 | swerver (tuned), 282 K | not in the entry | 0 | 0 | 1,000 |
+| unary-grpc | gRPC | 1 | mojo-http, 7.25 M | not in the entry | 0 | 0 | 1,000 |
+| unary-grpc-tls | gRPC | 1 | mojo-http, 7.13 M | not in the entry | 0 | 0 | 1,000 |
+| connections-1m | HTTP/1.1 | 0.5 | | not in the entry | 0 | 0 | 500 |
+| connections-1m-tls | HTTP/1.1 | 0.5 | | not in the entry | 0 | 0 | 500 |
+| async | HTTP/1.1 | 1 | sober, 2.91 M | 1.95 M | 672 | 649 | 351 |
+| static-h2 | HTTP/2 | 1 | BT-YE, 1.64 M | 927 K | 565 | 741 | 259 |
+| static-h3 | HTTP/3 | 1 | valk, 1.20 M | 923 K | 769 | 775 | 225 |
+| baseline-h3 | HTTP/3 | 1 | valk, 8.65 M | 6.82 M | 789 | 798 | 202 |
+| baseline-h2c | HTTP/2 | 1 | mojo-http, 16.4 M | 14.3 M | 870 | 846 | 154 |
+| baseline-h2 | HTTP/2 | 1 | mojo-http, 16.4 M | 14.2 M | 869 | 849 | 151 |
+| json-comp | HTTP/1.1 | 0.5 | valk, 1.35 M | 926 K | 744 | 737 | 131 |
+| echo-ws-pipeline | WebSocket | 1 | valk, 65.4 M | 61.3 M | 937 | 940 | 60 |
+| 8gbit | HTTP/1.1 | 1 | aegon, 100 | 89.8 | 898 | 940 | 60 |
+| limited-conn | HTTP/1.1 | 1 | viltrum, 2.79 M | 2.68 M | 959 | 943 | 57 |
+| json-tls | HTTP/1.1 | 0.5 | viltrum, 1.90 M | 1.79 M | 944 | 910 | 45 |
+| echo-ws | WebSocket | 1 | valk, 4.33 M | 4.09 M | 944 | 957 | 43 |
+| gateway-64 | Gateway | 1 | mojo-http + nginx, 326 K | 312 K | 957 | 966 | 34 |
+| baseline | HTTP/1.1 | 1 | httparena-io_uring, 4.21 M | 4.02 M | 953 | 966 | 34 |
+| latency-1m | HTTP/1.1 | 0.5 | aegon, 89.2 | 84.2 | 943 | 941 | 30 |
+| latency-10k | HTTP/1.1 | 0.5 | Ruvel, 99.7 | 88.2 | 885 | 944 | 28 |
+| echo-ws-limited | WebSocket | 1 | viltrum, 2.57 M | 2.36 M | 917 | 990 | 10 |
+| production-stack | Gateway | 1 | libuvcpp, 231 K | 230 K | 996 | 993 | 7 |
+| json-h2c | HTTP/2 | 1 | valk, 5.14 M | 4.61 M | 898 | 1,000 | 0 |
+| gateway-h3 | Gateway | 1 | mojo-http + nginx, 206 K | 199 K | 965 | 1,000 | 0 |
+
+The six rows at the top are coverage, not speed. async-db's is the cheapest: HttpArena
+gave the database profiles their own category and CPU split on 2026-11-21 and reran
+them only for a few entries, so the board has no async-db row for Plod, and the next
+`--save` run brings one. Of the profiles the entry runs, where the points are, and
+what bounds each here:
+
+1. async, 351: the server used 2.6 of its 4 CPUs while the load generator lost
+   35-44 K connections a run to the VM's ports; on this desktop the load, not the
+   server, is the limit, so the board's own run is the better guide.
+2. static-h2, 259 (435 on the board now): the server is near its 4 CPUs (3.0-3.1), so
+   CPU per request.
+3. static-h3, 225: the server at 3.1 of its 4 CPUs.
+4. baseline-h3, 202: the server at 2.3 of its 4 CPUs, so the h3 load generator bounds
+   it here.
+5. baseline-h2c, 154, and 6. baseline-h2, 151: the server at 3.0-3.2 of its 4 CPUs.
+7. json-comp, 131 (at weight 0.5): the server at 3.4 CPUs at 4,096 connections, and
+   only 2.0 at 16,384, where read errors and a 1 s p99 appear. The score also squares
+   the bytes per response against the field's smallest: Plod's 1,441 against 1,205
+   (Galay) costs it a factor of 0.70, and the leader, valk, at 1,499, pays 0.65, so
+   the gap to valk is rate, not size.
+8. echo-ws-pipeline, 60, and 8gbit, 60: the server at 2.5-2.8 of its 4 CPUs;
+   8gbit scores CPU per request, where this run's 9% less is worth about 40 points.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
