@@ -69,8 +69,9 @@ so the checkout it resets isn't one another agent is using. On the Mac the plan 
 `SERVER_CPUS=0-3 LOAD_CPUS=4-9`, `VALIDATE_TIMEOUT=1800` for a validation, and one
 heavy job at a time, since parallel builds ran the 8 GB VM out of memory.
 
-Left after those: the pull request from the fork's `plod-v0.5.16` (`ac0f6e703`),
-which isn't opened yet, and a `--save` run once the branch
+Left after those: the pull request from the fork's `plod-v0.5.17` (`d21522cce`, Plod
+`v0.5.17`; "Final desktop run, Plod v0.5.17", below), which replaces `plod-v0.5.16`
+and isn't opened yet, and a `--save` run once the branch
 holds `main`'s latest commit ("The pull request", below).
 
 This task is the master plan: which profiles the entry can run, what each one needs, and
@@ -798,6 +799,117 @@ The spread is h2load's own rate for each run; the harness's best counts the 2xx 
 the run's duration, slightly lower. The server sat at 3.1 of its 4 CPUs in every run.
 By rate per CPU, aegon does 194-215 K a CPU there and Plod 540-590 K here, a rough
 comparison across machines.
+
+## Final desktop run, Plod v0.5.17
+
+The entry as submitted: Plod's `d318840d`, at Plod `v0.5.17`, goose-http `v0.6.1`,
+goose-tls `v0.0.8`, and goose-postgres `v0.0.12`, which the fork's `plod-v0.5.17`
+(`d21522cce`) carries unchanged in `frameworks/plod` on HttpArena's `main`, still
+`58f6174`. `validate.sh` on that branch, through `bench/httparena.sh validate` in the
+harness container with `H2LOAD_H3_IMAGE=h2load-h3:local`: 165 passed, 0 failed
+(2026-12-11, 07:31-07:34 UTC). Every profile in `meta.json` passed, so it lists them
+all.
+
+Tiamat (AMD Ryzen 7 5800X3D, 8 cores, 16 threads) in WSL2 (kernel
+6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04) under Docker Desktop 29.8.2, through
+the harness container with a `CACHE` of the run's own, 5 s runs, the harness's 4
+threads, with the VM's `ip_local_port_range` at `1024 65535`, checked from a
+`--network host` container before each chunk (it held throughout). The CPU splits are
+the baseline's: server `0-3` and load `4-15`; async-db and fortunes server `0-3`,
+Postgres `4-11`, load `12-15`, `DB_THREADS=4`; the gateway profiles server `0-3`,
+proxy and edge `4-7`, auth `8-9`, cache and Postgres `10-11`, load `12-15`.
+connections-1m and connections-1m-tls ran on a copy of the harness with the
+rehearsal's host profile ("connections-1m rehearsal on the desktop", above), capped
+at 300,000 and 262,144, server on `0-15`. Every profile ran once (07:34-08:05 UTC),
+and those more than 5% from the 2026-12-11 records below in a rate or a score
+metric ran again with 3 runs (08:05-08:57 UTC); a row is the harness's best. No other
+agent's compilers or load generators ran when a chunk started, in WSL or in the
+Docker VM.
+
+The record is the latest of 2026-12-11 for each profile: "Desktop run at goose-http
+cf909888"; for json-comp, "Ephemeral ports"; for async, "async's waits" (goose-http
+with microsecond waits, which `v0.6.1` has); fortunes and unary-grpc, their own
+sections; connections-1m, "Rerun at `max_conns` 65,536". The leader is the public
+board's, from "Points lost against the board's leaders", on HttpArena's 64-core
+machine, so its rates don't compare with these.
+
+| Profile | Connections | Runs | Now | Record | Change | Server CPU | Errors | Board leader |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| baseline | 4,096 | 1 | 548 K | 570 K | -3.9% | 273% | none | httparena-io_uring, 4.21 M |
+| pipelined | 4,096 | 1 | 5.35 M | 5.47 M | -2.2% | 271% | none | apex-tuned, 59.5 M (reference) |
+| limited-conn | 4,096 | 3 | 313 K | 315 K | -0.5% | 230% | none | viltrum, 2.79 M |
+| latency-1m | 1,024 | 3 | 11.2 µs, p99 3.5 ms | 11.5 µs, p99 4.4 ms | -2.9% | 203% | none | aegon, 89.2 |
+| latency-10k | 1,024 | 3 | 32.2 µs, p99 1.2 ms | 32.6 µs, p99 1.4 ms | -1.1% | 29% | none | Ruvel, 99.7 |
+| async | 32,000 | 1 | 266 K | 275 K | -3.3% | 360% | none | sober, 2.91 M |
+| json-comp | 4,096 | 1 | 125 K | 131 K | -4.3% | 265% | read 53 | valk, 1.35 M |
+| json-comp | 16,384 | 1 | 124 K | 127 K | -2.6% | 263% | read 60 | |
+| json-tls | 4,096 | 1 | 183 K | 185 K | -1.2% | 218% | none | viltrum, 1.90 M |
+| 8gbit | 512 | 3 | 36.1 µs, p99 3.1 ms | 35.8 µs, p99 3.0 ms | +0.9% | 136% | none | aegon, 100 |
+| static-tls | 1,024 | 1 | 152 K | 154 K | -1.4% | 262% | none | aegon, 1.26 M (reference) |
+| async-db | 1,024 | 1 | 60.7 K | 61.2 K | -0.8% | 309% | read 82 | valk, 409 K |
+| fortunes | 1,024 | 1 | 19.8 K | 19.9 K | -0.6% | 277% | read 77 | swerver (tuned), 282 K |
+| baseline-h2 | 256 | 3 | 4.45 M | 4.05 M | +9.8% | 305% | none | mojo-http, 16.4 M |
+| baseline-h2 | 1,024 | 3 | 4.26 M | 3.86 M | +10% | 301% | none | |
+| static-h2 | 256 | 3 | 270 K | 276 K | -2.2% | 301% | none | BT-YE, 1.64 M |
+| static-h2 | 1,024 | 3 | 254 K | 260 K | -2.5% | 290% | none | |
+| baseline-h2c | 256 | 3 | 4.80 M | 4.33 M | +11% | 312% | none | mojo-http, 16.4 M |
+| baseline-h2c | 1,024 | 3 | 4.71 M | 4.29 M | +9.7% | 298% | none | |
+| baseline-h2c | 4,096 | 3 | 4.51 M | 4.12 M | +9.4% | 295% | none | |
+| json-h2c | 1,024 | 1 | 899 K | 924 K | -2.7% | 278% | none | valk, 5.14 M |
+| json-h2c | 4,096 | 1 | 847 K | 862 K | -1.7% | 272% | none | |
+| unary-grpc | 256 | 1 | 1.90 M | 1.84 M | +3.1% | 301% | none | mojo-http, 7.25 M |
+| unary-grpc | 1,024 | 1 | 1.86 M | 1.79 M | +3.9% | 295% | none | |
+| unary-grpc-tls | 256 | 1 | 1.83 M | 1.76 M | +3.8% | 299% | none | mojo-http, 7.13 M |
+| unary-grpc-tls | 1,024 | 1 | 1.70 M | 1.66 M | +2.2% | 295% | none | |
+| baseline-h3 | 64 | 1 | 1.40 M | 1.42 M | -1.7% | 232% | none | valk, 8.65 M |
+| static-h3 | 64 | 1 | 108 K | 108 K | 0% | 232% | none | valk, 1.20 M |
+| echo-ws | 512 | 3 | 611 K | 603 K | +1.3% | 299% | none | valk, 4.33 M |
+| echo-ws | 4,096 | 3 | 589 K | 566 K | +4.0% | 285% | none | |
+| echo-ws | 16,384 | 3 | 475 K | 415 K | +14% | 260% | read 4, one run | |
+| echo-ws-pipeline | 512 | 3 | 9.11 M | 8.93 M | +2.1% | 300% | none | valk, 65.4 M |
+| echo-ws-pipeline | 4,096 | 3 | 8.72 M | 8.58 M | +1.6% | 292% | none | |
+| echo-ws-pipeline | 16,384 | 3 | 7.00 M | 5.50 M | +27% | 267% | read 2, one run | |
+| echo-ws-limited | 512 | 3 | 305 K | 304 K | +0.2% | 247% | read 98-124 | viltrum, 2.57 M |
+| echo-ws-limited | 4,096 | 3 | 294 K | 306 K | -3.8% | 241% | read 69-77 | |
+| gateway-64 | 512 | 3 | 42.3 K | 41.5 K | +1.8% | 494%, all | none | mojo-http + nginx, 326 K |
+| gateway-64 | 1,024 | 3 | 37.1 K | 21.7 K | +71% | 470%, all | none | |
+| gateway-h3 | 64 | 1 | 67.2 K | 67.2 K | 0% | 525%, all | none | mojo-http + nginx, 206 K |
+| gateway-h3 | 256 | 1 | 61.0 K | 61.8 K | -1.3% | 523%, all | none | |
+| production-stack | 256 | 1 | 35.4 K | 35.6 K | -0.7% | 649%, all | none | libuvcpp, 231 K |
+| production-stack | 1,024 | 1 | 30.3 K | 29.7 K | +2.0% | 635%, all | none | |
+
+The fixed-rate rows give CPU per request, which their score weighs most, with p99; the
+change is CPU per request's. Their first runs moved more in p99 (latency-1m 6.8 ms,
+latency-10k 2.7 ms, 8gbit 4.9 ms) than their 3 runs did. 8gbit's rate ratio was
+0.976, under the harness's threshold for comparable CPU, as the records' was. Every
+answer counted was 2xx.
+
+connections-1m, capped at 300,000, and connections-1m-tls, capped at 262,144, every
+step passing with every connection set up; the row is the harness's best of 3 ramps
+at the cap, against the `max_conns` 65,536 rerun:
+
+| Profile | At the cap | CPU per request | p50 | p99 | Server memory | Per connection | Server CPU | Record |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| connections-1m | 300,000 | 32.3 µs | 92 µs | 2.18 ms | 1,289 MiB | 4.24 KiB | 155% | 33.4 µs, p99 2.28 ms, 1,467 MiB, 4.70 KiB |
+| connections-1m-tls | 262,144 | 39.4 µs | 109 µs | 2.48 ms | 1,867 MiB | 7.10 KiB | 317% | 40.4 µs, p99 3.24 ms, 2,046 MiB, 7.56 KiB |
+
+Per connection is the memory from step 1 to step 3 over the 200,000 connections
+between them, as in the rehearsal. The board scores the profiles at a million held on
+64 CPUs, which this machine can't hold, so there is no score here; the board's
+leader on both is aegon, 100.0 and 99.9 of 100 (25.9 and 30.7 µs a request, 4,535 and
+5,222 MiB at the million, p99 71 and 94 µs).
+
+What moved more than 5%, none of it attributed by a measurement:
+
+- baseline-h2 and baseline-h2c, +9-11% in 3 runs: goose-http `v0.6.1` against the
+  record's `cf909888`.
+- echo-ws and echo-ws-pipeline at 16,384, +14% and +27%, and gateway-64 at 1,024,
+  +71%: the records ran with the VM's 28,232 ephemeral ports, which "Ephemeral ports"
+  found make every row at 16,384 connections or more suspect; gateway-64's proxy opens
+  its own upstream connections besides the load's. These are the first runs of those
+  rows with the range widened.
+- connections-1m's memory, 12% less at the cap and 10% less a connection (TLS 9% and
+  6%), and the TLS ramp's p99, 3.24 to 2.48 ms.
 
 ## How HttpArena scores
 
