@@ -826,9 +826,10 @@ fn load_database(cfg: http::Config) {
 // 8080, h2c on 8082, and a wait per connection for /delay and /async-db.
 // max_conns is 65,536 for the connections-1m profiles: SO_REUSEPORT spreads
 // connections unevenly across workers, and the default 16,384 leaves some
-// unplaced at 1M.
+// unplaced at 1M. Connections are io_uring direct descriptors (ring_direct),
+// as sober's and libioxd's are.
 fn config() -> http::Config {
-    var cfg = http::Config { port: 8080, mail_slots: 256, max_conns: 65536, .. };
+    var cfg = http::Config { port: 8080, mail_slots: 256, max_conns: 65536, ring_direct: true, .. };
     cfg.max_waiting = cfg.max_conns;
     cfg.listeners.push(http::Listener { port: 8082, h2c: true });
     return cfg;
