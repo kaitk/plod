@@ -8,7 +8,7 @@ import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import tls from "github.com/kaitk/goose-tls@v0.0.8";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import pg from "github.com/kaitk/goose-postgres@v0.0.15";
-import plod from "github.com/kaitk/plod@v0.5.17";
+import plod from "github.com/kaitk/plod@v0.5.18";
 import plod.h3;
 import template from "github.com/kaitk/goose-template@v0.0.1";
 import app;
