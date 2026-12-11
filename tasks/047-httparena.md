@@ -761,6 +761,30 @@ With that fix, in a later session on the same split, the goose-template image di
 same image on `v0.0.13`, though across sessions. At these pins, with Plod at `main`'s
 `0e9034e9`, `validate.sh` narrowed to async-db and fortunes: 9 passed, 0 failed.
 
+### stable_sort for the messages, 2026-12-11
+
+The sort was 8.7% of the route's cycles, kernel included. Postgres returns the rows
+in id order, which by message is 12 unordered rows and then two long sorted runs,
+`Adage #13` to `#99` and `#100` to `#200`. `sort` checks only whether the whole input
+is one run, so it made 1,521 comparisons; `stable_sort`, a natural merge sort, merges
+the runs in 543. In isolation, on these 201 rows, the sort took 2,600-2,767 ns
+against 8,951-9,410 ns. On shuffled rows `stable_sort` is about 5% slower, so the gain
+is this data's. The entry keeps std `compare`, whose cost per byte is in
+`docs/goose-findings.md`.
+
+On Enkidu, a Ryzen 7 PRO 6850U under WSL2 (kernel 6.18.58.1), HttpArena `58f6174`,
+the async-db split (server `0-3`, Postgres `4-11`, load `12-15`, `DB_THREADS=4`),
+1,024 connections, 5 s runs, 3 rounds with the builds alternated, both images with
+Plod at `main`'s `92dd3b07` (the entry's `plod.grpc` isn't in a tag yet):
+
+| Build | Runs | p99 | Server CPU |
+|---|---|---|---|
+| `sort` (`92dd3b07`) | 24.6 / 24.4 / 23.9 K | 64-68 ms | 322-325% |
+| `stable_sort` | 26.3 / 26.3 / 26.2 K (+7.7%, medians) | 54-61 ms | 324-329% |
+
+Every answer was 2xx. `validate.sh` narrowed to fortunes: 6 passed, 0 failed, the
+same 24,754-byte page.
+
 ## Routes for more profiles
 
 Routes for profiles the entry doesn't subscribe to yet, on the branch `entry-routes`
