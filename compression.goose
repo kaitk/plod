@@ -3,14 +3,14 @@
 // program that imports this module needs goose-compress, which its root file
 // declares at the tag goose-http's compression.goose names:
 //
-//   import http from "github.com/kaitk/goose-http@v0.6.2";
+//   import http from "github.com/kaitk/goose-http@v0.6.3";
 //   import compress from "github.com/kaitk/goose-compress@v0.1.6";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.compression;
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.2";
+import http from "github.com/kaitk/goose-http@v0.6.3";
 import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import http.compression;
 

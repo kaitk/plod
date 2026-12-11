@@ -3,7 +3,7 @@
 // inside it, with the case function that sends them. scripts/test-examples.sh
 // decompresses real answers of examples/compress.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.2";
+import http from "github.com/kaitk/goose-http@v0.6.3";
 import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import plod from "../../";
 import plod.compression;

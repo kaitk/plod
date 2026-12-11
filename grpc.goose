@@ -14,7 +14,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.2";
+import http from "github.com/kaitk/goose-http@v0.6.3";
 
 // gRPC's status codes (grpc.github.io/grpc/core/md_doc_statuscodes.html).
 let GRPC_OK = 0;

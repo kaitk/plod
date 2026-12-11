@@ -7,7 +7,7 @@
 //   build/examples/websocket 8080
 //   websocat ws://localhost:8080/ws
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.2";
+import http from "github.com/kaitk/goose-http@v0.6.3";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import plod from "../../";
 import plod.websocket;
