@@ -66,7 +66,8 @@ pass their tests on arm64 Linux. It provides:
   ([reference](docs/reference.md#13-https)).
 - **Protocol Buffers**, in an optional module: the binary wire format, read into your
   own types without allocating, and written
-  ([reference](docs/reference.md#7-protocol-buffers)).
+  ([reference](docs/reference.md#7-protocol-buffers)); and gRPC's unary calls, in
+  another ([reference](docs/reference.md#71-grpc)).
 - **OpenAPI 3.1 in**: types, readers, writers, and a router
   ([generator](docs/generator.md)).
 - **Testing** with `plod::serve_one`, without a socket
