@@ -241,12 +241,41 @@ recursive fn json_values(r: json::Reader&, depth: i64) -> i64 {
     return n;
 }
 
+// POST /json's nesting limit: format recurses once a level, and a body nested
+// about 50,000 deep overflows the worker's stack, which ends the process.
+let ROUND_TRIP_DEPTH = 512;
+
+// Whether text nests arrays and objects deeper than limit, outside strings.
+fn nested_deeper(text: const u8[:], limit: i64) -> bool {
+    var depth: i64 = 0;
+    var in_string = false;
+    var escaped = false;
+    for c in text {
+        if in_string {
+            if escaped { escaped = false; }
+            else if c == '\\' { escaped = true; }
+            else if c == '"' { in_string = false; }
+        } else if c == '"' {
+            in_string = true;
+        } else if c == '[' || c == '{' {
+            depth++;
+            if depth > limit { return true; }
+        } else if c == ']' || c == '}' {
+            depth--;
+        }
+    }
+    return false;
+}
+
 // POST /json: any JSON document, parsed into the json module's document
-// tree and written from it; 400 for a body that isn't JSON.
+// tree and written from it; 400 for a body that isn't JSON, or that nests
+// deeper than ROUND_TRIP_DEPTH.
 fn round_trip(cx) {
+    let body = plod::body(cx);
+    guard !nested_deeper(body, ROUND_TRIP_DEPTH) else { plod::fail(cx, 400, "nested_too_deeply"); }
     var doc: json::Node[>..] = [];
     var decoded: u8[>..] = [];
-    let root, why = json::parse(plod::body(cx), doc, decoded);
+    let root, why = json::parse(body, doc, decoded);
     guard root else { plod::fail(cx, 400, "invalid_json"); }
     plod::json(cx, 200, root);
 }

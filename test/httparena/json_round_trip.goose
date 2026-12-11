@@ -51,4 +51,17 @@ fn main() {
         expect::same(expect::status_of(post(bad)), "HTTP/1.1 400 Bad Request", bad);
     }
     print("refused: ", expect::body_of(post("{\"a\":[1,2}")));
+
+    // Past ROUND_TRIP_DEPTH, refused before the tree is built; brackets in a
+    // string don't count.
+    var deepest: u8[>..] = [];
+    for i in 512 { deepest.push('['); }
+    for i in 512 { deepest.push(']'); }
+    expect::same(expect::status_of(post(deepest)), "HTTP/1.1 200 OK", "512 levels");
+    var too_deep: u8[>..] = [];
+    for i in 100000 { too_deep.push('['); }
+    for i in 100000 { too_deep.push(']'); }
+    expect::same(expect::status_of(post(too_deep)), "HTTP/1.1 400 Bad Request", "100,000 levels");
+    same_back("[\"[[[[\",\"\\\"[\"]", "[\"[[[[\",\"\\\"[\"]", "brackets in strings");
+    print("too deep: ", expect::body_of(post(too_deep)));
 }
