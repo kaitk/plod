@@ -69,8 +69,8 @@ so the checkout it resets isn't one another agent is using. On the Mac the plan 
 `SERVER_CPUS=0-3 LOAD_CPUS=4-9`, `VALIDATE_TIMEOUT=1800` for a validation, and one
 heavy job at a time, since parallel builds ran the 8 GB VM out of memory.
 
-Left after those: the pull request from the fork's `plod-v0.5.17` (`d21522cce`, Plod
-`v0.5.17`; "Final desktop run, Plod v0.5.17", below), which replaces `plod-v0.5.16`
+Left after those: the pull request from the fork's `plod-v0.5.18` (`98399a03d`, Plod
+`v0.5.18`; "Desktop run, Plod v0.5.18", below), which replaces `plod-v0.5.17`
 and isn't opened yet, and a `--save` run once the branch
 holds `main`'s latest commit ("The pull request", below).
 
@@ -974,6 +974,111 @@ What moved more than 5%, none of it attributed by a measurement:
   rows with the range widened.
 - connections-1m's memory, 12% less at the cap and 10% less a connection (TLS 9% and
   6%), and the TLS ramp's p99, 3.24 to 2.48 ms.
+
+## Desktop run, Plod v0.5.18
+
+The entry of `40ef3943`, at Plod `v0.5.18`, goose-http `v0.6.3`, goose-postgres
+`v0.0.15`, goose-template `v0.0.1`, goose-compress `v0.1.6`, goose-hash `v0.0.6`, and
+goose-tls `v0.0.8`, which the fork's `plod-v0.5.18` (`98399a03d`) carries unchanged in
+`frameworks/plod` on HttpArena's `main`, still `58f6174`, so the harness, the load
+generators, and the profiles are those of "Final desktop run, Plod v0.5.17", above.
+`validate.sh` on that branch, with `H2LOAD_H3_IMAGE=h2load-h3:local`: 165 passed, 0
+failed (2026-12-11, 20:46-20:48 UTC), so `meta.json` keeps every profile.
+
+The setup was that run's: Tiamat in WSL2 under Docker Desktop 29.8.2, the harness
+container with a `CACHE` of the run's own and `HTTPARENA_COMMIT` at the fork's commit,
+5 s runs, 4 load threads, the same CPU splits, and the VM's `ip_local_port_range` at
+`1024 65535`, checked before each profile (it held). Each profile ran on its own while
+no other agent's build or measurement ran. Every profile ran 3 times (20:48-21:57
+UTC). Profiles whose runs overlapped the v0.5.17 run's ran 2 more times (22:00-22:28
+UTC). A row is the harness's best of all its runs, and the range is each run's rate.
+"Before" is the v0.5.17 run's row, one run where it shows no range.
+
+| Profile | Connections | Runs | Now | Range | Before | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 4,096 | 5 | 573 K | 545-573 K | 548 K | +4.5% |
+| pipelined | 4,096 | 3 | 6.10 M | 5.94-6.10 M | 5.35 M | +14% |
+| limited-conn | 4,096 | 5 | 315 K | 297-315 K | 313 K (294-313 K) | +0.6% |
+| latency-1m | 1,024 | 5 | 11.2 µs, p99 2.8 ms | 11.2-11.3 µs | 11.2 µs, p99 3.5 ms | -0.1% |
+| latency-10k | 1,024 | 5 | 31.9 µs, p99 1.3 ms | 31.6-32.7 µs | 32.2 µs, p99 1.2 ms | -1.2% |
+| async | 32,000 | 5 | 271 K | 260-271 K | 266 K | +1.9% |
+| json-comp | 4,096 | 3 | 147 K | 143-147 K | 125 K | +17% |
+| json-comp | 16,384 | 3 | 142 K | 135-141 K | 124 K | +14% |
+| json-tls | 4,096 | 3 | 193 K | 189-193 K | 183 K | +5.7% |
+| 8gbit | 512 | 5 | 34.7 µs, p99 4.6 ms | 34.2-36.0 µs | 36.1 µs, p99 3.1 ms | -4.0% |
+| static-tls | 1,024 | 5 | 152 K | 147-152 K | 152 K | 0% |
+| async-db | 1,024 | 5 | 62.7 K | 60.9-62.7 K | 60.7 K | +3.3% |
+| fortunes | 1,024 | 3 | 42.8 K | 41.5-42.8 K | 19.8 K | +116% |
+| baseline-h2 | 256 | 3 | 4.70 M | 4.67-4.70 M | 4.45 M (4.42-4.45 M) | +5.6% |
+| baseline-h2 | 1,024 | 3 | 4.54 M | 4.46-4.54 M | 4.26 M (4.16-4.26 M) | +6.5% |
+| static-h2 | 256 | 3 | 313 K | 311-313 K | 270 K (258-270 K) | +16% |
+| static-h2 | 1,024 | 3 | 295 K | 286-295 K | 254 K (245-254 K) | +16% |
+| baseline-h2c | 256 | 3 | 5.02 M | 4.92-5.02 M | 4.80 M (4.72-4.80 M) | +4.4% |
+| baseline-h2c | 1,024 | 3 | 5.02 M | 4.89-5.02 M | 4.71 M (4.64-4.71 M) | +6.5% |
+| baseline-h2c | 4,096 | 3 | 4.84 M | 4.57-4.84 M | 4.51 M (4.41-4.51 M) | +7.4% |
+| json-h2c | 1,024 | 3 | 937 K | 913-937 K | 899 K | +4.2% |
+| json-h2c | 4,096 | 3 | 877 K | 860-877 K | 847 K | +3.5% |
+| unary-grpc | 256 | 3 | 2.36 M | 2.31-2.36 M | 1.90 M | +24% |
+| unary-grpc | 1,024 | 3 | 2.25 M | 2.19-2.25 M | 1.86 M | +21% |
+| unary-grpc-tls | 256 | 3 | 2.21 M | 2.18-2.21 M | 1.83 M | +21% |
+| unary-grpc-tls | 1,024 | 3 | 2.06 M | 2.02-2.06 M | 1.70 M | +21% |
+| baseline-h3 | 64 | 5 | 1.44 M | 1.38-1.44 M | 1.40 M | +3.4% |
+| static-h3 | 64 | 3 | 136 K | 136-136 K | 108 K | +26% |
+| echo-ws | 512 | 5 | 609 K | 581-609 K | 611 K (597-611 K) | -0.3% |
+| echo-ws | 4,096 | 5 | 588 K | 564-588 K | 589 K (578-589 K) | -0.2% |
+| echo-ws | 16,384 | 5 | 472 K | 458-472 K | 475 K (460-475 K) | -0.6% |
+| echo-ws-pipeline | 512 | 5 | 9.06 M | 8.91-9.06 M | 9.11 M (8.91-9.11 M) | -0.5% |
+| echo-ws-pipeline | 4,096 | 5 | 8.72 M | 8.42-8.72 M | 8.72 M (8.50-8.72 M) | 0% |
+| echo-ws-pipeline | 16,384 | 5 | 6.69 M | 6.51-6.69 M | 7.00 M (6.61-7.00 M) | -4.5% |
+| echo-ws-limited | 512 | 5 | 303 K | 296-303 K | 305 K (297-305 K) | -0.7% |
+| echo-ws-limited | 4,096 | 5 | 297 K | 280-297 K | 294 K (288-294 K) | +1.0% |
+| gateway-64 | 512 | 5 | 42.9 K | 40.8-42.9 K | 42.3 K (39.7-42.3 K) | +1.3% |
+| gateway-64 | 1,024 | 5 | 36.8 K | 34.3-36.8 K | 37.1 K (35.5-37.1 K) | -0.9% |
+| gateway-h3 | 64 | 5 | 68.1 K | 61.1-68.1 K | 67.2 K | +1.4% |
+| gateway-h3 | 256 | 5 | 62.5 K | 61.0-62.5 K | 61.0 K | +2.4% |
+| production-stack | 256 | 5 | 36.0 K | | 35.4 K | +1.8% |
+| production-stack | 1,024 | 5 | 31.1 K | | 30.3 K | +2.7% |
+
+The fixed-rate rows give CPU per request, with each run's range from its CPU, and
+the change is CPU per request's. 8gbit's best run had a rate ratio of 0.956, under the
+harness's threshold for comparable CPU (the v0.5.17 run's was 0.976). Every answer
+counted was 2xx. Read errors were as before, but fortunes had 163-171 a run, against
+77.
+
+connections-1m, capped at 300,000 on the rehearsal's harness copy rebuilt on the fork's
+commit, best of 3 ramps, every step passing with every connection set up: 32.3 µs a
+request, p50 92 µs, p99 2.55 ms, 1,299 MiB, 4.24 KiB a connection from step 1 to
+step 3. The v0.5.17 run had 32.3 µs, p99 2.18 ms, 1,289 MiB, and 4.24 KiB, so nothing
+changed. connections-1m-tls didn't complete. Its ramp was stopped at step 3 (201,024
+connections, p99 2.08 ms, passing) when the session's shell was stopped for low host
+memory. A rerun needed 14 GB free on Windows. After WSL's page cache was dropped, 12.9
+GiB was free, so it wasn't rerun.
+
+What moved more than the spread (the ranges don't overlap):
+
+- fortunes, +116%: goose-postgres's fix for the quadratic scan, goose-template in place
+  of gooseneck, and `stable_sort` ("fortunes on the desktop", above). Each was measured
+  apart on Enkidu.
+- unary-grpc and unary-grpc-tls, +21-24%: goose-http's fix for literal route segments,
+  which gave unary-grpc +30% in goose-http's own measurement.
+- static-h3, +26%, and static-h2, +16%: goose-http's inotify-kept file checks
+  (`serve_cached` with statx) where every request had checked the file. For static-h3,
+  also the h3 send queue of 256 datagrams. Not measured apart here.
+- json-comp, +14-17%; pipelined, +14%; baseline-h2 and baseline-h2c, +4-7%; json-tls,
+  +5.7%; json-h2c, +4%: goose-http `v0.6.1` to `v0.6.3`, not attributed.
+
+The rest is within the spread of 5 runs. HttpArena didn't change, so it explains none
+of it.
+
+Points, estimated as "Points lost against the board's leaders" does:
+- Each profile's estimate from the v0.5.17 run is scaled by now's change from it,
+  averaged over connection counts and capped at 1,000.
+- The fixed-rate rows move about 4.5 points for each 1% of CPU per request.
+- The gains are about +620 points, +510 of them from the rows whose change is beyond
+  the spread: static-h3 +203, static-h2 +116, baseline-h2c +57, json-comp +57 (at
+  weight 0.5), baseline-h2 +56, and json-tls +25.
+- fortunes, the two gRPC profiles, async-db, and connections-1m have no board number
+  for Plod to scale, so they get no estimate until a `--save` run.
 
 ## How HttpArena scores
 
