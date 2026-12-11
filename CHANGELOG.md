@@ -3,7 +3,11 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.5.17 (2026-12-11)
+
+`plod.protobuf`, over goose-http `v0.6.1` and Goose `v2026.6`. goose-compress
+`v0.1.5`; `plod.websocket` and `plod.jwt` declare goose-hash `v0.0.5`, and `plod.tls`
+and `plod.h3` goose-tls `v0.0.8`. No breaking changes.
 
 Added:
 
@@ -11,6 +15,15 @@ Added:
   format, every scalar type, strings, bytes, nested messages, and repeated fields,
   read into the program's own types without allocating, and written to a buffer
   ([reference](docs/reference.md#7-protocol-buffers)).
+
+Changed:
+
+- goose-http `v0.6.1`, from `v0.6.0`: `http::end`'s trailers are sent on h2 and
+  HTTP/3, as gRPC's `grpc-status` needs, a plaintext HTTP/1.1 port serves h2c with
+  prior knowledge too, `plod::cached_files` keeps files of up to 128 KB over TLS, h2,
+  and HTTP/3, and a `later` wait is timed to the microsecond.
+- goose-tls `v0.0.8`, from `v0.0.7`, in `plod.tls` and `plod.h3`: a QUIC call on a
+  connection whose `quic_accept` failed fails rather than crashes.
 
 ## v0.5.16 (2026-12-10)
 
