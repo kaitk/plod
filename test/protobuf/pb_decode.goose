@@ -3,7 +3,7 @@
 // run, unknown fields of each wire type and the largest field number, a
 // field the block leaves unread, and a singular field that repeats.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.0";
+import http from "github.com/kaitk/goose-http@v0.6.1";
 import plod from "../../";
 import plod.protobuf;
 import expect from "../";
