@@ -623,6 +623,36 @@ what bounds each here:
 8. echo-ws-pipeline, 60, and 8gbit, 60: the server at 2.5-2.8 of its 4 CPUs;
    8gbit scores CPU per request, where this run's 9% less is worth about 40 points.
 
+### Ephemeral ports on the desktop, 2026-12-11
+
+The json-comp 16,384 and async rows above are bounded by the load generator, not the
+server. The run kept `SKIP_TUNE=true`, so the Docker Desktop VM kept its
+`ip_local_port_range` of 32768-60999, 28,232 ports, and gcannon's reconnect waves (a
+connection that closes opens another) ran out of them: async's 35-44 K connect errors
+a run, json-comp's 1 s p99 and 196% server CPU at 16,384.
+
+With the range widened to 1024-65535 in the VM's host network namespace (a privileged
+`--network host --pid host` container writing
+`/proc/sys/net/ipv4/ip_local_port_range`; it lasts until the VM restarts), the same
+`httparena-plod` image (the `cf909888` build, not rebuilt) and the same harness
+settings, `RUNS=3`, 04:57-05:02 UTC, with no other agent's load running:
+
+| Profile | Connections | Rate | p99 | Server CPU | Errors | Before |
+|---|---:|---:|---:|---:|---|---|
+| json-comp | 4,096 | 131 K | 53.9 ms | 289% | read 33-44 | 130 K, 343% (1 run) |
+| json-comp | 16,384 | 127 K | 179 ms | 270% | read 56-68 | 97.0 K, p99 1.02 s, 196% |
+| async | 32,000 | 198 K | 182 ms | 366% | none | 279 K, 262%, connect 35-44 K |
+
+The json-comp 16,384 rate is 31% higher, with no CPU dip and no connect errors, and
+within 3% of the 4,096 rate. async went the other way: with all 32,000 connections
+connected, the server is at 3.7 of its 4 CPUs and the rate falls to 198 K (193-198 K a
+run), so the earlier 279 K came from the connections that failed to connect and
+overstated what the server does with 32,000 held. The estimate for async above rests
+on that 279 K, so it is too high.
+
+Desktop runs should widen the range first (`1024 65535`), and the VM's default makes
+every row at 16,384 connections or more suspect.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
