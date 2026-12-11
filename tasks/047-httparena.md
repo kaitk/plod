@@ -1200,6 +1200,33 @@ at 4096 and 28 to 29 MiB at 16384. Not kept because it gives no gain, and becaus
 a non-default setting only where the framework's production guide recommends it, and
 lists custom buffer sizes under tuned mode.
 
+**`-flto=auto` in the compiler wrapper** (2026-12-11), so that the packages' C shims
+inline into the Goose program. The wrapper compiles every shim object and runs the
+final link, goose-tls's CMake build included, so LTO applies throughout: the
+plain binary's global shim functions fell from 118 to 7 (`nm`) and its calls into
+`ur_`, `urp_`, and `net_` functions from 245 to 132 (`objdump`). The build took 0.3 s
+more for `server` (22.3 s) and 1.9 s more for `server-tls` (29.1 s), and the
+binaries shrank 0.4% and 1.0%. Measured on Tiamat (Ryzen 7 5800X3D), WSL2 kernel
+6.18.58.1, Docker 29.8.2, HttpArena `58f6174`, the entry at `ec905017`, server on
+CPUs 0-3 and load on 4-15 with 4 threads, the port range widened to 1024-65535,
+`RUNS=3` of 5 s, in two rounds alternating the variants (09:36-10:30 UTC) with no
+other agent's load running. Each cell is the harness's best of three runs, per round:
+
+| Profile | Connections | `-O3 -march=native` | With `-flto=auto` | Change, mean of rounds | Runs' range, both |
+|---|---:|---|---|---:|---|
+| baseline | 4,096 | 555 K, 564 K | 561 K, 554 K | -0.5% | 467-564 K |
+| pipelined | 4,096 | 5.63 M, 5.66 M | 5.65 M, 5.70 M | +0.6% | 4.98-5.70 M |
+| json-tls | 4,096 | 188 K, 190 K | 192 K, 186 K | +0.1% | 182-192 K |
+| baseline-h2c | 256 | 4.73 M, 4.75 M | 4.76 M, 4.78 M | +0.8% | 4.50-4.86 M |
+| baseline-h2c | 1,024 | 4.72 M, 4.69 M | 4.76 M, 4.69 M | +0.5% | 4.65-4.91 M |
+| baseline-h2c | 4,096 | 4.49 M, 4.47 M | 4.58 M, 4.52 M | +1.6% | 4.50-4.74 M |
+| static-h2 | 256 | 269 K, 271 K | 273 K, 271 K | +0.9% | 261-276 K |
+| static-h2 | 1,024 | 254 K, 258 K | 256 K, 257 K | 0% | 244-264 K |
+| async | 32,000 | 270 K, 269 K | 277 K, 274 K | +2.4% | 257-277 K |
+
+Server CPU moved by at most 4% either way (pipelined's rose 4% with its rate). Every
+change is smaller than its runs' range, so it isn't kept.
+
 ## The entry's tier
 
 `meta.json`'s `type` places a framework in one of three tiers, which grade only how
