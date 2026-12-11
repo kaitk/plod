@@ -1,6 +1,6 @@
 # 064: One route form whatever the body's timing
 
-Status: in-progress
+Status: done
 
 Opened 2026-12-11 as an open item: needing a `_body` route at all was a smell.
 
@@ -46,11 +46,34 @@ breaking change:
   `plod::route_on(cx, "POST", pattern)`; inside `plod::post`, `body_in_pieces` fails
   with 500 `body_already_read`.
 
+## Before and after on HttpArena, 2026-12-11
+
+The entry at `980f29e7` (unary-grpc through `plod::post_body`) against the entry at
+`007a701e` (`plod::post` with `plod::body`), each with only its Plod import rewritten,
+locally, to its own commit. Tiamat (Ryzen 7 5800X3D, WSL2 Ubuntu 26.04, Docker
+Desktop) through `bench/httparena.sh run` in the harness container, `RUNS=1` a session,
+5 s runs, server on CPUs 0-3, load on 4-15 with 4 threads, the Docker VM's
+`ip_local_port_range` at `1024 65535` (already set; checked before each session),
+19:54-20:19 UTC. Three sessions a build, alternated A B, B A, A B; json-h2c's ranges
+overlapped, so two more of it alone, B A, A B. No request failed or errored.
+
+| Profile | Connections | Before, a run | After, a run | Medians |
+|---|---:|---|---|---:|
+| unary-grpc | 256 | 1.80 M, 1.79 M, 1.74 M | 1.91 M, 1.89 M, 1.90 M | +6.2% |
+| unary-grpc | 1,024 | 1.75 M, 1.76 M, 1.74 M | 1.82 M, 1.83 M, 1.84 M | +4.1% |
+| json-h2c | 1,024 | 855 K, 864 K, 826 K, 887 K, 890 K | 852 K, 848 K, 892 K, 847 K, 850 K | -1.6% |
+| json-h2c | 4,096 | 855 K, 839 K, 856 K, 833 K, 845 K | 851 K, 855 K, 851 K, 850 K, 832 K | +0.7% |
+
+Server CPU was 261-293% throughout. No loss: json-h2c, whose `GET /json/:count`
+passes the POST routes without matching them, stays within its spread, and unary-grpc's
+ranges don't overlap, in the after's favour, by 4-6%. Why the method form with
+`plod::body` in its block beats `post_body`'s block given the body wasn't looked into.
+
 ## Acceptance criteria
 
 - [x] A design where a program can't run state-changing code twice by picking the
   wrong route form
 - [x] `test/gather/route_body` shows each route's block runs once for a body after its
   head, for POST, PUT, and PATCH, and the route's limit answers 413
-- [ ] HttpArena's unary-grpc and json-h2c, before and after, show no loss beyond the
+- [x] HttpArena's unary-grpc and json-h2c, before and after, show no loss beyond the
   spread
