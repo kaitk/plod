@@ -232,6 +232,28 @@ docs advise; `copy` refuses a slice. A limited array such as `u8[..32]` works to
 
 ## Feature requests
 
+### std `compare` tests two conditions per byte, and ordering has no fast primitive
+
+Found on `052dc6f` (v2026.6), 2026-12-11. Status: open, not reported.
+
+`compare` (`stdlib/std.goose:1543`) tests `a[i] < b[i]` and then `b[i] < a[i]` on
+every byte. Equality of slices has the runtime's `gs_memeq`; ordering has nothing like
+it. GCC 15 at `-O3 -march=native` vectorises the loop only for 32-byte-aligned
+operands, so slices into a shared buffer, such as rows read from Postgres, take the
+scalar loop. On the HttpArena entry's fortunes (201 messages, 8.3 bytes walked per
+comparison), one comparison per byte sorted 1.34x faster, and libc `memcmp` 1.63x.
+`binary::read_u64be` doesn't compile to one load (eight checked byte reads), so a
+word-at-a-time compare in Goose was 1.8x slower.
+
+Expected: `compare` finds the first unequal byte with `!=` and then compares once, or
+calls a runtime ordering primitive as `==` calls `gs_memeq`. Goose PR #501 (make `find`
+on bytes native) is the same kind of fix for `find`.
+
+Workaround: a program can write its own `less` that finds the first unequal byte with
+`!=`. The entry keeps `compare` and sorts with `stable_sort`, which makes fewer
+comparisons on its input: the rows arrive in id order, which by message is mostly two
+long sorted runs, so `stable_sort` makes 543 comparisons where `sort` makes 1,521.
+
 ### `json::parse` takes no nesting limit, so a writer of its tree can run out of stack
 
 Found on `35f3c0c` (v2026.6), 2026-12-11. Status: open.
