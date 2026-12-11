@@ -734,12 +734,12 @@ until HttpArena's harness validates them (2026-12-10, HttpArena at `58f6174`):
   the chunked body. Built in WSL against goose-http `f0de85d4` (`main`, with h2
   response trailers) and Plod's `main`, through a root outside the repository: curl
   got the sum and `grpc-status: 0` over h2 with ALPN on 8443 and h2c on 8082, and
-  h2load's 20,000 calls at `-m 100` each answered 2xx. Before subscribing: a Plod
-  release with `plod.protobuf` and a goose-http release with h2 trailers, both after
-  the entry's pins, which move to them; for unary-grpc, h2c with prior knowledge on
-  8080 beside HTTP/1.1, which goose-http's `main` is getting; then `validate.sh`. The
-  profile's standard rules ask for "the standard gRPC library for the language", and
-  Goose has none: whether Plod's codec and the route count as that is HttpArena's
+  h2load's 20,000 calls at `-m 100` each answered 2xx. `validate.sh` passed both
+  profiles at goose-http's `main` ("unary-grpc on the desktop, 2026-12-11", below).
+  Before subscribing: a Plod release with `plod.protobuf` and a goose-http release
+  with h2 trailers and h2c on 8080, both after the entry's pins, which move to them.
+  The profile's standard rules ask for "the standard gRPC library for the language",
+  and Goose has none: whether Plod's codec and the route count as that is HttpArena's
   call on review.
 - json, the round trip that HttpArena's pull request #1937 proposes, not merged:
   `POST /json` parses any document into the json module's tree and writes it back
@@ -747,6 +747,49 @@ until HttpArena's harness validates them (2026-12-10, HttpArena at `58f6174`):
   request's `scripts/validate-json.py` (`4e6b33f2`) passed all 17 checks against the
   build above, the 1 MiB body included. Before subscribing: the profile merged, the
   pins moved as for gRPC (the entry imports `plod.protobuf`), and `validate.sh`.
+  HttpArena's `58f6174` has no json profile to validate it with.
+
+### unary-grpc on the desktop, 2026-12-11
+
+The entry of `entry-routes` on Plod's `f8634566`, with its roots' imports pointed at
+goose-http's `main`, `2bfe701e` (h2 trailers, and h2c with prior knowledge on every
+plaintext HTTP/1.1 port), and at Plod's `main`, which has `plod.protobuf`, in a copy
+outside the repository, `meta.json` there listing baseline and the two gRPC profiles.
+The image's build stage fetched goose-http at
+`2bfe701e075bc61463b8ab84a5577d6c64f85d38` and Plod at
+`f86345664f4fae0c85c05508a92922448f7757da`. Tiamat (AMD Ryzen 7 5800X3D, 8 cores, 16
+threads) in WSL2 (kernel 6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04) under Docker
+Desktop 29.8.2, HttpArena's `58f6174` through the harness container with a `CACHE` of
+the run's own.
+
+`validate.sh` (05:16-05:18 UTC): 31 passed, 0 failed. Over h2c on 8080 and over h2 by
+ALPN on 8443, GetSum answered two random pairs each; the TLS listener served the
+mounted certificate with TLS 1.3, `TLS_AES_128_GCM_SHA256`, and ALPN `h2`, and refused
+every obsolete protocol and weak cipher probed. Rebased onto `5cf98949` (fortunes,
+through gooseneck), with Plod's import at that commit, it passed the same 31 again
+(05:46-05:48 UTC).
+
+At the entry's own pins, Plod `v0.5.16` and goose-http `v0.6.0`, the entry doesn't
+build: `app.goose` imports `plod.protobuf`, which `v0.5.16` doesn't have.
+
+`FRAMEWORKS=plod PROFILES="unary-grpc unary-grpc-tls" SERVER_CPUS=0-3 LOAD_CPUS=4-15
+RUNS=3 bench/httparena.sh run`, the harness's h2load with 4 threads, 5 s runs,
+05:30-05:36 UTC, with no other agent's compilers or load generators running when it
+started. A row is the harness's best of 3; every response was 2xx. The leader is the
+framework league's on the public board (HttpArena's `site/leaderboard/data.js` on
+`main`, 2026-12-11), on HttpArena's 64-core machine, so the rates don't compare:
+
+| Profile | Connections | Rate | Runs' spread | Server CPU | Memory | Board leader |
+|---|---:|---:|---:|---:|---:|---|
+| unary-grpc | 256 | 1.84 M | 1.81-1.86 M | 310% | 26 MiB | aegon, 7.10 M at 3,310% |
+| unary-grpc | 1,024 | 1.79 M | 1.81-1.84 M | 309% | 53 MiB | aegon, 7.03 M at 3,348% |
+| unary-grpc-tls | 256 | 1.76 M | 1.75-1.78 M | 307% | 27 MiB | aegon, 6.88 M at 3,419% |
+| unary-grpc-tls | 1,024 | 1.66 M | 1.66-1.70 M | 308% | 58 MiB | aegon, 6.85 M at 3,522% |
+
+The spread is h2load's own rate for each run; the harness's best counts the 2xx over
+the run's duration, slightly lower. The server sat at 3.1 of its 4 CPUs in every run.
+By rate per CPU, aegon does 194-215 K a CPU there and Plod 540-590 K here, a rough
+comparison across machines.
 
 ## How HttpArena scores
 
