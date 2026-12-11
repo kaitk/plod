@@ -1049,10 +1049,13 @@ connections-1m, capped at 300,000 on the rehearsal's harness copy rebuilt on the
 commit, best of 3 ramps, every step passing with every connection set up: 32.3 µs a
 request, p50 92 µs, p99 2.55 ms, 1,299 MiB, 4.24 KiB a connection from step 1 to
 step 3. The v0.5.17 run had 32.3 µs, p99 2.18 ms, 1,289 MiB, and 4.24 KiB, so nothing
-changed. connections-1m-tls didn't complete. Its ramp was stopped at step 3 (201,024
+changed. connections-1m-tls's first attempt was stopped at step 3 (201,024
 connections, p99 2.08 ms, passing) when the session's shell was stopped for low host
-memory. A rerun needed 14 GB free on Windows. After WSL's page cache was dropped, 12.9
-GiB was free, so it wasn't rerun.
+memory. It was rerun once Windows had 14 GB free (22:29-22:37 UTC), capped at
+262,144, best of 3 ramps, every step passing with every connection set up: 40.2 µs a
+request (40.2-42.2 µs over the ramps), p50 109 µs, p99 2.86 ms, 1,876 MiB, 7.10 KiB a
+connection. The v0.5.17 run had 39.4 µs, p99 2.48 ms, 1,867 MiB, and 7.10 KiB: the
++2.1% is within the spread.
 
 What moved more than the spread (the ranges don't overlap):
 
