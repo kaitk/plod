@@ -58,20 +58,8 @@ To run on the desktop, through WSL2 and the harness container as `bench/README.m
 describes ("In WSL under Docker Desktop"), with Plod's `main` checked out and
 `HTTPARENA_COMMIT=58f61745bfe5c323cc6841f27b8518f017951686`:
 
-1. The resilience suite's other 26 attacks: `window-stall slow-read large-upload
-   keepalive-hoard content-length-prealloc expect-100-continue chunk-size-overflow
-   trailer-flood chunk-extension-flood tiny-chunk-flood header-bomb header-count-flood
-   duplicate-header-merge pipelining-flood decomp-codec-bypass qvalue-cpu-bomb
-   cookie-flood percent-decode-quadratic range-bomb json-bignum ws-giant-frame
-   ws-fragment-bomb ws-deflate-bomb ws-pong-flood tls-handshake-flood dheat`. Whether
-   to repeat the first 15 on `v0.5.16` is open. `bench/httparena.sh` has no
-   resilience command: it prepares the checkout under `CACHE` on any call, so call it
-   (any unknown command prints its usage after preparing), then in that checkout run
-   `./scripts/resilience.sh plod ATTACK...` in the harness container, with
-   `SKIP_TUNE=true` and `RES_CONNS`, `RES_H2_CONNS`, and `RES_DECOMP_CONNS` at 16000,
-   as the first 15 ran. Record each verdict, liveness, and recovery from
-   `results/resilience/`; whether WSL's Docker Desktop reports peak memory, which the
-   Mac's didn't, is unknown.
+1. (Done 2026-12-11: "The resilience suite on the desktop, 2026-12-11", below: all 41
+   attacks on `v0.5.16`, the first 15 again among them.)
 2. (Done 2026-12-10: "The desktop baseline, 2026-12-10", below: every profile in
    `meta.json`, with the CPU splits chosen for async-db and the gateway profiles.)
 
@@ -186,7 +174,118 @@ that gives the proxy more than the server is closer to the board's.
 
 Open, not investigated: async's 43-47 K connect errors a run at 32,000 connections, and
 30-110 read errors a run on json-comp, echo-ws-limited, and async-db (80-115 on the
-second async-db split).
+second async-db split). What the resilience run found about the VM's ports bears on
+both ("The resilience suite on the desktop, 2026-12-11", below).
+
+## The resilience suite on the desktop, 2026-12-11
+
+All 41 attacks of HttpArena's resilience suite, on Tiamat (AMD Ryzen 7 5800X3D, 8 cores,
+16 threads; Windows 11) in WSL2 (kernel 6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04)
+under Docker Desktop 29.8.2, at HttpArena's `58f6174`. The entry was Plod `v0.5.16`
+(`114461d0`) with goose-http `v0.6.0` (`11824966`), built from Plod's `66270ac4`.
+`bench/httparena.sh` prepared the checkout under `CACHE`, and then, in the harness
+container in that checkout, `SKIP_TUNE=true RES_CONNS=16000 RES_H2_CONNS=16000
+RES_DECOMP_CONNS=16000 ./scripts/resilience.sh plod ATTACK...`, in six batches of up
+to 8 attacks, between 00:10 and 01:11 UTC. The suite derived the server's box, 4 GiB on
+CPUs 0-1, and the attack client's CPUs, 2-15.
+
+No attack killed the server, ran it out of memory, or hung it: 35 survived, and 6 are
+`no-endpoint` (the suite doesn't count them), since they post to `/parse`, which the
+entry doesn't serve. Every survivor served again at once when its attack stopped
+(recovery 0-0.3 s). Liveness counts the suite's probes that answered, one a second;
+the suite ends an attack early once its liveness has been 100% for a while. Peak memory
+is the server container's cgroup `memory.peak`, read by a sampler beside the suite
+(below).
+
+| Attack | Verdict | Liveness | Peak memory |
+|---|---|---:|---:|
+| slow-body | survived | 7/7 | 111 MiB |
+| slow-headers | survived | 9/9 | 85 MiB |
+| huge-chunk | survived | 7/7 | 91 MiB |
+| decompression-bomb | no-endpoint | | |
+| hashdos | no-endpoint | | |
+| json-nesting-bomb | no-endpoint | | |
+| multipart-flood | no-endpoint | | |
+| redos-headers | survived | 3/3 | 143 MiB |
+| continuation-flood | survived | 7/7 | 983 MiB |
+| hpack-bomb | survived | 7/7 | 942 MiB |
+| rapid-reset | survived | 9/9 | 1,232 MiB |
+| madeyoureset | survived | 45/46 | 1,975 MiB |
+| settings-flood | survived | 13/13 | 319 MiB |
+| ping-flood | survived | 12/12 | 272 MiB |
+| empty-frame-flood | survived | 13/13 | 315 MiB |
+| window-stall | survived | 8/8 | 924 MiB |
+| slow-read | survived | 9/9 | 1,143 MiB |
+| large-upload | survived | 7/7 | 656 MiB |
+| keepalive-hoard | survived | 9/9 | 79 MiB |
+| content-length-prealloc | survived | 3/3 | 96 MiB |
+| expect-100-continue | survived | 3/3 | 112 MiB |
+| chunk-size-overflow | survived | 3/3 | 106 MiB |
+| trailer-flood | survived | 9/9 | 80 MiB |
+| chunk-extension-flood | survived | 9/9 | 188 MiB |
+| tiny-chunk-flood | survived | 9/9 | 766 MiB |
+| header-bomb | survived | 5/5 | 494 MiB |
+| header-count-flood | survived | 5/5 | 615 MiB |
+| duplicate-header-merge | survived | 5/5 | 892 MiB |
+| pipelining-flood | survived | 9/9 | 2,514 MiB |
+| decomp-codec-bypass | no-endpoint | | |
+| qvalue-cpu-bomb | survived | 9/9 | 264 MiB |
+| cookie-flood | survived | 9/9 | 200 MiB |
+| percent-decode-quadratic | survived | 9/9 | 209 MiB |
+| range-bomb | survived | 9/9 | 203 MiB |
+| json-bignum | no-endpoint | | |
+| ws-giant-frame | survived | 4/5 | 177 MiB |
+| ws-fragment-bomb | survived | 9/11 | 979 MiB |
+| ws-deflate-bomb | survived | 9/11 | 837 MiB |
+| ws-pong-flood | survived | 15/15 | 110 MiB |
+| tls-handshake-flood | survived | 5/5 | 121 MiB |
+| dheat | survived | 5/5 | 9 MiB |
+
+dheat offers only TLS 1.2's finite-field DHE suites, and all 4,000 of its handshakes
+failed: the suite's "immune" case. tls-handshake-flood's client counts a worker's
+handshakes only when the worker ends, so the early stop left its counts at 0; about
+8,000 TLS connections were open to the server at once.
+
+What the run needed beyond the invocation, and what it found about the setup:
+
+- HttpArena's fallback build of its Go attack client, for a host without `go`
+  (`docker/resilience-attacker.Dockerfile`), copies `main.go` but not `parser.go` or
+  `ws.go`, and fails, and the suite then falls back to its Python client, which holds
+  a few thousand connections where the Go one holds tens of thousands. The harness
+  container has no `go`, so the client was built with `golang:1.22-alpine` from the
+  whole package into `scripts/resilience/attacker/attacker`, where the suite finds it
+  up to date; a later `bench/httparena.sh` call cleans it away. Whether the first 15,
+  on the Mac, ran on the Python client wasn't recorded.
+- The suite reads memory from the server's cgroup, which the harness container, in a
+  cgroup namespace of its own, can't see: every peak read 0, as on the Mac. With
+  `--cgroupns host` on the harness container it reads `memory.peak` itself. The table's
+  peaks come from a sampler in such a container, once a second. A peak that reads 0
+  also looks flat, so the suite stopped an attack whose probes all answered after
+  8-12 s rather than run it 45 s. Rerun with `--cgroupns host`, so the early stop sees the real peak:
+  pipelining-flood 2,350 MiB over 12 s, slow-read 1,296 MiB over 47 s,
+  continuation-flood 918, hpack-bomb 951, madeyoureset 1,679 (47 s), tiny-chunk-flood
+  807, tls-handshake-flood 111 (the server at 1.96 of its 2 CPUs), and
+  ws-fragment-bomb 922 MiB; each survived again, with 41/43 to 13/13 liveness. In
+  the first run pipelining-flood's memory peaked 4 s in and was falling while the
+  attack still ran.
+- The WebSocket attacks take `RES_WS_CONNS`, which the invocation leaves at the
+  suite's 32,768, more than the 28,232 ephemeral ports (32768-60999) of Docker
+  Desktop's VM, whose network the harness and its probes share. The three that missed
+  probes (ws-giant-frame, ws-fragment-bomb, ws-deflate-bomb, 1,496-3,587 connect
+  errors each) missed them on 8080 within 1-2 ms, while a probe to the server's h2c
+  port, 8082, answered in the same seconds. In a rerun of ws-fragment-bomb at 32,768,
+  a raw `connect()` to 8080 in the two seconds its probes missed failed with
+  `EADDRNOTAVAIL` (errno 99). At `RES_WS_CONNS=16000` all four answered
+  every probe, with no connect errors but ws-pong-flood's 126. Those misses are the
+  setup, not the server. HttpArena's tuning widens the range to 1024-65535, which
+  `SKIP_TUNE` skips; the VM also keeps `somaxconn` 4096, `tcp_max_syn_backlog` 1024,
+  `tcp_tw_reuse` 2, and `nf_conntrack_max` 262,144.
+
+For the baseline's open errors: async opens 32,000 connections to one port, more than
+the VM's 28,232 ephemeral ports, which fits its connect errors; that wasn't measured
+during an async run. json-comp (4,096 and 16,384), echo-ws-limited (512 and 4,096), and
+async-db (1,024) stay within the range, and conntrack stayed under 41,000 of its
+262,144 here, so neither explains their read errors.
 
 ## How HttpArena scores
 
