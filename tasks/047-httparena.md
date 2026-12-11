@@ -1151,6 +1151,46 @@ Neither build refused a request at 4 workers. The edge used all of its 4 CPUs (a
 400%) while the server used under 190% of its 4, so the edge, not the server, set the
 rate. The new build peaks at under half the memory, at the same rate or better.
 
+## Against the leaders on a laptop, 2026-12-11
+
+Enkidu (AMD Ryzen 7 PRO 6850U, 8 cores, 16 threads) in WSL2 (kernel
+6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04), Docker 29 in the distribution,
+HttpArena `58f6174`, each entry built from its own directory there. The entry is
+`38798f98`'s (v0.5.17). A row is the harness's best of 3 runs, 5 s each, with no other
+compiler or load running (checked each second).
+
+unary-grpc, server `0-3`, h2load on `4-15` with 12 threads:
+
+| Build | 256 | 1,024 | Runs' spread | Cycles a request |
+|---|---:|---:|---|---:|
+| mojo-http | 1.65 M | 1.63 M | 1.59-1.69 M | 8,139 |
+| The entry | 1.42 M | 1.39 M | 1.35-1.44 M | 9,284 |
+| goose-http `enkidu-arena-v061` | 1.84 M | 1.81 M | 1.82-1.87 M | 6,860 |
+
+36% of the entry's cycles were in `http::on`, almost all in the loop that finds the
+end of the path's segment for each route tried; GetSum is the 19th route. The branch
+(`e2932d03`, v0.6.1 with the change; `enkidu-arena` has it on `main`) compares a
+literal segment while reading the path and stops at the first byte that differs: +30%
+here, 12% ahead of mojo-http.
+
+fortunes, server `0-3`, Postgres `4-11`, gcannon `12-15` with 4 threads, 1,024
+connections: the entry 12.5-13.3 K (p99 105-122 ms), swerver (tuned) 22.3 K of 2xx,
+with 68-80% of its answers 5xx (4 pooled connections a worker). The entry spends 957 K
+cycles a request: 27% in goose-postgres's `whole_answer`, which `answer` calls once a
+row and which scans the rows left each time (quadratic in the rows; goose-postgres
+`enkidu-arena`, `f737d78`, checks once an answer, not yet measured), 30% in gooseneck's
+evaluation, 6% in the sort, 27% in the kernel.
+
+async-db, the same split: the entry 25.7-30.0 K at 234-297% CPU, valk 26.3-32.4 K at
+325-356%; the ranges overlap and 2 more runs each are still to do. The entry's profile
+is 95% kernel, mostly unmapping pages (`unmap_page_range`, `munmap`), as valk's is
+(with `malloc_trim`); which call maps and unmaps per request is still to find.
+
+`POST /json` ended the process with "native call stack overflow" at a body nested
+51,835 deep (51,484 passed), about 100 KB of brackets, under the 1 MiB body limit:
+`format` recurses once a level. The entry now refuses a body nested deeper than 512
+with 400 before parsing it (`test/httparena/json_round_trip.goose`).
+
 ## Settings tried and dropped (2026-12-11)
 
 Two settings of the entry were measured before and after, and neither beat the runs'
