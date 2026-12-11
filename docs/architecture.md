@@ -100,7 +100,10 @@ handler calls it, and `goose-http` keeps header lines as bytes until one is aske
 so a route parses only what it reads. A body taken as a schema type, with `plod::take`
 or by the generated router, arrives parsed and validated; a malformed one gets 400 and
 its field errors, in one error shape for every route, before the code that uses it
-runs. A route that reads `plod::body` gets the bytes and parses them itself.
+runs. A route that reads `plod::body` gets the bytes and parses them itself. A body
+that comes after its head is gathered before the block of `plod::post`, `plod::put`, or
+`plod::patch`, which runs once with it whole; `plod::route_on` runs its block before
+the body is read, for a route that reads it in pieces or answers first.
 
 `plod::fail` leaves through `return ... from` the route, so a helper several calls
 down can answer 404 without passing an error back up. A call to `fail` outside a route
@@ -275,8 +278,9 @@ middleware keeps for a later answer are each an `http::Gather`, a run of goose-h
 gather pool and the bytes promised it, under the budget a program sets with
 `http::gather_budget` in `main`, before `http::run`
 ([goose-http's parts](https://github.com/kaitk/goose-http/blob/main/docs/api.md#parts)).
-A body is promised its head at `plod::body`, and then its bytes as they arrive, at most
-twice what it holds and never past its route's limit, so a piece the budget can't hold
+A body is promised its head at `plod::post` and its kin, or at `plod::body`, and then
+its bytes as they arrive, at most twice what it holds and never past the limit it's
+gathered to, so a piece the budget can't hold
 gets 503 partway, and the connection closes. A reply is promised its most at
 `plod::ask`, before its job is sent, with the ask's limit, and the middleware's fields
 at the request, each refused there with 503. The exchange keeps the body's run, or the

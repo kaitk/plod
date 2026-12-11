@@ -2,15 +2,16 @@
 
 Projects now have tasks, imported from a spreadsheet as CSV. Thousands of lines don't fit
 in the 8 KB buffer that goose-http reads requests into. Plod gathers the whole
-body, up to a limit the route sets, then calls the route with it.
+body, then runs the route with it, which checks it against a limit of its own.
 [goose-http's request bodies](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#request-bodies)
 covers how goose-http reads a body, and the other ways to read one.
 
 ## Gathered whole, up to a limit
 
 A body that fits alongside its head in the read buffer reaches the handler whole. A longer
-body is gathered only when a route asks for it with `plod::body(cx, limit)` or
-`plod::take` of a JSON type, which calls `plod::body` with its default of 1 MB. From
+body is gathered before the block of a `plod::post`, `plod::put`, or `plod::patch` runs.
+The block reads it with `plod::body(cx, limit)`, which refuses a body over its limit, or
+with `plod::take` of a JSON type, which calls `plod::body` with its default of 1 MB. From
 [`10-large-bodies`](10-large-bodies/main.goose):
 
 ```rust
@@ -25,7 +26,6 @@ let IMPORT_LIMIT: i64 = 256 * 1024;
 fn import_tasks(cx, project: i64) {
     let kind, has_kind = plod::header(cx, "Content-Type");
     guard has_kind && starts_with(kind, "text/csv") else { plod::fail(cx, 415, "unsupported_media_type"); }
-    // Leaves the route until the body is whole; the lines above then run again.
     let text = plod::body(cx, IMPORT_LIMIT);
     var good = true;
     let ok = csv::each_record(text) { f =>
@@ -45,22 +45,17 @@ fn import_tasks(cx, project: i64) {
 POST /v1/projects/1/tasks/import 201 {"project":1,"imported":2}
 POST /v1/projects/1/tasks/import 201 {"project":1,"imported":1000}     13 KB, gathered
 POST /v1/projects/1/tasks/import 413 {"error":"payload_too_large"}     289 KB
-POST /v1/projects/9/tasks/import 404 {"error":"project_not_found"}     not read
+POST /v1/projects/9/tasks/import 404 {"error":"project_not_found"}
 POST /v1/projects/1/tasks/import 415 {"error":"unsupported_media_type"}
 POST /v1/projects/1/tasks/import 400 {"error":"invalid_csv"}
 ```
 
-## The code before `plod::body` runs twice
+## The block runs once
 
-If the body hasn't all arrived when a route first calls `plod::body` or `plod::take`,
-the route leaves without answering. `plod::serve` reads the body up to the limit, then
-calls the handler again with the whole body. Code before that first call therefore runs
-twice for a long body and must not change state.
-
-A check before that call is fine, and an answer there ends the request without reading
-the body. The import route finds the project and checks the `Content-Type` before `plod::body`,
-so an import into a project that doesn't exist gets its 404 before any of its 13 KB is
-read:
+If the body hasn't all arrived with its head, `plod::post` leaves the route before its
+block, without answering. `plod::serve` gathers the body, then calls the handler again
+with it whole, and the block runs then, once. The import route's checks, its project
+and its `Content-Type`, and the tasks it adds all run once, with the complete body:
 
 ```rust
         plod::post(cx, "/v1/projects/:id/tasks/import") { import_tasks(cx, project(cx)); };
@@ -74,8 +69,15 @@ fn project(cx) -> i64 {
 }
 ```
 
-Tasks are added after `plod::body`, during the run with the complete body, so each task
-is added only once.
+The code before the route, middleware included, runs at both calls. Plod's own
+middleware allows for that, and a program's must too: nothing before the route changes
+state.
+
+A route that should answer before the body is read, such as an import into a project
+that doesn't exist, is `plod::route_on(cx, "POST", pattern)` instead: its block runs
+before the body is gathered, so a 404 there costs none of the 13 KB. Its `plod::body`
+then leaves the route until the body is whole, and the block runs again, so the code
+before `plod::body` runs twice and must not change state.
 
 ## Body limits and the gather budget
 
@@ -99,12 +101,13 @@ the default. A route that accepts more raises `max_body` to its limit, as
 
 `api::MAX_BODY` is the largest `x-body-limit` in the schema, or 1 MB.
 
-A body whose `Content-Length` is over the limit is refused before it's sent, and a
-chunked body once it passes the limit. The first call sets the limit for the request.
-To accept a JSON body over 1 MB, call `plod::body` with the limit it needs before
-`plod::take`, as generated routes do for `x-body-limit`.
+A body over the server's limit is refused before it's sent, or for a chunked body, once
+it passes the limit. One over a route's is refused once `plod::post` has gathered it;
+in a `plod::route_on` route, as the server's is. The first call sets the route's limit
+for the request. To accept a JSON body over 1 MB, call `plod::body` with the limit it
+needs before `plod::take`, as generated routes do for `x-body-limit`.
 
-The worker holds each body it gathers until the route returns, so the limit also bounds
+The worker holds each body it gathers until the route returns, so the server's limit bounds
 the memory that each connection importing at the same time uses for its body. The
 worker keeps that memory after the request, for the bodies it gathers next: the most it
 has gathered at once stays with it for its life. The route then reads the whole body in

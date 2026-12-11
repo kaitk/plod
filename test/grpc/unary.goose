@@ -15,12 +15,12 @@ let GRPC = "Content-Type: application/grpc\r\nTE: trailers\r\n";
 // message's first byte names, and a message of the rest.
 fn handle(cx) {
     plod::routes(cx) { cx =>
-        plod::post_body(cx, "/test.Service/Echo") { body =>
-            let m = plod::grpc_message(cx, body);
+        plod::post(cx, "/test.Service/Echo") {
+            let m = plod::grpc_message(cx, plod::body(cx));
             plod::grpc_reply(cx) { out => out.append(m); };
         };
-        plod::post_body(cx, "/test.Service/Fail") { body =>
-            let m = plod::grpc_message(cx, body);
+        plod::post(cx, "/test.Service/Fail") {
+            let m = plod::grpc_message(cx, plod::body(cx));
             plod::grpc_status(cx, m[0] as i32, m[1..]);
         };
         plod::grpc_unimplemented(cx);

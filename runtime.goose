@@ -684,11 +684,32 @@ fn release(x: Exchange&) {
     x.mode &= ~GATHERING;
 }
 
+// The limit gather_body gathers to, none of Plod's own: goose-http refuses
+// a body past Config.max_body. The route's first plod::body replaces it
+// with the route's limit; until then it marks the body read for
+// plod::body_in_pieces.
+let ANY_LIMIT: i64 = 1 << 62;
+
+// What plod::post, plod::put, and plod::patch do before their block: a
+// body that hasn't come with the head leaves the route without an answer,
+// serve gathers it, and the handler's next call runs the block once, with
+// the body whole. The code before the route runs at both calls.
+fn gather_body<S, A, R>(cx: Cx<S, A, R>&) {
+    var g .= cx.ex;
+    guard g && g.limit == 0 else { return; }
+    g.limit = ANY_LIMIT;
+    guard cx.more else { return; }
+    if !http::gather_head(g.run, cx.req) { unavailable(cx); }
+    g.mode |= GATHERING;
+    return [Failure { status: 0, at: -1, code: "", detail: "", challenge: "" }] from attempt;
+}
+
 // The request's body, of at most limit bytes: a longer one fails the route
 // with 413 payload_too_large. The first call's limit holds for the request.
 // A body that hasn't come with the head leaves the route without an answer:
 // serve gathers it and calls the handler again with it whole, so a route
-// runs twice up to its first plod::body. A body whose head the worker's
+// runs twice up to its first plod::body; plod::post and its kin gather it
+// before their block (gather_body). A body whose head the worker's
 // gather budget can't hold fails with 503 unavailable and Retry-After
 // (http::gather_budget), and one that outgrows it partway gets the same
 // from serve, which closes the connection (arrived). After
@@ -703,7 +724,7 @@ fn body<S, A, R>(cx: Cx<S, A, R>&, limit: i64 = BODY_LIMIT) -> const u8[:] {
     }
     guard cx.kind == http::REQUEST else { fail(cx, 500, "body_too_late"); }
     guard (g.mode & RECEIVING) == 0 else { fail(cx, 500, "body_already_read"); }
-    if g.limit == 0 { g.limit = limit; }
+    if g.limit == 0 || g.limit == ANY_LIMIT { g.limit = limit; }
     if cx.more {
         if !cx.req.chunked && cx.req.body > g.limit { fail(cx, 413, "payload_too_large"); }
         if !http::gather_head(g.run, cx.req) { unavailable(cx); }

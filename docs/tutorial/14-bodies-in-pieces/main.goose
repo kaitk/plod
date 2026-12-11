@@ -60,8 +60,8 @@ fn format(out: u8[>..]&, a: const Attached&) {
 fn handle(cx) {
     plod::routes(cx) { cx =>
         plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::post(cx, "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
-        plod::post(cx, "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
+        plod::route_on(cx, "POST", "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
+        plod::route_on(cx, "POST", "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
     };
 }
 

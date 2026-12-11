@@ -24,9 +24,9 @@ too. It has no `Date` or `Server` header. `serve_one` behaves like the server:
 
 - The block runs inside `plod::route`, so it can call `plod::fail`.
 - A body that doesn't fit alongside its head in the 8 KB read buffer arrives in pieces.
-  `plod::body` gathers it, then the block runs again with the whole body. A test with
-  a large body therefore covers the rule from [Large bodies](10-large-bodies.md): code
-  before a route's first `plod::body` runs twice.
+  `plod::post` and its kin gather it, then the block runs again with the whole body. A
+  test with a large body therefore covers the rule from
+  [Large bodies](10-large-bodies.md): the code before a route runs twice.
 - goose-http's limits apply. A rejected request, such as one with a body over
   `max_body`, gets goose-http's rejection response. A block that writes no answer gets
   500. The full call is `plod::serve_one(text, app, fresh, cfg)`: `app` is the worker

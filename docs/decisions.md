@@ -1247,6 +1247,36 @@ body first. Running the handler once with the body whole, gathered by `serve` be
 any route, has the same three faults for every route. `plod::put_body` and
 `plod::patch_body` do the same for PUT and PATCH (2026-12-11).
 
+### A POST, PUT, or PATCH route gathers its body first
+
+Decided (2026-12-11): `plod::post`, `plod::put`, and `plod::patch` gather a body that
+comes after its head before their block, which then runs once with the body whole. This
+replaces [the entry above](#a-route-that-reads-its-body-first), and `post_body`,
+`put_body`, and `patch_body` are gone: a program had to know to choose them, and with
+`plod::post` the code that changes state before its `plod::body` ran twice. A REST
+library's default is the safe form. The faults that entry found each have an answer:
+
+- The limit. The body is gathered up to goose-http's `Config.max_body`, which refuses
+  a longer one before any route runs, and the route's own limit, its first
+  `plod::body`'s, is checked once the body is whole. A route over the server's maximum
+  raises `max_body`, as it had to before. The cost: a body over a route's smaller limit
+  is gathered, up to `max_body`, before its 413, where a `Content-Length` over it was
+  refused before the body was sent.
+- A route that reads `plod::body_in_pieces`, or answers before its body, such as a 401
+  in the block, is `plod::route_on(cx, method, pattern)`, the route the method forms
+  are built on, documented now rather than a new call: its block runs before the body
+  is read, and the code before its `plod::body` runs at both calls, as every route's
+  did. `body_in_pieces` inside `plod::post` fails with 500 `body_already_read` whatever
+  the body's timing, so a route in the wrong form fails its test with a small body too.
+  A 401 from middleware around the route, such as `plod::bearer`, comes before the
+  gather as before.
+- Middleware before the route runs at both calls, and must not change state there.
+  Plod's own allows for it: it keeps its fields for the answer at the later call, and
+  logs and times only the call that answers. Rejected: gathering in `serve`, before the
+  router, so that it runs once. `serve` can't tell before routing whether the route
+  reads its body in pieces or answers first, so it would need a table of routes, or a
+  route pass before the gather, to keep those two working.
+
 ## Spike results (2026-10-13)
 
 On Goose `a6249a4`, and again on `46356c2` with the same results except for spike 04, whose

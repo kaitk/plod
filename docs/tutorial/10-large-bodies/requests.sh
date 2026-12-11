@@ -8,7 +8,7 @@ printf 'Write the docs,ada\nShip it,grace\n' | req POST /v1/projects/1/tasks/imp
 rows 1000 | req POST /v1/projects/1/tasks/import -H "$csv" --data-binary @-
 # About 300 KB, past the route's 256 KB.
 rows 20000 | req POST /v1/projects/1/tasks/import -H "$csv" --data-binary @-
-# Refused before the body is read.
+# Refused once the body is gathered, by the route's checks.
 rows 1000 | req POST /v1/projects/9/tasks/import -H "$csv" --data-binary @-
 rows 1000 | req POST /v1/projects/1/tasks/import -H 'Content-Type: application/json' --data-binary @-
 # A bad record adds no task.

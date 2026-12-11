@@ -5,8 +5,8 @@
 // The messages are bytes, which plod.protobuf reads and writes. A program
 // imports it as its own module, `import plod.grpc;`.
 //
-//   plod::post_body(cx, "/benchmark.BenchmarkService/GetSum") { body =>
-//       let m = plod::grpc_message(cx, body);
+//   plod::post(cx, "/benchmark.BenchmarkService/GetSum") {
+//       let m = plod::grpc_message(cx, plod::body(cx));
 //       ...
 //       plod::grpc_reply(cx) { out => plod::pb_put_int32(out, 1, sum); };
 //   };
@@ -48,8 +48,8 @@ fn is_grpc(req: const http::Request&) -> bool {
     return v.len == n || v[n] == '+' || v[n] == ';';
 }
 
-// The one message of a unary call, body being its request's (plod::body,
-// plod::post_body). A request that isn't a gRPC call (is_grpc) fails with
+// The one message of a unary call, body being its request's (plod::body).
+// A request that isn't a gRPC call (is_grpc) fails with
 // 415 unsupported_media_type, in the program's error shape: gRPC answers a
 // client that isn't one with an HTTP status. TE isn't checked: the answer
 // carries its trailers either way. A compressed

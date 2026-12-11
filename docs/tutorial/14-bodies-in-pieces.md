@@ -37,12 +37,16 @@ leaves the route only if it refuses the body. No piece arrives before the route 
 even if the body came with its head. After the call, the route can still set the state
 it needs for the pieces, such as `part_path` here.
 
+The routes are `plod::route_on(cx, "POST", pattern)`, not `plod::post`, which gathers
+the body before its block: there `plod::body_in_pieces` fails with 500
+`body_already_read`. `plod::route_on` runs its block before the body is read.
+
 <details>
 <summary>The routes, which check the project first</summary>
 
 ```rust
-        plod::post(cx, "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
-        plod::post(cx, "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
+        plod::route_on(cx, "POST", "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
+        plod::route_on(cx, "POST", "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
 ```
 
 ```rust

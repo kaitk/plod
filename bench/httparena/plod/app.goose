@@ -107,7 +107,7 @@ fn handle(cx) {
             plod::body(cx);
             request_fields(cx);
         };
-        plod::post_body(cx, "/benchmark.BenchmarkService/GetSum") { body => get_sum(cx, body); };
+        plod::post(cx, "/benchmark.BenchmarkService/GetSum") { get_sum(cx, plod::body(cx)); };
         plod::scope(cx, "/public") {
             plod::get(cx, "/baseline") { sum(cx, ""); };
             plod::scope(cx, "/json") {
