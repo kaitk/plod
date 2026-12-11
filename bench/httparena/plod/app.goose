@@ -51,7 +51,7 @@ import plod.websocket;
 import pg;
 import pg.pool;
 import pg.socket;
-import gooseneck;
+import template;
 
 enum Use {
     None,
@@ -418,8 +418,9 @@ struct FortuneRow { id: i64, at: i64, end: i64 }
 struct Fortune { id: i64, message: const u8[:] }
 struct FortunesPage { fortunes: const Fortune[:] }
 
-// Compiled once, before the workers start, and copied into each.
-var fortunes_page = gooseneck::get_engine(embed_file("fortunes.hbs"));
+// Parsed once, before the workers start, and copied into each; load_database
+// stops the server if it doesn't parse.
+var fortunes_page = template::parse(embed_file("fortunes.hbs"));
 
 fn fortunes(cx) {
     guard db_ok else { plod::fail(cx, 503, "no_database"); }
@@ -443,10 +444,8 @@ fn resume(u: Use.Fortunes, cx) {
     for row in rows { list.push(Fortune { id: row.id, message: text[row.at..row.end] }); }
     list.push(Fortune { id: 0, message: "Additional fortune added at request time." });
     sort(list) { a, b => compare(a.message, b.message) < 0 };
-    let page = FortunesPage { fortunes: list };
     var out: u8[>..] = [];
-    let nodes, err = gooseneck::render_into(fortunes_page, page, out);
-    guard err.len == 0 else { plod::fail(cx, 500, "render_failed"); }
+    template::render(fortunes_page, FortunesPage { fortunes: list }, out);
     plod::bytes(cx, 200, "text/html; charset=utf-8", out);
 }
 
@@ -819,6 +818,7 @@ var cache_lanes = 0;
 // Splits DATABASE_MAX_CONN, less one left for another client, between the
 // workers' pools and, where API_CACHE is set, the cache's lanes.
 fn load_database(cfg: http::Config) {
+    if fortunes_page.error.len > 0 { abort(str("fortunes.hbs: ", fortunes_page.error)); }
     var url: u8[>..] = [];
     guard env("DATABASE_URL", url) else { return; }
     let settings, why = pg::url_settings(url);
