@@ -772,6 +772,14 @@ through gooseneck), with Plod's import at that commit, it passed the same 31 aga
 At the entry's own pins, Plod `v0.5.16` and goose-http `v0.6.0`, the entry doesn't
 build: `app.goose` imports `plod.protobuf`, which `v0.5.16` doesn't have.
 
+On Plod `v0.5.17`, goose-http `v0.6.1`, goose-tls `v0.0.8`, and goose-postgres
+`v0.0.12`, the entry builds at its own pins, and `meta.json` lists unary-grpc,
+unary-grpc-tls, connections-1m, and connections-1m-tls, and opts into the resilience
+suite (2026-12-11). `validate.sh` at HttpArena's `58f6174`, every listed profile, on
+Tiamat in WSL2 under Docker Desktop 29.8.2 through the harness container, with
+`H2LOAD_H3_IMAGE=h2load-h3:local` for the h3 checks: 165 passed, 0 failed. goose-postgres
+`v0.0.12` declares goose-http `v0.6.0`, so the build warns that `pg` needs `v0.6.0`.
+
 `FRAMEWORKS=plod PROFILES="unary-grpc unary-grpc-tls" SERVER_CPUS=0-3 LOAD_CPUS=4-15
 RUNS=3 bench/httparena.sh run`, the harness's h2load with 4 threads, 5 s runs,
 05:30-05:36 UTC, with no other agent's compilers or load generators running when it
