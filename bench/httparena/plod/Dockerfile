@@ -1,6 +1,6 @@
 # Plod's HttpArena entry: app.goose, served by the root files server.goose
 # and server_tls.goose, which declare Plod and its packages at their tags, and
-# gooseneck, which has none, at a commit; Goose fetches them from GitHub as it
+# goose-template, which has none yet, at a commit; Goose fetches them from GitHub as it
 # builds. fortunes.hbs goes into the binary (embed_file).
 FROM ubuntu:26.04 AS build
 RUN apt-get update -qq && \

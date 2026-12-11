@@ -7,7 +7,7 @@ import http from "github.com/kaitk/goose-http@v0.6.2";
 import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import pg from "github.com/kaitk/goose-postgres@v0.0.13";
-import gooseneck from "github.com/paulosuzart/gooseneck@51534fb65fdae2af6d99a0988760d5d7a962bdc0";
+import template from "github.com/kaitk/goose-template@b8f659cfb8f6f314a80ab20330b4167ce0ede4c3";
 import plod from "../../";
 import app from "../../bench/httparena/plod/";
 import expect from "../";
