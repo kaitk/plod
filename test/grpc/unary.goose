@@ -57,12 +57,12 @@ fn main() {
     }
 
     // A client that isn't gRPC's gets an HTTP status: 415 for another
-    // Content-Type, and 400 without TE: trailers. A suffix and parameters
-    // are gRPC's.
+    // Content-Type. A call without TE: trailers is served. A suffix and
+    // parameters are gRPC's.
     let plain = call("/test.Service/Echo", "Content-Type: application/grpcx\r\nTE: trailers\r\n", "\x00\x00\x00\x00\x00");
     expect::same(expect::status_of(plain), "HTTP/1.1 415 Unsupported Media Type", "another type");
     let no_te = call("/test.Service/Echo", "Content-Type: application/grpc\r\n", "\x00\x00\x00\x00\x00");
-    expect::same(expect::status_of(no_te), "HTTP/1.1 400 Bad Request", "no TE");
+    expect::same(str(find(no_te, "grpc-status: 0\r\n") > 0), "true", "no TE");
     for t in ["application/grpc+proto", "Application/GRPC; charset=utf-8"] {
         let out = call("/test.Service/Echo", str("Content-Type: ", t, "\r\nTE: trailers\r\n"), "\x00\x00\x00\x00\x00");
         expect::same(str(find(out, "grpc-status: 0\r\n") > 0), "true", t);

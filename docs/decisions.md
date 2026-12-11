@@ -1208,9 +1208,16 @@ Decided (2026-12-11): the module `plod.grpc` serves unary calls on Plod's routes
 percent-encoded `grpc-message`, `grpc_unimplemented` answers 12 for a call no route
 took, and `GRPC_*` name the status codes
 ([reference](reference.md#71-grpc)). It checks what gRPC's HTTP/2 protocol asks of a
-server: `Content-Type` (415 otherwise, as the protocol suggests), `TE: trailers`, and
-the frame, refusing a compressed message with 12 and `grpc-accept-encoding: identity`.
-It keeps no state and adds nothing to `Cx` or to a route that doesn't call it.
+server: `Content-Type` (415 otherwise, as the protocol suggests) and the frame,
+refusing a compressed message with 12 and `grpc-accept-encoding: identity`, and a
+body that isn't one message with 13 INTERNAL, as a frame gRPC can't read is its
+transport's failure, not the call's argument. It keeps no state and adds nothing to
+`Cx` or to a route that doesn't call it.
+
+A call without `TE: trailers` is served (2026-12-11). The protocol requires clients to
+send it, but the answer carries its trailers either way, so refusing the call would
+only turn away a client, such as a hand-written test, that a server can answer.
+Rejected: 400 `te_required` for it.
 
 `plod::bytes_with_trailers` is the one-shot answer with trailers that it builds on:
 the block adds them with `plod::trailer(t, name, value)`, which checks each with

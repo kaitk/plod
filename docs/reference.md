@@ -1021,7 +1021,6 @@ another shape, as the end of this section shows:
 | 400 | `invalid_parameter`, with `detail` | the [extractors](#3-extractors), `plod::fail_param`, and the generated router: a parameter missing, malformed, or outside its schema, as `id: integer`, `q: required`, or `page: minimum` |
 | 400 | `bad_path` | `plod::routes` and `plod::otherwise`: a path with a dot-segment or an escaped control byte |
 | 400 | `bad_handshake` | `plod::ws_upgrade`: a method other than `GET`, a malformed `Sec-WebSocket-Key`, or a subprotocol that isn't a valid field value ([WebSocket](#43-websocket)) |
-| 400 | `te_required` | `plod::grpc_message`: a gRPC call without `TE: trailers` ([gRPC](#71-grpc)) |
 | 401 | `unauthenticated`, with `WWW-Authenticate: Bearer` | `plod::bearer`: no bearer token |
 | 401 | `invalid_token`, with `WWW-Authenticate: Bearer error="invalid_token"` | `plod::invalid_token(cx)` |
 | 401 | `unauthenticated`, with `WWW-Authenticate: Basic realm="<realm>", charset="UTF-8"` | `plod::basic`: no Basic credentials |
@@ -1311,7 +1310,7 @@ plod::routes(cx) { cx =>
 
 | Call | Does |
 |---|---|
-| `plod::grpc_message(cx, body)` | The request's one message, unframed. 415 `unsupported_media_type` for a request that isn't a gRPC call, and 400 `te_required` without `TE: trailers`, in the program's error shape. A compressed message gets `grpc-status` 12 and `grpc-accept-encoding: identity`, and a body that isn't one message 13; both leave the route answered |
+| `plod::grpc_message(cx, body)` | The request's one message, unframed. 415 `unsupported_media_type`, in the program's error shape, for a request that isn't a gRPC call; one without `TE: trailers` is served. A compressed message gets `grpc-status` 12 and `grpc-accept-encoding: identity`, and a body that isn't one message 13; both leave the route answered |
 | `plod::grpc_reply(cx) { out => ... }` | Answers with the message the block appends to `out`, framed, and `grpc-status: 0` in the trailers |
 | `plod::grpc_status(cx, code[, message])` | Answers with `grpc-status` and `grpc-message`, percent-encoded, as Trailers-Only: a head and no body. A block writes fields of the route's own with `plod::field` |
 | `plod::grpc_unimplemented(cx)` | Last in `plod::routes`' block: answers a gRPC call no route took with `grpc-status` 12, `unknown method <path>`; any other request goes on to the 404 or 405 |

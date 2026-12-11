@@ -52,13 +52,14 @@ fn main() {
     expect::same(str(find(bad, "grpc-message: protobuf: truncated varint at byte 1\r\n") > 0), "true",
                  "grpc-message");
 
-    // A request that isn't a gRPC call gets an HTTP status: 415 without
-    // gRPC's Content-Type, and 400 without TE: trailers.
+    // A request that isn't a gRPC call gets 415 without gRPC's
+    // Content-Type. One without TE: trailers is served.
     let plain = entry("POST /benchmark.BenchmarkService/GetSum HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
     expect::same(expect::status_of(plain), "HTTP/1.1 415 Unsupported Media Type", "no Content-Type");
-    let no_te = entry(str("POST /benchmark.BenchmarkService/GetSum HTTP/1.1\r\nHost: x\r\n",
-                          "Content-Type: application/grpc+proto\r\nContent-Length: 0\r\n\r\n"));
-    expect::same(expect::status_of(no_te), "HTTP/1.1 400 Bad Request", "no TE");
+    var no_te = str("POST /benchmark.BenchmarkService/GetSum HTTP/1.1\r\nHost: x\r\n",
+                    "Content-Type: application/grpc+proto\r\nContent-Length: 9\r\n\r\n");
+    no_te.append(bytes("00 00 00 00 04 08 01 10 02"));
+    expect::same(hex(chunks(entry(no_te))), "00 00 00 00 02 08 03", "no TE");
 
     // A method no route serves gets 12, and a request that isn't gRPC's
     // there gets Plod's 404.

@@ -50,17 +50,15 @@ fn is_grpc(req: const http::Request&) -> bool {
 
 // The one message of a unary call, body being its request's (plod::body,
 // plod::post_body). A request that isn't a gRPC call (is_grpc) fails with
-// 415 unsupported_media_type, and one without TE: trailers, which every
-// gRPC client sends, with 400 te_required, in the program's error shape:
-// gRPC answers a client that isn't one with an HTTP status. A compressed
+// 415 unsupported_media_type, in the program's error shape: gRPC answers a
+// client that isn't one with an HTTP status. TE isn't checked: the answer
+// carries its trailers either way. A compressed
 // message, in an encoding nothing here decodes, gets grpc-status 12
 // UNIMPLEMENTED and grpc-accept-encoding: identity, and a body that isn't one
 // message, a flag byte, a 4-byte length, and that many bytes, gets 13
 // INTERNAL; both leave the route answered.
 fn grpc_message(cx, body: const u8[:]) -> const u8[:] {
     guard is_grpc(cx.req) else { fail(cx, 415, "unsupported_media_type"); }
-    let te, has_te = http::field_of(cx.req, "te");
-    guard has_te && http::same_name(te, "trailers") else { fail(cx, 400, "te_required"); }
     guard body.len >= 5 && body[0] == 0 &&
           (body[1] as i64 << 24 | body[2] as i64 << 16 | body[3] as i64 << 8 | body[4] as i64) == body.len - 5 else {
         if body.len >= 5 && body[0] == 1 {
