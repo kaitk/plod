@@ -217,8 +217,9 @@ fn files<S, A>(cx: Cx<S, A, http::Router>&, dir: const u8[:], name: const u8[:],
     serve_opened(cx, f, status, http::content_type_of(path), body, u);
 }
 
-// Answers as plod::files does, with the files of at most 64 KB kept in the
-// worker's cache, within budget bytes, and sent whole from there
+// Answers as plod::files does, with the files of at most 128 KB over TLS, h2,
+// and HTTP/3, and 64 KB over plain HTTP/1.1, kept in the worker's cache,
+// within budget bytes, and sent whole from there
 // (http::serve_cached). Each request checks the file it serves with a stat,
 // and reads it again where it changed. Larger files, and those past the
 // budget, are read from the disk as plod::files reads them.
