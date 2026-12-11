@@ -40,6 +40,7 @@ answers as `plod::otherwise` does: 404, 405 with `Allow`, OPTIONS, 501, and 400
 |---|---|
 | `plod::get(cx, pattern) { ... }` | For a GET or HEAD on `pattern`, takes the request and runs the block |
 | `plod::post`, `plod::put`, `plod::patch`, `plod::delete` | The same for their method |
+| `plod::post_body(cx, pattern[, limit]) { body => ... }`, `plod::put_body`, `plod::patch_body` | The same, and reads the body before the block, which runs once with it whole ([Extractors](#3-extractors)) |
 | `plod::scope(cx, "/v1") { ... }` | For a path that starts with the prefix at a segment boundary, runs the block, whose routes match the rest of the path; then answers as `routes` does if the block didn't, and takes the request |
 | `plod::route(cx) { ... }` | Inside `routes`, runs the block in its route; outside, opens a route of its own |
 | `plod::scoped(cx) { ... }` | Inside `routes`, runs the block as a route of its own, answers as `routes` does if the block didn't, and takes the request; outside, runs the block. For middleware ([Middleware](#2-middleware)) |
@@ -617,9 +618,13 @@ without an answer, `plod::serve` gathers the body up to the limit, and then call
 handler again with the body whole. The code before a route's first `plod::body`,
 `plod::take` of a JSON type, or form extractor therefore runs twice for such a body and
 must not change state; an answer there, such as a 401, ends the request without gathering
-the body. `plod::post_body(cx, pattern[, limit]) { body => ... }` is the route for a POST
-that reads its body first, so its block runs once, given the body whole; the code
-before the route, middleware included, still runs at both calls. A `Content-Length` over the limit is refused with 413 before
+the body. `plod::post_body(cx, pattern[, limit]) { body => ... }`, and `plod::put_body`
+and `plod::patch_body` the same way, are the routes for a POST, PUT, or PATCH that read
+their body first, so the block runs once, given the body whole; the code before the
+route, middleware included, still runs at both calls. Choose the `_body` form whenever
+the route's code before its body read has a side effect, such as a counter, a log line,
+or a database write: with `plod::post`, `plod::put`, or `plod::patch`, that code runs
+twice for a body that arrives after its head. A `Content-Length` over the limit is refused with 413 before
 the body is sent, and a chunked body once it passes the limit. The first call's limit
 holds for the request, so a route that takes a JSON body over 1 MB calls `plod::body`
 with its limit first; a generated route does so for its `x-body-limit`

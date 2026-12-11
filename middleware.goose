@@ -329,15 +329,21 @@ inline fn put<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) { rout
 inline fn patch<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) { route_on(cx, "PATCH", pattern) { F(); }; }
 inline fn delete<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) { route_on(cx, "DELETE", pattern) { F(); }; }
 
-// The route for a POST on pattern whose block runs once, given the body
-// whole (plod::body, at limit). A body that comes after its head leaves the
-// route before the block, which then runs only at the handler's next call,
-// with the body gathered; with plod::post, the code before the route's
-// plod::body runs at both.
+// The route for a POST, PUT, or PATCH on pattern whose block runs once, given
+// the body whole (plod::body, at limit). A body that comes after its head
+// leaves the route before the block, which then runs only at the handler's
+// next call, with the body gathered; with plod::post and its kin, the code
+// before the route's plod::body runs at both.
 //
 //   plod::post_body(cx, "/projects") { body => create(cx, body); };
 inline fn post_body<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:], limit: i64 = BODY_LIMIT) {
     route_on(cx, "POST", pattern) { F(body(cx, limit)); };
+}
+inline fn put_body<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:], limit: i64 = BODY_LIMIT) {
+    route_on(cx, "PUT", pattern) { F(body(cx, limit)); };
+}
+inline fn patch_body<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:], limit: i64 = BODY_LIMIT) {
+    route_on(cx, "PATCH", pattern) { F(body(cx, limit)); };
 }
 
 // Runs F when the path left to match starts with prefix, as narrowed below

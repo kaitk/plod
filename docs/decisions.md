@@ -1232,7 +1232,7 @@ and an integer per route, with fixed metadata slots in each call's context; and
 `grpc-timeout`, message compression, and streaming calls, which need timers, an
 encoder, and messages in pieces, until a program asks for them.
 
-### A POST route that reads its body first
+### A route that reads its body first
 
 Decided (2026-12-11): `plod::post_body(cx, pattern[, limit]) { body => ... }` calls
 `plod::body` before its block, so a body that comes after its head, one longer than
@@ -1244,7 +1244,8 @@ know the route's limit, and the first call's limit holds for the request, so a r
 with a larger one would get 413; a route reading `plod::body_in_pieces` would get 500
 `body_already_read`; and a route that answers 401 before its body would gather the
 body first. Running the handler once with the body whole, gathered by `serve` before
-any route, has the same three faults for every route.
+any route, has the same three faults for every route. `plod::put_body` and
+`plod::patch_body` do the same for PUT and PATCH (2026-12-11).
 
 ## Spike results (2026-10-13)
 
