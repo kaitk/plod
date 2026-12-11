@@ -721,6 +721,13 @@ and Plod 6.9 K here, a rough comparison across machines. The fortunes row in "Po
 lost against the board's leaders" stays at 1,000 until a `--save` run puts Plod on the
 board.
 
+## Routes for more profiles
+
+Routes for profiles the entry doesn't subscribe to yet, on the branch `entry-routes`
+until HttpArena's harness validates them (2026-12-10, HttpArena at `58f6174`):
+
+- fortunes: served through gooseneck ("fortunes on the desktop, 2026-12-11", above).
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
