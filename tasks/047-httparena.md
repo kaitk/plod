@@ -666,7 +666,7 @@ the leaders' 10.8-11.2 ms on the board, because its waits, counted in whole
 milliseconds, ended in waves of 200 and more, whose responses went out in one
 submission of about 3 ms.
 
-goose-http HASH counts the waits in microseconds and waits for them to the
+goose-http `fe692e28` counts the waits in microseconds and waits for them to the
 microsecond on io_uring, still never early. The entry as at Plod `f8634566`, with only
 its import of goose-http rewritten, locally, the range at 1024-65535, `RUNS=3`,
 06:17-06:21 UTC, server on CPUs 0-3, gcannon on 4-15 with 4 threads:
