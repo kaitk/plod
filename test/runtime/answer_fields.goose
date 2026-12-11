@@ -32,7 +32,24 @@ fn main() {
         plod::text(cx, 200, "ok") { assert(!plod::field(cx, "X-Bad", "a\r\nX-Evil: 1")); };
     };
     failed_inside();
+    trailers();
     print("plod::bytes and the answers' fields: ok");
+}
+
+// plod::bytes_with_trailers: chunked on HTTP/1.1 to carry its trailers, and
+// a trailer that would split the response refused.
+fn trailers() {
+    answers(GET, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: application/grpc\r\n\r\n",
+                  "2\r\nhi\r\n0\r\ngrpc-status: 0\r\ngrpc-message: ok\r\n\r\n") { cx =>
+        plod::bytes_with_trailers(cx, 200, "application/grpc", "hi") { t =>
+            assert(plod::trailer(t, "grpc-status", "0"));
+            assert(!plod::trailer(t, "X-Bad", "a\r\nX-Evil: 1"));
+            assert(plod::trailer(t, "grpc-message", "ok"));
+        };
+    };
+    answers(GET, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n") { cx =>
+        plod::bytes_with_trailers(cx, 200, "", "") {};
+    };
 }
 
 // A failure inside an answer's block cuts the response short, its head

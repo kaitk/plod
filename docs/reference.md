@@ -1,6 +1,6 @@
 # Reference
 
-Plod's middleware, extractors, errors, test helper, and Protocol Buffers codec: what
+Plod's middleware, extractors, errors, test helper, Protocol Buffers codec, and gRPC: what
 each call does, what it gives, and what it answers when it fails. The
 [tutorial](tutorial/README.md) introduces them in order, and the
 [generator reference](generator.md) covers what `plod gen` writes.
@@ -90,6 +90,20 @@ the request can't split the response. It also works between `plod::begin` and th
 `plod::send`. Compute what the fields need before the answer: a `plod::fail` inside the
 block comes after the head began, so it leaves the response unended and closes the
 connection ([Errors](#5-errors)).
+
+`plod::bytes_with_trailers(cx, status, content_type, body) { t => ... }` answers as
+`plod::bytes` does, with trailers after the body, which the block adds with
+`plod::trailer(t, name, value)`. That returns whether it added one, as `plod::field`
+does. The block runs before anything is written, so a `plod::fail` inside it is
+answered as any other. HTTP/1.1 gets the body chunked to carry the trailers; h2 and
+HTTP/3 send them as the fields after the body; HTTP/1.0 has no trailers, and gets the
+body alone, closing the connection after it:
+
+```rust
+plod::bytes_with_trailers(cx, 200, "application/grpc", reply) { t =>
+    plod::trailer(t, "grpc-status", "0");
+};
+```
 
 ### 1.1 JSON from a struct's fields
 
@@ -603,7 +617,9 @@ without an answer, `plod::serve` gathers the body up to the limit, and then call
 handler again with the body whole. The code before a route's first `plod::body`,
 `plod::take` of a JSON type, or form extractor therefore runs twice for such a body and
 must not change state; an answer there, such as a 401, ends the request without gathering
-the body. A `Content-Length` over the limit is refused with 413 before
+the body. `plod::post_body(cx, pattern[, limit]) { body => ... }` is the route for a POST
+that reads its body first, so its block runs once, given the body whole; the code
+before the route, middleware included, still runs at both calls. A `Content-Length` over the limit is refused with 413 before
 the body is sent, and a chunked body once it passes the limit. The first call's limit
 holds for the request, so a route that takes a JSON body over 1 MB calls `plod::body`
 with its limit first; a generated route does so for its `x-body-limit`
@@ -1005,6 +1021,7 @@ another shape, as the end of this section shows:
 | 400 | `invalid_parameter`, with `detail` | the [extractors](#3-extractors), `plod::fail_param`, and the generated router: a parameter missing, malformed, or outside its schema, as `id: integer`, `q: required`, or `page: minimum` |
 | 400 | `bad_path` | `plod::routes` and `plod::otherwise`: a path with a dot-segment or an escaped control byte |
 | 400 | `bad_handshake` | `plod::ws_upgrade`: a method other than `GET`, a malformed `Sec-WebSocket-Key`, or a subprotocol that isn't a valid field value ([WebSocket](#43-websocket)) |
+| 400 | `te_required` | `plod::grpc_message`: a gRPC call without `TE: trailers` ([gRPC](#71-grpc)) |
 | 401 | `unauthenticated`, with `WWW-Authenticate: Bearer` | `plod::bearer`: no bearer token |
 | 401 | `invalid_token`, with `WWW-Authenticate: Bearer error="invalid_token"` | `plod::invalid_token(cx)` |
 | 401 | `unauthenticated`, with `WWW-Authenticate: Basic realm="<realm>", charset="UTF-8"` | `plod::basic`: no Basic credentials |
@@ -1018,7 +1035,7 @@ another shape, as the end of this section shows:
 | 403 | `forbidden` | `plod::file`: a file the program may not read |
 | 404 | `file_not_found` | `plod::file`: no file, or a directory, at the path |
 | 413 | `payload_too_large` | `plod::body`, `plod::body_in_pieces`, `plod::take` of a schema type, and the form extractors: a body over the limit |
-| 415 | `unsupported_media_type` | `plod::take` of a schema type: a JSON body sent as another media type; the form extractors: a body that isn't `application/x-www-form-urlencoded`; the multipart extractors: a body that isn't `multipart/form-data` with a usable boundary |
+| 415 | `unsupported_media_type` | `plod::take` of a schema type: a JSON body sent as another media type; the form extractors: a body that isn't `application/x-www-form-urlencoded`; the multipart extractors: a body that isn't `multipart/form-data` with a usable boundary; `plod::grpc_message`: a request that isn't a gRPC call |
 | 426 | `upgrade_required`, with `Connection: Upgrade` and `Upgrade: websocket`, or `Sec-WebSocket-Version: 13` | `plod::ws_upgrade`: a request that doesn't ask for a WebSocket, or asks for another version |
 | 500 | `already_waiting` | `plod::ask` or `plod::pause(cx, ms, u)` while the route waits already, as at an upgraded connection's `BODY` during a wait |
 | 500 | `body_already_read` | `plod::body_in_pieces` after `plod::body`, or `plod::body` after `plod::body_in_pieces` |
@@ -1245,6 +1262,12 @@ loop ends. A program checks `r.error.len == 0` once at the end:
 | `wrong wire type` | A value read with the call for another wire type, such as `pb_int32` on a string, or read twice |
 | `string not UTF-8` | `pb_string` on bytes that aren't UTF-8 |
 | `packed element not read` | A `pb_packed` block that read nothing |
+| `nested too deeply` | A `pb_message` inside `plod::PB_MAX_DEPTH`, 100, messages already, protobuf's own default |
+
+The depth bounds a reader for a recursive message, a `recursive fn` that calls
+`pb_message` and itself in its block: without it, a body of nested headers alone would
+run the thread out of native stack, which ends the process. `r.depth` is the messages
+the cursor is inside, for a program that wants a lower limit.
 
 Writing appends to a `u8[>..]`:
 
@@ -1260,3 +1283,40 @@ default value, 0, `false`, or empty, so the message's writer checks it, as
 
 Not supported: groups, and reading a `.proto` file. A message's reader and writer
 are written by hand, one line per field.
+
+### 7.1 gRPC
+
+The module `plod.grpc`, which `plod` doesn't import, serves gRPC's unary calls on
+routes, by
+[gRPC's protocol over HTTP/2](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md).
+The messages are bytes, which `plod.protobuf` reads and writes:
+
+```rust
+import plod.grpc;
+import plod.protobuf;
+
+plod::routes(cx) { cx =>
+    plod::post_body(cx, "/benchmark.BenchmarkService/GetSum") { body =>
+        var r = plod::pb_reader(plod::grpc_message(cx, body));
+        ... // read the request
+        guard r.error.len == 0 else {
+            plod::grpc_status(cx, plod::GRPC_INVALID_ARGUMENT, plod::pb_error_text(r));
+            return;
+        }
+        plod::grpc_reply(cx) { out => plod::pb_put_int32(out, 1, sum); };
+    };
+    plod::grpc_unimplemented(cx);
+};
+```
+
+| Call | Does |
+|---|---|
+| `plod::grpc_message(cx, body)` | The request's one message, unframed. 415 `unsupported_media_type` for a request that isn't a gRPC call, and 400 `te_required` without `TE: trailers`, in the program's error shape. A compressed message gets `grpc-status` 12 and `grpc-accept-encoding: identity`, and a body that isn't one message 13; both leave the route answered |
+| `plod::grpc_reply(cx) { out => ... }` | Answers with the message the block appends to `out`, framed, and `grpc-status: 0` in the trailers |
+| `plod::grpc_status(cx, code[, message])` | Answers with `grpc-status` and `grpc-message`, percent-encoded, as Trailers-Only: a head and no body. A block writes fields of the route's own with `plod::field` |
+| `plod::grpc_unimplemented(cx)` | Last in `plod::routes`' block: answers a gRPC call no route took with `grpc-status` 12, `unknown method <path>`; any other request goes on to the 404 or 405 |
+| `plod::is_grpc(req)` | Whether the request is a POST whose `Content-Type` is `application/grpc`, alone, with a suffix such as `+proto`, or with parameters |
+| `plod::GRPC_OK` ... `plod::GRPC_UNAUTHENTICATED` | gRPC's status codes, 0 to 16 |
+
+Not supported: streaming calls, message compression, and `grpc-timeout`: a call isn't
+cut short at its deadline. A body past `plod::body`'s limit gets its 413.

@@ -744,7 +744,8 @@ inline fn routed<F>(cx) {
     let mark = cx.out.buf.len;
     let failed = attempt(F);
     for f in failed {
-        // Status 0 is plod::body leaving to gather the body, unanswered.
+        // Status 0 leaves as the route stands: plod::body leaving to gather
+        // the body, unanswered, or a call that answered first (plod.grpc).
         if f.status == 0 {
         } else if cx.out.stream.open {
             cx.out.stream.open = false;
@@ -962,6 +963,42 @@ inline fn bytes<F>(cx, status: i32, content_type: const u8[:], body: const u8[:]
     if content_type.len > 0 { http::field(cx.out, "Content-Type", content_type); }
     in_head(cx, F);
     http::finish(cx.out, http::NO_TYPE, body);
+}
+
+// Answers as plod::bytes does, with the trailers F(t) adds to t with
+// plod::trailer after the body: on HTTP/1.1 the body is chunked to carry
+// them, and h2 and HTTP/3 send them as the fields after the body
+// (http::end). HTTP/1.0 has no trailers: it gets the body alone, and the
+// connection closes after it. F runs before anything is written, so a
+// failure inside it is answered as any other.
+//
+//   plod::bytes_with_trailers(cx, 200, "application/grpc", reply) { t =>
+//       plod::trailer(t, "grpc-status", "0");
+//   };
+inline fn bytes_with_trailers<F>(cx, status: i32, content_type: const u8[:], body: const u8[:]) {
+    var t: u8[>..] = [];
+    F(&t);
+    trailed(cx.out, status, content_type, body, t);
+}
+
+// Adds the trailer name: value to t, the block's of
+// plod::bytes_with_trailers, and returns whether it did: it adds nothing for
+// a name or value that http::is_field refuses.
+fn trailer(t: u8[>..]&, name: const u8[:], value: const u8[:]) -> bool {
+    guard http::is_field(name, value) else { return false; }
+    t.append(name);
+    t.append(": ");
+    t.append(value);
+    t.append("\r\n");
+    return true;
+}
+
+// plod::bytes_with_trailers' answer, lines being its trailers' field lines.
+fn trailed(out: http::Reply, status: i32, content_type: const u8[:], body: const u8[:], lines: const u8[:]) {
+    http::begin(out, status, -1);
+    if content_type.len > 0 { http::field(out, "Content-Type", content_type); }
+    http::send(out, body);
+    http::end(out, lines);
 }
 
 // Runs an answer's block with the response marked open, so that a failure

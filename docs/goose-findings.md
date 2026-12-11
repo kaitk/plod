@@ -232,6 +232,47 @@ docs advise; `copy` refuses a slice. A limited array such as `u8[..32]` works to
 
 ## Feature requests
 
+### `json::parse` takes no nesting limit, so a writer of its tree can run out of stack
+
+Found on `35f3c0c` (v2026.6), 2026-12-11. Status: open.
+
+`json::parse` keeps its own stack of open containers, so it parses any depth, but it
+has no limit, and the module has no writer for the `Node` tree it builds. A program
+that writes a parsed document back walks the tree with a `recursive fn`, a native frame
+for each level. A request body of 1 MB, `[` 524,288 times and then `]` as many, parses,
+and writing it back runs the worker out of native stack, which ends the process (spec
+§9.3), not the request:
+
+    import std;
+    import json;
+
+    recursive fn depth(n: const json::Node&) -> i64 {
+        var d: i64 = 0;
+        json::each(n) { c => d = max(d, depth(c)); };
+        return d + 1;
+    }
+
+    fn main() {
+        var text: u8[>..] = [];
+        for i in 524288 { text.push('['); }
+        for i in 524288 { text.push(']'); }
+        var doc: json::Node[>..] = [];
+        var decoded: u8[>..] = [];
+        let root, why = json::parse(text, doc, decoded);
+        guard root else { return; }
+        print(depth(root));   // the process ends here
+    }
+
+Expected: a `max_depth` for `json::parse`, refused as its other errors are, which costs
+a comparison per container its stack already counts; or a `json::format` for a `Node`
+that keeps its own stack, as `parse` does. `json::Reader` has the same gap for a
+program's recursive reader: each such reader counts its depth itself.
+
+Workaround: Plod's own readers don't recurse: the generator refuses a schema whose
+objects hold each other, and `plod::json_body` hands the generated reader a
+`json::Reader`. A program that parses into the tree bounds the depth itself, before or
+while it writes, as the HttpArena entry's `/parse` does with `json::Reader`.
+
 ### `json::format_string` scans a byte at a time
 
 Found on `8511ae3` (v2026.3), task 063. Status: open, as goose-http's entry of the same

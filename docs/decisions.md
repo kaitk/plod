@@ -1192,6 +1192,53 @@ writes JSON: `const for` v1 has no annotations, so field numbers would have to f
 declaration order, and a field's type can't choose among the integer encodings. A
 package of its own: nothing outside Plod uses it yet.
 
+Decided (2026-12-11): `pb_message` refuses a message nested inside 100 others,
+protobuf's own libraries' default, with `nested too deeply`. A reader for a recursive
+message recurses once for each level, and a 1 MB body of nested headers alone would
+otherwise run its thread out of native stack, which ends the process, not the
+request. The count is a field of `PbReader`, which only a program that imports the
+module builds. Rejected: leaving the limit to each program's recursive reader, as
+`/parse` bounds JSON's depth itself: a reader that forgets it crashes the server.
+
+### gRPC
+
+Decided (2026-12-11): the module `plod.grpc` serves unary calls on Plod's routes:
+`grpc_message` unframes the request's one message, `grpc_reply` frames the answer with
+`grpc-status: 0` in its trailers, `grpc_status` answers Trailers-Only with a
+percent-encoded `grpc-message`, `grpc_unimplemented` answers 12 for a call no route
+took, and `GRPC_*` name the status codes
+([reference](reference.md#71-grpc)). It checks what gRPC's HTTP/2 protocol asks of a
+server: `Content-Type` (415 otherwise, as the protocol suggests), `TE: trailers`, and
+the frame, refusing a compressed message with 12 and `grpc-accept-encoding: identity`.
+It keeps no state and adds nothing to `Cx` or to a route that doesn't call it.
+
+`plod::bytes_with_trailers` is the one-shot answer with trailers that it builds on:
+the block adds them with `plod::trailer(t, name, value)`, which checks each with
+`http::is_field`, into a buffer that `http::end` writes, so goose-http needs no
+change. Rejected for now: an `http::end` whose block writes trailers with
+`http::field` straight into the response. It would save goose-http splitting the
+lines again, a few dozen instructions an answer, but changes goose-http's API and
+moves every one of Plod's goose-http imports for that alone.
+
+Rejected: goose-wing's model, a dispatcher that owns every method behind one handler
+and an integer per route, with fixed metadata slots in each call's context; and
+`grpc-timeout`, message compression, and streaming calls, which need timers, an
+encoder, and messages in pieces, until a program asks for them.
+
+### A POST route that reads its body first
+
+Decided (2026-12-11): `plod::post_body(cx, pattern[, limit]) { body => ... }` calls
+`plod::body` before its block, so a body that comes after its head, one longer than
+goose-http's read buffer or than what its h2 layer gathers before the request, leaves
+the route before the block runs, and the block runs once. With
+`plod::post`, the code before the route's `plod::body` runs at both calls, which
+nothing in the types prevents. Rejected: making `plod::post` gather first. It can't
+know the route's limit, and the first call's limit holds for the request, so a route
+with a larger one would get 413; a route reading `plod::body_in_pieces` would get 500
+`body_already_read`; and a route that answers 401 before its body would gather the
+body first. Running the handler once with the body whole, gathered by `serve` before
+any route, has the same three faults for every route.
+
 ## Spike results (2026-10-13)
 
 On Goose `a6249a4`, and again on `46356c2` with the same results except for spike 04, whose
