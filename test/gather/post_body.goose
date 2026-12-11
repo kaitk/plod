@@ -2,7 +2,7 @@
 // comes after its head: plod::post's code before its plod::body runs at
 // both of the handler's calls.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.1";
+import http from "github.com/kaitk/goose-http@v0.6.2";
 import plod from "../../";
 import expect from "../";
 import common;
