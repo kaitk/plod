@@ -443,7 +443,9 @@ fn resume(u: Use.Fortunes, cx) {
     var list: Fortune[>..] = [];
     for row in rows { list.push(Fortune { id: row.id, message: text[row.at..row.end] }); }
     list.push(Fortune { id: 0, message: "Additional fortune added at request time." });
-    sort(list) { a, b => compare(a.message, b.message) < 0 };
+    // The rows arrive in id order, which by message is mostly two long sorted
+    // runs; stable_sort merges them in a third of sort's comparisons.
+    stable_sort(list) { a, b => compare(a.message, b.message) < 0 };
     var out: u8[>..] = [];
     template::render(fortunes_page, FortunesPage { fortunes: list }, out);
     plod::bytes(cx, 200, "text/html; charset=utf-8", out);
