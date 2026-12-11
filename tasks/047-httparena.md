@@ -320,6 +320,114 @@ The two decompression attacks measure the 415, not a decoder's output limit: the
 can't decompress a request body at all. Request decompression with an output limit
 would need a decoder in goose-compress first.
 
+## connections-1m rehearsal on the desktop, 2026-12-11
+
+connections-1m and connections-1m-tls, which the entry doesn't subscribe to yet, run
+through HttpArena's own harness and load generator on Tiamat (AMD Ryzen 7 5800X3D,
+8 cores, 16 threads; Windows 11) in WSL2 (WSL 3.0.5.0, kernel
+6.18.58.1-microsoft-standard-WSL2, Ubuntu 26.04, a 15 GiB VM) under Docker Desktop
+29.8.2. The harness is at HttpArena's `58f6174`, in the harness container with
+`--cgroupns host`, and gcannon is `0.13.2` (`184cc18`), built from the harness's
+`docker/gcannon.Dockerfile`. The entry is the shared `httparena-plod` image of the entry
+with `/parse` (Plod `v0.5.16`, goose-http `v0.6.0`), on 2026-12-11 between 01:52 and
+02:15 UTC.
+
+The profile opens 1,024 connections, then 100K more a step up to the million. Each
+connection sends the baseline GET every 4 s, and each step is measured for 10 s once
+its connections are up. A step fails on a connection that isn't set up, closed, or left
+unanswered, or on a p99 over 1 s. A failing step is measured up to 3 times and passes if
+one window does; the last step always takes 3.
+
+The VM can't hold a million, so the ramp was capped. A copy of the harness, outside the
+shared checkout, got a host profile (`HOST_PROFILE`, the harness's own mechanism for a
+smaller machine). It sets each profile's connections, which are the ramp's ceiling, and
+the server's cpuset. `GCANNON_RATE_CONNECTIONS_1M` was set to the cap divided by 4, so
+that each connection still sends every 4 s. The copy also had these changes:
+
+- `meta.json` subscribes to both profiles.
+- The entry's `build.sh` uses the image as it is.
+- `conn_hold.py` also records every step's CPU and memory at the window's edges, not
+  only the reported step's.
+
+The server had CPUs 0-15, so 16 workers, which gcannon shared, with 4 threads. Other
+settings were `SKIP_TUNE`, `CONN1M_MEM_LIMIT=6g`, and `GCANNON_MODE=docker`. Two host
+settings that the harness's tuning would make had to be made by hand:
+
+- gcannon's TLS needs kernel TLS, so the `tls` module was loaded
+  (`sudo modprobe tls`).
+- The VM's `nf_conntrack_max` of 262,144 was raised to 1,048,576 from WSL, as
+  `system_tune_held_connections` does. The Docker VM's namespace refuses the write.
+
+Memory is the server cgroup's (`memory.current` less inactive file, as the harness
+reports it), at each window's close. CPU per request is the cgroup's `usage_usec` over
+the window, divided by the responses in it. Latency is gcannon's, over the window.
+
+connections-1m, capped at 300,000:
+
+| Step | Connections | Passed | p50 | p99 | CPU per request | Server memory |
+|---:|---:|---|---:|---:|---:|---:|
+| 1 | 1,024 | yes | 127 µs | 0.82 ms | 54.8 µs | 44 MiB |
+| 2 | 101,024 | yes | 99 µs | 0.88 ms | 40.3 µs | 504 MiB |
+| 3 | 201,024 | yes | 95 µs | 1.27 ms | 35.7 µs | 963 MiB |
+| 4 | 300,000 | no: 37,856 silent | 94 µs | 3.19 ms | 34.8 µs | 1,234 MiB |
+
+connections-1m-tls, capped at 200,000:
+
+| Step | Connections | Passed | p50 | p99 | CPU per request | Server memory |
+|---:|---:|---|---:|---:|---:|---:|
+| 1 | 1,024 | yes | 145 µs | 1.58 ms | 64.1 µs | 51 MiB |
+| 2 | 101,024 | yes | 114 µs | 1.67 ms | 48.7 µs | 789 MiB |
+| 3 | 200,000 | yes, the cap | 111 µs | 2.10 ms | 42.8 µs | 1,520 MiB |
+
+The cap's other two windows gave p99s of 2.54 and 2.28 ms, at 43.5 and 45.4 µs a
+request. A second TLS ramp, capped at 262,144, repeated the first steps within a few
+percent. At 201,024 it measured p50 112 µs, p99 2.25 ms, and 42.8 µs a request. Then
+262,144 failed on setup, with 250,683 of the connections set up.
+
+Both ramps stopped at the server's `max_conns`, not at the machine's limit or at a
+latency limit. `Config.max_conns` is 16,384 a worker, so 262,144 for 16 workers. At
+300,000, exactly 262,144 were answered. The other 37,856 completed TCP's handshake into
+the listen backlog of a worker that had stopped accepting, and stayed silent. Each
+worker has its own `SO_REUSEPORT` listener, and the kernel's hash doesn't spread the
+connections evenly. So at 262,144, some workers were already full while others had
+room, and 11,461 connections (4.4%) were never set up. Over TLS, such a connection never
+finishes its handshake, so the step fails on setup rather than as silent connections.
+p99 stayed under 4 ms at every step, and the server used at most 2.6 of its 16 CPUs.
+
+Memory per connection, from step 1 to step 3:
+
+| Profile | Per connection | Kernel | The server's own (anon) |
+|---|---:|---:|---:|
+| connections-1m | 4.70 KiB | 3.80 KiB | 0.90 KiB |
+| connections-1m-tls | 7.56 KiB | 3.81 KiB | 3.76 KiB |
+
+This agrees with an earlier count with idle connections at 16 workers, outside the
+harness, of about 4.9 KB plain and 8 KB over TLS. That count broke it down as follows:
+
+- The kernel's socket, about 3.9 KB.
+- The shim's per-fd send records, 24 B times the number of workers.
+- Over TLS, the AEAD contexts, about 1.9 KB.
+
+A projection to the board's million from these slopes, not a measurement: plain about
+4.5 GiB, and TLS about 7.2 GiB. The board's server has 64 CPUs, and so 64 workers, and
+the send records add 24 B a connection for each worker past these 16. That's about
+1.1 KiB more a connection, or about 5.6 and 8.3 GiB.
+
+At 64 workers, `max_conns`'s default allows 1,048,576 connections, 4.9% more than the
+million. That margin is close to the 4.4% of connections that weren't set up at the
+limit here. So the million's step may fail on setup there, as 262,144 did here. Raising
+`max_conns` in the entry costs no memory:
+
+- `h2_key_index` is arithmetic on a key, and allocates nothing.
+- The mail box's live-key table has `max_conns + 1 + h2_live_keys` entries, and with
+  h2 on that sum is 2^20 at any `max_conns` (8 MiB, `calloc`'d, with pages committed as
+  they're touched). A higher `max_conns` leaves fewer keys for h2 streams.
+- The connection pool grows as connections are accepted.
+- The timer table, which the entry sizes to `max_conns`, adds a cell when it first
+  needs one.
+
+`max_conns` must stay below 2^20 for the box to open.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
