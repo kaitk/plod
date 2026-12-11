@@ -8,6 +8,7 @@ import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
 import pg from "github.com/kaitk/goose-postgres@v0.0.11";
 import plod from "github.com/kaitk/plod@v0.5.16";
+import gooseneck from "github.com/paulosuzart/gooseneck@51534fb65fdae2af6d99a0988760d5d7a962bdc0";
 import app;
 
 thread_fn worker(cfg: http::Config) {

@@ -20,6 +20,7 @@ on arm64, which the release has no archive for.
 | [goose-tls](https://github.com/kaitk/goose-tls) | `v0.0.7` | A TLS 1.3 server in Goose, with QUIC's handshake and packet protection, over OpenSSL's libcrypto for the ciphers and keys |
 | [goose-hash](https://github.com/kaitk/goose-hash) | `v0.0.5` | SHA-1 for the WebSocket handshake, SHA-256 for SCRAM |
 | [goose-postgres](https://github.com/kaitk/goose-postgres) | `v0.0.11` | Goose's Postgres driver: the protocol, an async pool per worker, and a blocking connection |
+| [gooseneck](https://github.com/paulosuzart/gooseneck) | commit `51534fb` (no tags) | A Handlebars-style template engine in Goose, which escapes HTML by default, for `/fortunes` |
 
 ## Listeners
 
@@ -55,6 +56,7 @@ holds.
 | baseline-h2, baseline-h2c | `/baseline2`, over goose-http's h2 |
 | baseline-h3, static-h3 | `/baseline2` and `/static/*name`, the same routes, over goose-http's HTTP/3 on UDP 8443 (`plod.h3`): its QUIC is written in Goose, its handshake is goose-tls's server and its packet protection libcrypto's, and QPACK uses the static table only. The defaults are goose-http's |
 | async-db | `/async-db` on goose-postgres's async pool, the rows decoded into a struct and serialized with `plod::format_fields` |
+| fortunes | `/fortunes` on the same pool: the table's rows and the one the profile adds, sorted by their bytes, rendered per request by gooseneck from the template `fortunes.hbs`, which `{{message}}` escapes. Each worker keeps a copy of the engine, compiled once as the server starts |
 | echo-ws, echo-ws-pipeline, echo-ws-limited | `/ws` with `plod::ws_upgrade` and `plod::ws_read` |
 | gateway-64 | Stock nginx (`proxy/`) terminating TLS and h2, serving `/static/` from disk, and proxying the rest over HTTP/1.1 |
 | gateway-h3 | Stock nginx (`proxy-h3/`), as gateway-64, with the image's HTTP/3 on 8443 over UDP beside h2 |
@@ -100,7 +102,7 @@ Each is documented configuration, set as the documentation says, not tuning.
   ([`http::worker_count`](https://github.com/kaitk/goose-http/blob/v0.5.9/docs/api.md#config-and-shutdown)).
 - `mail_slots` and `max_waiting` turn waiting on, and are 0 by default
   ([answers that wait](https://github.com/kaitk/goose-http/blob/v0.5.9/docs/api.md#answers-that-wait)):
-  `/delay` and `/async-db` need them. `max_waiting` is a worker's connection limit,
+  `/delay`, `/async-db`, and `/fortunes` need them. `max_waiting` is a worker's connection limit,
   `max_conns`: one wait per connection.
 - `max_conns` is 65,536 a worker, not the default 16,384: the connections-1m profiles
   spread connections unevenly across workers (SO_REUSEPORT), and the default leaves

@@ -1,6 +1,7 @@
 # Plod's HttpArena entry: app.goose, served by the root files server.goose
-# and server_tls.goose, which declare Plod and its packages at their tags;
-# Goose fetches them from GitHub as it builds.
+# and server_tls.goose, which declare Plod and its packages at their tags, and
+# gooseneck, which has none, at a commit; Goose fetches them from GitHub as it
+# builds. fortunes.hbs goes into the binary (embed_file).
 FROM ubuntu:26.04 AS build
 RUN apt-get update -qq && \
     apt-get install -y -qq --no-install-recommends ca-certificates curl git cmake ninja-build gcc g++ \
@@ -28,7 +29,7 @@ RUN set -eu; \
     esac
 
 WORKDIR /src
-COPY app.goose server.goose server_tls.goose ./
+COPY app.goose server.goose server_tls.goose fortunes.hbs ./
 # Two builds: server, without TLS, and server-tls, with the TLS listeners:
 # goose-tls's TLS 1.3 server, in Goose, over OpenSSL's libcrypto for the
 # ciphers and keys. The plain profiles don't load libcrypto.

@@ -18,6 +18,8 @@
 //   GET        /async-db?min=&max=&limit=
 //                                  the items priced min to max, at most limit,
 //                                  from Postgres at DATABASE_URL
+//   GET        /fortunes           Postgres's fortunes and one added, sorted,
+//                                  in an HTML page from fortunes.hbs
 //   GET, POST, OPTIONS  /spec      the compliance suites' route: "spec ok",
 //                                  the body echoed, and Allow
 //   GET, POST  /spec/headers       the request's header fields, one a line
@@ -43,6 +45,7 @@ import plod.websocket;
 import pg;
 import pg.pool;
 import pg.socket;
+import gooseneck;
 
 enum Use {
     None,
@@ -50,6 +53,7 @@ enum Use {
     File,
     Echo,
     Items { lo: i64, hi: i64, limit: i64 },
+    Fortunes,
     Cache,
 }
 
@@ -84,6 +88,7 @@ fn handle(cx) {
         plod::get(cx, "/static/*name") { plod::cached_files(cx, STATIC, "name", STATIC_CACHE, cx.state.file, Use.File); };
         plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Echo); };
         plod::get(cx, "/async-db") { async_db(cx); };
+        plod::get(cx, "/fortunes") { fortunes(cx); };
         plod::get(cx, "/spec") { plod::text(cx, 200, "spec ok"); };
         plod::post(cx, "/spec") { plod::bytes(cx, 200, "application/octet-stream", plod::body(cx)); };
         // HttpArena's contract asks for 200 where Plod's own OPTIONS answer is 204.
@@ -297,6 +302,48 @@ fn item_of(r, it: Item&) -> bool {
     fits = read_tags(tags, scratch, it.tags) && json::finish(tags) && fits;
     it.rating = Rating { score: pg::int(r, 7), count: pg::int(r, 8) };
     return fits;
+}
+
+let FORTUNES = "SELECT id, message FROM fortune";
+
+// A row as the query gives it: its message is text[at..end] of the request's
+// buffer, which grows while the rows arrive.
+struct FortuneRow { id: i64, at: i64, end: i64 }
+
+// fortunes.hbs's context.
+struct Fortune { id: i64, message: const u8[:] }
+struct FortunesPage { fortunes: const Fortune[:] }
+
+// Compiled once, before the workers start, and copied into each.
+var fortunes_page = gooseneck::get_engine(embed_file("fortunes.hbs"));
+
+fn fortunes(cx) {
+    guard db_ok else { plod::fail(cx, 503, "no_database"); }
+    plod::own_waits(cx, Use.Fortunes);
+    resume(cx.state.use, cx);
+}
+
+// The table's rows and the one the profile adds, sorted by their bytes, in
+// fortunes.hbs, which escapes each message.
+fn resume(u: Use.Fortunes, cx) {
+    var rows: FortuneRow[>..] = [];
+    var text: u8[>..] = [];
+    let n = pg::query(cx.app.db, cx.state.ticket, cx.out, cx.kind, cx.reply, 5000, FORTUNES) { r =>
+        let at = text.len;
+        text.append(pg::text(r, 1));
+        rows.push(FortuneRow { id: pg::int(r, 0), at: at, end: text.len });
+    };
+    if n == pg::WAITS { return; }
+    guard n != pg::FAILS else { plod::fail(cx, 503, "database_unavailable"); }
+    var list: Fortune[>..] = [];
+    for row in rows { list.push(Fortune { id: row.id, message: text[row.at..row.end] }); }
+    list.push(Fortune { id: 0, message: "Additional fortune added at request time." });
+    sort(list) { a, b => compare(a.message, b.message) < 0 };
+    let page = FortunesPage { fortunes: list };
+    var out: u8[>..] = [];
+    let nodes, err = gooseneck::render_into(fortunes_page, page, out);
+    guard err.len == 0 else { plod::fail(cx, 500, "render_failed"); }
+    plod::bytes(cx, 200, "text/html; charset=utf-8", out);
 }
 
 // production-stack's cache: lanes of one thread each, which own the ids sent
