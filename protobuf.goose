@@ -20,14 +20,21 @@ let PB_READ = -2;
 // The largest field number (2^29 - 1).
 let PB_MAX_FIELD = 536870911;
 
+// The most messages pb_message reads one inside another, protobuf's own
+// libraries' default: a reader for a recursive message recurses once for
+// each, and a body of nothing but nested headers would otherwise run its
+// thread out of native stack, which ends the process (spec §9.3).
+let PB_MAX_DEPTH = 100;
+
 // A message's bytes and the cursor in them. end bounds the message being
-// read, a nested one's or a packed run's while it is read, and wire is the
-// wire type of the value at the cursor. A read that meets malformed bytes
+// read, a nested one's or a packed run's while it is read, wire is the
+// wire type of the value at the cursor, and depth counts the messages
+// pb_message is inside. A read that meets malformed bytes
 // records what it found and where, and moves the cursor to the end of the
 // bytes, so that every read after it fails too and every loop ends.
 struct PbReader {
     data: const u8[:], pos: i64 = 0, end: i64 = 0, wire: i64 = PB_READ,
-    error: const u8[:] = "", error_at: i64 = 0,
+    error: const u8[:] = "", error_at: i64 = 0, depth: i64 = 0,
 }
 
 fn pb_reader(data: const u8[:]) -> PbReader { PbReader { data: data, end: data.len, .. } }
@@ -77,16 +84,19 @@ fn pb_fields<F>(r: PbReader&) {
 }
 
 // F(n) for each field of the nested message at the cursor, as pb_fields
-// gives them.
+// gives them; "nested too deeply" inside PB_MAX_DEPTH messages already.
 fn pb_message<F>(r: PbReader&) {
     let wire = r.wire;
     r.wire = PB_READ;
     if wire != PB_LEN { pb_fail(r, "wrong wire type"); return; }
+    if r.depth >= PB_MAX_DEPTH { pb_fail(r, "nested too deeply"); return; }
     let end = pb_len(r);
     guard r.error.len == 0 else { return; }
     let outer = r.end;
     r.end = end;
+    r.depth++;
     pb_fields(r) { n => F(n); };
+    r.depth--;
     r.end = outer;
     r.wire = PB_READ;
 }

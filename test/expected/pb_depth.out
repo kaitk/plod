@@ -1,0 +1,4 @@
+1 nested: v 7 at 1, depth after 0
+100 nested: v 7 at 100, depth after 0
+101 nested: protobuf: nested too deeply at byte 239, depth after 0
+300000 nested: protobuf: nested too deeply at byte 401, depth after 0
