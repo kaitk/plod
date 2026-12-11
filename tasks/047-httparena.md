@@ -653,6 +653,34 @@ on that 279 K, so it is too high.
 Desktop runs should widen the range first (`1024 65535`), and the VM's default makes
 every row at 16,384 connections or more suspect.
 
+### async's waits, 2026-12-11
+
+A profile of the entry under async on the desktop (goose-http's task 074) put 91% of
+the server's CPUs in the kernel, 76% in the responses' sends: loopback TCP under
+Docker Desktop's netfilter and SELinux hooks, which a send pays for both ends.
+goose-http and Plod took 6-9%, and the timer heap under 0.5%. A request costs one
+send, one packet, and 0.05 `io_uring_enter` calls, so there was no call to drop. The
+latency was the lever: at 500 connections a worker, the board's share for each of
+its 64, goose-http's io_uring loop answered `/delay/10` at a mean of 15.0 ms, against
+the leaders' 10.8-11.2 ms on the board, because its waits, counted in whole
+milliseconds, ended in waves of 200 and more, whose responses went out in one
+submission of about 3 ms.
+
+goose-http HASH counts the waits in microseconds and waits for them to the
+microsecond on io_uring, still never early. The entry as at Plod `f8634566`, with only
+its import of goose-http rewritten, locally, the range at 1024-65535, `RUNS=3`,
+06:17-06:21 UTC, server on CPUs 0-3, gcannon on 4-15 with 4 threads:
+
+| goose-http | Rate a run | p99 | Server CPU | Errors |
+|---|---|---|---|---|
+| `2bfe701e` | 193 K, 195 K, 195 K | 188-198 ms | 363-367% | none |
+| `2bfe701e` with the change | 267 K, 262 K, 275 K | 135-148 ms | 355-362% | none |
+
+38% more on the desktop, where the 4 CPUs bound the rate. On the board's 64 CPUs the
+rate is the connections over the latency, and goose-http's own test at 2,000
+connections on 4 workers took the mean from 14.9 to 11.0 ms. The entry takes it with
+goose-http's next release.
+
 ## fortunes on the desktop, 2026-12-11
 
 The entry serves `/fortunes` (2026-12-11). Standard mode asks for "a real template
