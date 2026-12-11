@@ -428,6 +428,40 @@ limit here. So the million's step may fail on setup there, as 262,144 did here. 
 
 `max_conns` must stay below 2^20 for the box to open.
 
+### Rerun at `max_conns` 65,536 (2026-12-11)
+
+The entry now sets `max_conns: 65536` (`ec327c47`), so `max_waiting` and the timer table
+follow it. With h2 on, `h2_live_keys` is `min(max_conns * min(h2_max_streams, 256),
+2^20 - 1 - max_conns)`, and at 65,536 the cap binds, not the product: 983,039 keys for
+streams, about 15 for each connection if all were h2. At 16,384 it was 1,032,191. The
+entry's h2 profiles hold far fewer connections than that, so h2 has enough. The image,
+rebuilt from that commit, and the setup were the same, at about 02:30 UTC, and both
+ramps ran to their caps with every connection set up, where the default's failed at
+300,000 (37,856 silent) and at 262,144 (setup).
+
+connections-1m, capped at 300,000:
+
+| Step | Connections | Passed | p50 | p99 | CPU per request | Server memory |
+|---:|---:|---|---:|---:|---:|---:|
+| 1 | 1,024 | yes | 126 µs | 0.97 ms | 53.9 µs | 45 MiB |
+| 2 | 101,024 | yes | 99 µs | 0.77 ms | 39.5 µs | 505 MiB |
+| 3 | 201,024 | yes | 95 µs | 1.82 ms | 35.5 µs | 963 MiB |
+| 4 | 300,000 | yes, the cap | 94 µs | 2.28 ms | 33.4 µs | 1,467 MiB |
+
+The cap's other two windows gave p99s of 2.59 and 2.84 ms, at 33.3 and 33.5 µs a
+request.
+
+connections-1m-tls, capped at 262,144:
+
+| Step | Connections | Passed | p50 | p99 | CPU per request | Server memory |
+|---:|---:|---|---:|---:|---:|---:|
+| 1 | 1,024 | yes | 145 µs | 1.24 ms | 63.3 µs | 51 MiB |
+| 2 | 101,024 | yes | 115 µs | 1.30 ms | 47.9 µs | 789 MiB |
+| 3 | 201,024 | yes | 113 µs | 2.82 ms | 43.2 µs | 1,527 MiB |
+| 4 | 262,144 | yes, the cap | 112 µs | 3.24 ms | 40.4 µs | 2,046 MiB |
+
+The cap's other two windows gave p99s of 3.70 and 3.62 ms, at 40.4 µs a request.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
