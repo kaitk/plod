@@ -3,6 +3,65 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.18 (2026-12-11)
+
+`plod.grpc`, and POST, PUT, and PATCH routes that run once with the body whole, over
+goose-http `v0.6.3` and Goose `v2026.6`. goose-compress `v0.1.6`; `plod.websocket`
+and `plod.jwt` declare goose-hash `v0.0.6`, and `plod.tls` and `plod.h3` goose-tls
+`v0.0.8`. One breaking change, to `plod::post`, `plod::put`, and `plod::patch`, under
+"Changed".
+
+Added:
+
+- `plod.grpc`, a module `plod` doesn't import: gRPC's unary calls on routes, with
+  `plod::grpc_message`, `plod::grpc_reply`, `plod::grpc_status`, and
+  `plod::grpc_unimplemented`, over `plod.protobuf`'s messages. A call without
+  `TE: trailers` is served too. Not supported: streaming calls, message compression,
+  and `grpc-timeout` ([reference](docs/reference.md#71-grpc)).
+- `plod::bytes_with_trailers(cx, status, content_type, body) { t => ... }` answers as
+  `plod::bytes` does, with the trailers the block adds with
+  `plod::trailer(t, name, value)` after the body: HTTP/1.1 gets the body chunked, h2
+  and HTTP/3 send them as the fields after the body, and HTTP/1.0 gets the body alone.
+
+Changed:
+
+- Breaking: `plod::post`, `plod::put`, and `plod::patch` gather a body that comes after
+  its head before their block, which runs once with it whole; the route's `plod::body`
+  limit is checked then. Before, the code before a route's first `plod::body`,
+  `plod::take` of a JSON type, or form extractor ran twice for such a body. A route
+  that reads its body with `plod::body_in_pieces`, or answers before reading it, is
+  `plod::route_on(cx, "POST", pattern)`; inside `plod::post`, `body_in_pieces` fails
+  with 500 `body_already_read`. Middleware before the route still runs at both calls
+  ([decision](docs/decisions.md#a-post-put-or-patch-route-gathers-its-body-first)).
+  `plod::post_body`, `plod::put_body`, and `plod::patch_body`, which `main` had for a
+  while after `v0.5.17` and no release did, are gone: use the method form, with
+  `plod::body(cx[, limit])` in the block. On HttpArena's unary-grpc, the entry's
+  `GetSum` through `plod::post` serves 4-6% more requests a second than through
+  `plod::post_body` (task 064).
+- goose-http `v0.6.3`, from `v0.6.1`: the router compares a route's literal segment as
+  it reads the path, `http::serve_cached`, under `plod::cached_files`, watches its
+  files with inotify on Linux and stats them again only after a change, and HTTP/3's
+  send queue holds 256 datagrams. goose-hash `v0.0.6`, from `v0.0.5`, and
+  goose-compress `v0.1.6`, from `v0.1.5`, whose level 1 matches greedily, so a body
+  compressed at level 1 may differ in size by a few bytes.
+- The HttpArena entry declares goose-postgres `v0.0.15`, from `v0.0.11`, whose pool
+  checks that an answer is whole once rather than once a row, renders `/fortunes` with
+  [goose-template](https://github.com/kaitk/goose-template) `v0.0.1` in place of
+  gooseneck (+12% requests a second), and sorts the fortunes with `stable_sort`, which
+  merges the rows' two sorted runs in a third of `sort`'s comparisons (+7.7%)
+  (task 047).
+
+Fixed:
+
+- `plod.protobuf` refuses a message nested inside 100 others, `plod::PB_MAX_DEPTH`,
+  protobuf's own default, with `nested too deeply`. A reader for a recursive message
+  recursed once a level, and a body of nested headers alone ran the thread out of
+  native stack, which ended the process.
+- The HttpArena entry answers a `POST /json` body nested deeper than 512 levels with
+  400 `nested_too_deeply` before parsing it. Writing such a document back recursed once
+  a level and ended the process, since `json::parse` takes no nesting limit
+  ([finding](docs/goose-findings.md#jsonparse-takes-no-nesting-limit-so-a-writer-of-its-tree-can-run-out-of-stack)).
+
 ## v0.5.17 (2026-12-11)
 
 `plod.protobuf`, over goose-http `v0.6.1` and Goose `v2026.6`. goose-compress
