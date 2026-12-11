@@ -7,3 +7,4 @@ white space: {"a":[1,2],"b":{}}
 a surrogate pair: {"s":"😀"}
 32 levels: [{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":1}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]
 refused: {"error":"invalid_json"}
+too deep: {"error":"nested_too_deeply"}
