@@ -3,10 +3,10 @@
 // trailers, which an HTTP/1.1 test sees in the chunked body's end; and
 // malformed messages, answered with grpc-status 3 in the head.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.0";
+import http from "github.com/kaitk/goose-http@v0.6.1";
 import compress from "github.com/kaitk/goose-compress@v0.1.5";
 import hash from "github.com/kaitk/goose-hash@v0.0.5";
-import pg from "github.com/kaitk/goose-postgres@v0.0.11";
+import pg from "github.com/kaitk/goose-postgres@v0.0.12";
 import gooseneck from "github.com/paulosuzart/gooseneck@51534fb65fdae2af6d99a0988760d5d7a962bdc0";
 import plod from "../../";
 import app from "../../bench/httparena/plod/";
