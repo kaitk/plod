@@ -1488,6 +1488,31 @@ other agent's load running. Each cell is the harness's best of three runs, per r
 Server CPU moved by at most 4% either way (pipelined's rose 4% with its rate). Every
 change is smaller than its runs' range, so it isn't kept.
 
+**`-flto=auto` again** (2026-12-12), under the rule for a setting since 2026-12-12:
+three alternated rounds, kept if every profile's mean is equal or higher, even within
+the spread. The entry at Plod `1522cdfc` (`v0.5.19` with goose-http `v0.6.5`,
+goose-tls `v0.0.9`, goose-postgres `v0.0.17`), otherwise as the first try: Tiamat,
+WSL2 kernel 6.18.58.1, Docker 29.8.2, HttpArena `58f6174`, `bench/httparena.sh run`
+with `RUNS=3` of 5 s, server on CPUs 0-3 and load on 4-15 with 4 threads, the port
+range 1024-65535, each chunk under the machine's benchmark lock with no other load.
+Rounds in the order base and LTO, LTO and base, base and LTO (19:57-21:06 UTC). Each
+cell is the harness's best of three runs, per round, then their mean; every answer
+2xx:
+
+| Profile | Connections | `-O3 -march=native` | With `-flto=auto` | Change of mean |
+|---|---:|---|---|---:|
+| async | 32,000 | 288 K, 294 K, 290 K; 291 K | 288 K, 299 K, 289 K; 292 K | +0.5% |
+| baseline-h2c | 256 | 5.34 M, 5.28 M, 5.18 M; 5.26 M | 5.30 M, 5.41 M, 5.42 M; 5.37 M | +2.1% |
+| baseline-h2c | 1,024 | 5.28 M, 5.32 M, 5.30 M; 5.30 M | 5.27 M, 5.28 M, 5.24 M; 5.27 M | -0.6% |
+| baseline-h2c | 4,096 | 5.05 M, 4.99 M, 5.01 M; 5.01 M | 5.00 M, 5.02 M, 4.92 M; 4.98 M | -0.7% |
+| static-h2 | 256 | 344 K, 347 K, 346 K; 346 K | 344 K, 337 K, 348 K; 343 K | -0.9% |
+| static-h2 | 1,024 | 314 K, 315 K, 314 K; 314 K | 303 K, 310 K, 321 K; 312 K | -0.9% |
+| pipelined | 4,096 | 6.38 M, 6.26 M, 6.20 M; 6.28 M | 6.17 M, 6.07 M, 6.37 M; 6.20 M | -1.2% |
+| baseline | 4,096 | 580 K, 558 K, 558 K; 565 K | 572 K, 568 K, 555 K; 565 K | -0.1% |
+
+Five of the eight means fell, so `-flto=auto` isn't kept, though each change is again
+within the rounds' spread.
+
 ## The entry's tier
 
 `meta.json`'s `type` places a framework in one of three tiers, which grade only how
