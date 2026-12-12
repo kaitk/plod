@@ -3,11 +3,11 @@
 // and strings decoded from their escapes, and bodies that aren't JSON
 // refused with 400.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.3";
+import http from "github.com/kaitk/goose-http@v0.6.4";
 import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
-import pg from "github.com/kaitk/goose-postgres@v0.0.15";
-import template from "github.com/kaitk/goose-template@v0.0.1";
+import pg from "github.com/kaitk/goose-postgres@v0.0.16";
+import template from "github.com/kaitk/goose-template@v0.0.2";
 import plod from "../../";
 import app from "../../bench/httparena/plod/";
 import expect from "../";
