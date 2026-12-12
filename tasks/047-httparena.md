@@ -36,10 +36,9 @@ The entry serves `/spec` and `/spec/headers` (2026-12-10), the route that the `h
 `h2` suites need, as the entry's README describes. No Plod change was needed. A local
 macOS build passed every check of `validate.sh`'s `spec_h1_checks` and
 `spec_h2_checks` at HttpArena's `58f6174`, run with curl over HTTP/1.1 on 8080 and h2c
-on 8082. The entry has not yet run the suites or `validate.sh` with the route, or
-served it over h2 on 8443, which the TLS build serves only on Linux. It's ready to
-subscribe: after `validate.sh` passes with `"spec": ["h1", "h2", "h3", "ws"]` in
-`meta.json`, and `scripts/spec.sh plod` has run, add that line.
+on 8082. All four suites have since passed in full on the desktop ("The compliance
+suites, 2026-12-13", below). Subscribing, `"spec": ["h1", "h2", "h3", "ws"]` in
+`meta.json`, goes in a pull request after `plod-v0.5.18`'s.
 
 Plod `v0.5.15` and goose-http `v0.5.23` replaced Plod `v0.5.14` and goose-http
 `v0.5.22` in the entry later that day (`1ce1bee3`; the fork's `plod-v0.5.15`,
@@ -1213,6 +1212,39 @@ value's type kept. Its `validate-json.py` adds JSONTestSuite: every `n_` case a 
   cases round-tripped and 22 more answered, 35 `i_` cases survived, and a 1 MiB body.
 - Not measured yet: a json run, which needs gcannon 0.15.0's `--raw-dir` and a pin
   newer than `bench/httparena.sh`'s, so `json` isn't in its default `PROFILES`.
+
+## The compliance suites, 2026-12-13
+
+Upstream's `scripts/spec.sh plod`, without `--save`, on the fork's `plod-v0.5.18` at
+`95af92cb9` (the entry as `453bc235` has it) with `"spec": ["h1", "h2", "h3", "ws"]`
+added to `meta.json` locally. It ran in WSL2 (kernel 6.18.58.1, 16 CPUs) on the desktop,
+Tiamat, inside `bench/httparena/harness.Dockerfile`'s container on the host network,
+since WSL's shell can't reach Docker Desktop's host network and the script's readiness
+probe runs curl from its own shell. Every suite passed in full:
+
+| Suite | Tool | Passed | Notes |
+|---|---|---|---|
+| `h1` | Http11Probe `d91311d` | 170 of 170 | 7 warnings, which count as passed |
+| `h2` | h2spec 2.6.0 | 146 of 146 | on both listeners, TLS on 8443 and h2c on 8082 |
+| `h3` | h3spec v0.1.15 | 85 of 85 | 86 examples, one pending and left out |
+| `ws` | Autobahn 25.10.1, cases 1-7 and 10 | 244 of 244 | |
+
+The 13 h3 failures of the M1 Pro's run on `v0.5.14` (above) are gone: the goose-http
+releases the entry has pinned since answer malformed QUIC, HTTP/3, and QPACK input
+with the error codes h3spec expects. No Plod or entry change was needed.
+
+h1's warnings, where the RFC allows the lenient answer the entry gives:
+
+- `RFC9112-3.2-FRAGMENT-IN-TARGET` and `MAL-URL-BACKSLASH`: 404, where 400 passes.
+- `COMP-HOST-EMPTY-VALUE`: 200 for an empty `Host`, where 400 or 421 passes.
+- `COMP-DUPLICATE-CT`: 200 for two different `Content-Type` fields.
+- `NORM-UNDERSCORE-CL` and `NORM-UNDERSCORE-TE`: `Content_Length` and
+  `Transfer_Encoding` kept as fields of their own, where dropping or refusing them passes.
+- `WS-UPGRADE-INVALID-VER`: `/spec`, a plain route, answers a WebSocket upgrade with
+  version 99 as a GET, 200, where 426 is preferred.
+
+`test/httparena/spec.goose` checks the route's contract through the handler, all but the
+chunked echo, which `plod::serve_one` doesn't decode.
 
 ## How HttpArena scores
 
