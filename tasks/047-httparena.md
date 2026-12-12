@@ -1186,6 +1186,34 @@ upstream no longer lists those two profiles, and lists `json` and `uneven-con`, 
 the entry doesn't subscribe to. `meta.json` is left as it is until the pull request
 moves to that base.
 
+The pull request's branch then merged upstream's `e5ffc4429` (`beef4a3ca`), and
+`meta.json` dropped `pipelined` and `connections-1m-tls` (`f7ded6f3`). `validate.sh plod`
+on that merge with the `v0.5.20` entry (`f74f201b5`): 161 passed, 0 failed.
+
+### json, 2026-12-13
+
+Upstream's json profile now asks for `POST /json?k=<k>`: the document parsed, every array
+in it, at every depth, reversed and rotated right by `k`, and written back with each
+value's type kept. Its `validate-json.py` adds JSONTestSuite: every `n_` case a 4xx, the
+`y_` cases within the contract round-tripped, and no case taking the server down.
+
+- The entry's `round_trip` already parsed into `json::parse`'s tree and wrote it with
+  `plod::json`. It now walks the tree's node pool once and relinks each array's
+  elements in place: reversing and then rotating right by `r = k mod n` is the first
+  `r` elements reversed followed by the rest reversed, so one pass that puts each
+  element at the front of one of two lists does it, with no recursion and no copy. A
+  missing or negative `k` gets 400.
+- Nothing was missing from Goose's `json` or from Plod: the tree keeps integers within
+  `i64` as integers and other numbers as doubles, which `json::format_number` writes back
+  as the same double, and the parser refused all of JSONTestSuite's `n_` cases as it
+  was. No release: only the entry changed.
+- `validate.sh plod` on the branch's tip with the entry and `json` subscribed
+  (`95af92cb9`), in WSL2 (kernel 6.18.58.1, 16 CPUs) through `bench/httparena.sh
+  validate`: 185 passed, 0 failed. Of them json's 24: 188 `n_` cases refused, 73 `y_`
+  cases round-tripped and 22 more answered, 35 `i_` cases survived, and a 1 MiB body.
+- Not measured yet: a json run, which needs gcannon 0.15.0's `--raw-dir` and a pin
+  newer than `bench/httparena.sh`'s, so `json` isn't in its default `PROFILES`.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
