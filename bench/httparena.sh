@@ -20,9 +20,11 @@
 # - latency-1m offers LATENCY_RATE (200,000) requests per second instead of
 #   1,000,000.
 # - Under Docker Desktop, the readiness probe and the cgroup CPU reads run in
-#   helper containers (bench/httparena/docker-desktop.sh).
-# - On an arm64 Docker host, zrk's image takes zrk's aarch64-linux release,
-#   and viltrum's image V's linux-arm64 release.
+#   helper containers (bench/httparena/docker-desktop.sh), and json's answer
+#   checker, scripts/json_checker.py, in gcannon's container, given python3,
+#   with gcannon as its child: a host-network server isn't reachable from
+#   WSL.
+# - On an arm64 Docker host, viltrum's image takes V's linux-arm64 release.
 #
 # The harness needs bash 4 and GNU tools: on macOS, run this script in a Linux
 # container that drives Docker Desktop through its socket, as goose-http's
@@ -30,7 +32,7 @@
 #
 # Settings, from the environment:
 #   FRAMEWORKS  plod viltrum
-#   PROFILES    baseline limited-conn latency-1m latency-10k async
+#   PROFILES    baseline limited-conn latency-1m latency-10k async json
 #   SERVER_CPUS 0-3, LOAD_CPUS 4-15, and THREADS 4, as above
 #   HTTPARENA_COMMIT  the pin below; origin/main validates what a pull request
 #               to HttpArena meets (bench/httparena-submit.sh)
@@ -43,16 +45,16 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cache=${CACHE:-$HOME/.cache/plod-bench}
 arena=$cache/httparena
 frameworks=${FRAMEWORKS:-plod viltrum}
-profiles=${PROFILES:-baseline limited-conn latency-1m latency-10k async}
+profiles=${PROFILES:-baseline limited-conn latency-1m latency-10k async json}
 server_cpus=${SERVER_CPUS:-0-3}
 machine=${MACHINE:-$(hostname -s)}
 out=${OUT:-$root/bench/results/httparena-$(date -u +%Y-%m-%dT%H%M)-$machine}
 case $out in /*) ;; *) out=$PWD/$out ;; esac
 
-HTTPARENA_COMMIT=${HTTPARENA_COMMIT:-d9438f684ae3894eaf5b7d5f8935ae70eb7ddea3}
-GCANNON_COMMIT=11c802b2bdfe9af2fac4ac2571ae2de4c530cc62
-# zrk-2.3.0-aarch64-linux.tar.gz's SHA-256, from the release's SHA256SUMS.txt.
-ZRK_ARM64_SHA256=361f2632e3cee672cf6a8676438c9fa93e8a5702a0007bacc266861767bab213
+HTTPARENA_COMMIT=${HTTPARENA_COMMIT:-e5ffc442920685d9087cb2b9f22efcfcd7c54629}
+# gcannon v0.15.0, what HttpArena's image built at that commit: json's
+# --raw-dir and --seed.
+GCANNON_COMMIT=ff679e1cbad7b3c59ec8454d0e97b0dfd693a6e6
 
 if [ ! -d "$arena/.git" ]; then
     git clone -q https://github.com/MDA2AV/HttpArena.git "$arena"
@@ -72,10 +74,13 @@ if docker info --format '{{.OperatingSystem}}' | grep -q 'Docker Desktop'; then
     sed -i 's|if curl -sk -o /dev/null --max-time 2 |if docker run --rm --network host curlimages/curl:8.11.1 -sk -o /dev/null --max-time 2 |' \
         "$arena/scripts/lib/framework.sh"
     cat "$root/bench/httparena/docker-desktop.sh" >>"$arena/scripts/lib/stats.sh"
+    sed -i 's#^ENTRYPOINT \["gcannon"\]#RUN apt-get update -qq \&\& apt-get install -y -qq --no-install-recommends python3 \&\& rm -rf /var/lib/apt/lists/*\n&#' \
+        "$arena/docker/gcannon.Dockerfile"
+    sed -i -e 's#"${check\[@\]}" docker run --rm --init --network host#docker run --rm --init --network host#' \
+        -e 's#"$GCANNON_IMAGE" "${args\[@\]}" 2>&1 || true#-v "$SCRIPT_DIR:$SCRIPT_DIR:ro" --entrypoint "" "$GCANNON_IMAGE" "${check[@]}" gcannon "${args[@]}" 2>\&1 || true#' \
+        "$arena/scripts/lib/tools/gcannon.sh"
 fi
 if [ "$(docker info --format '{{.Architecture}}')" = aarch64 ]; then
-    sed -i -e 's/x86_64-linux\.tar\.gz/aarch64-linux.tar.gz/' \
-        -e "s/^ARG ZRK_SHA256=.*/ARG ZRK_SHA256=$ZRK_ARM64_SHA256/" "$arena/docker/zrk.Dockerfile"
     sed -i 's/v_linux\.zip/v_linux_arm64.zip/' "$arena/frameworks/viltrum/Dockerfile"
 fi
 
