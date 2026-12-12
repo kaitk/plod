@@ -1083,6 +1083,51 @@ Points, estimated as "Points lost against the board's leaders" does:
 - fortunes, the two gRPC profiles, async-db, and connections-1m have no board number
   for Plod to scale, so they get no estimate until a `--save` run.
 
+### A route rejected at its first byte, 2026-12-12
+
+After goose-http `v0.6.3`'s router change, a profile of unary-grpc still put the
+router at about 16% of the server's cycles: `GetSum` is the 19th route the entry
+tries, and each route before it was a call to `plod::on`, and the `/json` scope's
+`narrowed` scanned the request's 26-byte first segment before comparing a byte.
+`plod::route_before_body` and `plod::scope` now check inline, before that call,
+whether the bytes after the path's and the pattern's first `/` differ; a pattern with
+a parameter there, an escape in the path, and a path or pattern of one byte go on to
+the full match. Every route table gains, not just this entry's: a route whose path
+differs at its first byte costs a compare. No API change, no setting.
+
+Tiamat in WSL2 (kernel 6.18.58.1), Ubuntu 26.04, Docker Desktop, HttpArena's fork
+commit `98399a03` through `bench/httparena.sh` at Plod `ccbf4b5d`, the entry
+importing Plod `v0.5.18` (before) or `bab4eb5c`, `v0.5.18` with this change (after),
+both over goose-http `v0.6.3`. Server on CPUs 0-3, load on 4-15 with 4 threads, 5 s
+runs, one run a session (RUNS=1, cooldowns 3 s), the variants alternated: 5 rounds on
+the gRPC profiles, 3 on the controls. Rates are each run's 2xx over h2load's elapsed
+time, or gcannon's throughput for baseline.
+
+| Profile | Connections | Before | After | Change |
+|---|---:|---|---|---:|
+| unary-grpc | 256 | 2.372-2.414 M | 2.632-2.651 M | +10.3% |
+| unary-grpc | 1,024 | 2.325-2.348 M | 2.539-2.565 M | +9.2% |
+| unary-grpc-tls | 256 | 2.254-2.312 M | 2.508-2.517 M | +9.9% |
+| unary-grpc-tls | 1,024 | 2.120-2.140 M | 2.310-2.365 M | +9.7% |
+| baseline (control) | 4,096 | 558-562 K | 557-565 K | +0.3% |
+| json-h2c (control) | 1,024 | 958-978 K | 981-998 K | +1.9% |
+| json-h2c (control) | 4,096 | 898-908 K | 889-915 K | +0.1% |
+
+`perf stat -a -C 0-3`, 2 s of the first connection count's run, per request, user and
+kernel together (windows that missed the load left out):
+
+| Profile | Cycles before | Cycles after | Instructions before | Instructions after |
+|---|---:|---:|---:|---:|
+| unary-grpc, 256 | 6,971 | 6,305 (-9.6%) | 12,150 | 10,608 (-12.7%) |
+| unary-grpc-tls, 256 | 7,294 | 6,627 (-9.1%) | 12,458 | 10,991 (-11.8%) |
+| json-h2c, 1,024 | 16,353 | 16,002 (-2.1%) | 32,825 | 32,601 (-0.7%) |
+| baseline, 4,096 | 30,635 | 30,515 | 24,204 | 24,072 |
+
+The gRPC ranges don't overlap and no control lost, so the change is kept. Moving
+`GetSum` earlier in the entry, the fallback, wasn't needed. goose-http's
+`http::is_routable`, which reads the whole path once a request (4.3% of cycles in the
+earlier profile), is untouched.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
