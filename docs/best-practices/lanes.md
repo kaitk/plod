@@ -280,7 +280,7 @@ its own lane with a small box. When too many reports arrive, that box fills and 
 them with 503. The other lanes go on with every other route's work:
 
 ```text
-GET /reports/projects/1?ms=500 000
+GET /reports/projects/1?ms=3000 000
 GET /reports/projects/1 000
 GET /reports/projects/1 000
 GET /reports/projects/1 503 {"error":"unavailable"}

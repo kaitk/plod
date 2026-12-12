@@ -6,9 +6,11 @@ req POST /entries -d 'project=1&started=1767250800&stopped=1767254400'
 req POST /entries -d 'project=1&started=1767254400&stopped=1767250800'
 req POST /entries -d 'project=1&started=1767250800&stopped=4102444800'
 req GET /reports/projects/1
-# A report that takes half a second holds the reports' reader; two more wait
-# in its box's two slots, and their clients give up (curl prints 000).
-req GET '/reports/projects/1?ms=500' -m 0.05
+# A report that takes three seconds holds the reports' reader; two more wait
+# in its box's two slots, and their clients give up (curl prints 000). The
+# three seconds outlast the next three requests even on a slow CI runner,
+# where each curl can take a few hundred milliseconds to start.
+req GET '/reports/projects/1?ms=3000' -m 0.05
 req GET /reports/projects/1 -m 0.05
 req GET /reports/projects/1 -m 0.05
 # The box is full: 503 at once, while the writer still answers.
