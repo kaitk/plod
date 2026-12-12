@@ -1216,7 +1216,22 @@ value's type kept. Its `validate-json.py` adds JSONTestSuite: every `n_` case a 
   `scripts/json_checker.py`, can't reach a host-network server from WSL, and would
   check nothing, so the script runs it in gcannon's container. A 3 s check by hand, at
   4,096 connections: 25 answers checked during the load, none wrong.
-- Not measured yet: a json run.
+- Measured with `FRAMEWORKS=plod PROFILES="baseline json" bench/httparena.sh run` at
+  Plod `7ff8fdaf` (2026-12-12, 23:26-23:37 UTC): Tiamat (Ryzen 7 5800X3D, 16 logical
+  CPUs), WSL2 kernel 6.18.58.1, Docker Desktop 29.8.2, server on CPUs 0-3, gcannon on
+  4-15 with 4 threads, no other load. The profiles' own settings: json at 4,096
+  connections, 25 requests a connection, one 15 s warm-up and 3 runs of 15 s;
+  baseline at 4,096, 3 runs of 5 s; cooldowns 30 s before a profile and 15 s between
+  runs.
+
+  | Profile | Conns | Mean (range, runs) | p99 | Server CPU |
+  |---|---:|---:|---:|---:|
+  | json | 4,096 | 46.5 K (45.9-47.3 K, 3) | 376-450 ms | 350% |
+  | baseline | 4,096 | 573 K (563-579 K, 3) | 10.0 ms | 281-297% |
+
+  Every answer 2xx. The checker checked 154, 178, and 196 answers in the three runs
+  (166 in the warm-up), none wrong, no errors. json holds the server's four CPUs at
+  350% of 400%, so the server bounds it, not the load.
 
 ## The compliance suites, 2026-12-13
 
