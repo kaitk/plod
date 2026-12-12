@@ -1128,6 +1128,47 @@ The gRPC ranges don't overlap and no control lost, so the change is kept. Moving
 `http::is_routable`, which reads the whole path once a request (4.3% of cycles in the
 earlier profile), is untouched.
 
+## Desktop run, Plod v0.5.19 (2026-12-12)
+
+The entry at `3643cf84` (Plod `v0.5.19`, goose-http `v0.6.4`, goose-postgres `v0.0.16`,
+goose-template `v0.0.2`), built from a clean clone at its own tags. `validate.sh plod` on
+the fork commit `ff96d00c2` (on upstream `3e2e8f3fe`): 165 passed, 0 failed. Pushed to the
+fork's `plod-v0.5.18` branch, PR 1982's.
+
+Measured only the profiles this release changes, with `bench/httparena.sh` at `3643cf84`
+on HttpArena `98399a03`: Tiamat, WSL2 kernel 6.18.58.1, server on CPUs 0-3 (two
+physical cores, SMT pairs 0/1 and 2/3, `lscpu -e`), load on 4-15 with 4 threads; fortunes
+and async-db with Postgres on 4-11 and the load on 12-15, `DB_THREADS=4`. One 5 s harness
+run a measurement (RUNS=1, cooldowns 3 s), no other load. The v0.5.18 column is the run
+above (best of 3-5 runs at the harness's default cooldowns), so a few percent of the
+change can be method.
+
+| Profile | Conns | v0.5.18 best (range) | v0.5.19 median (range, runs) | Change of median |
+|---|---:|---:|---:|---:|
+| fortunes | 1,024 | 42.8 K (41.5-42.8 K) | 57.3 K (57.2-57.5 K, 3) | +34% |
+| async-db | 1,024 | 62.7 K (60.9-62.7 K) | 65.1 K (64.7-65.3 K, 3) | +4% |
+| unary-grpc | 256 | 2.36 M (2.31-2.36 M) | 2.78 M (2.76-2.78 M, 3) | +18% |
+| unary-grpc | 1,024 | 2.25 M (2.19-2.25 M) | 2.67 M (2.64-2.68 M, 3) | +19% |
+| unary-grpc-tls | 256 | 2.21 M (2.18-2.21 M) | 2.63 M (2.63-2.64 M, 3) | +19% |
+| unary-grpc-tls | 1,024 | 2.06 M (2.02-2.06 M) | 2.45 M (2.44-2.45 M, 3) | +19% |
+| static-h2 | 256 | 313 K (311-313 K) | 345 K (341-345 K, 3) | +10% |
+| static-h2 | 1,024 | 295 K (286-295 K) | 316 K (315-317 K, 3) | +7% |
+| static-h3 | 64 | 136 K (136-136 K) | 139 K (137-149 K, 5) | +2% |
+| baseline-h3 | 64 | 1.44 M (1.38-1.44 M) | 1.46 M (1.38-1.54 M, 5) | +1% |
+| static-tls | 1,024 | 152 K (147-152 K) | 141 K (134-156 K, 5) | within spread |
+
+Every answer 2xx. static-tls is held by the load here: the server's CPUs ran at 207-241%
+of 400%, so its rate swings with wrk, not the server. On static-h3 and baseline-h3, two
+more runs each with `perf stat` on CPUs 0-3 and h2load's own datagram counts:
+
+| Profile | User cycles a request | User instructions | Kernel cycles | Syscalls | Datagrams to the client a request | to the server |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline-h3 | 9,600-9,800 | 14,400-14,800 | 990-1,030 | 0.007 | 0.0625 | 0.048 |
+| static-h3 | 79,900-81,700 | 118,600-120,000 | 23,300-24,100 | 0.071 | 11.7 | 0.24 |
+
+A baseline-h3 datagram to the client carries exactly 16 responses in every run; goose-http
+task 067 follows that up.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
