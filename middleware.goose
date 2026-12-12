@@ -308,11 +308,22 @@ fn on<S, A>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[
     return http::on(cx.router, method, pattern);
 }
 
+// False when path can't match pattern, a route's or a scope's, because the
+// bytes after their first '/' differ: a router tries every route before the
+// one that matches, and most differ there, so that a route costs a compare
+// inline rather than a call. An escape, a parameter, and a path or pattern
+// of one byte are left to the full match.
+inline fn may_match(path: const u8[:], pattern: const u8[:]) -> bool {
+    return pattern.len < 2 || path.len < 2 || path[1] == pattern[1] || path[1] == '%' ||
+        pattern[1] == ':' || pattern[1] == '*';
+}
+
 // Runs F when the request is method on pattern, and marks the request
 // taken first, so that the routes and scopes after it don't match. F returns
-// as any block does, so middleware around it works after it. The mark is
-// checked here as well as in http::on, so that a route after it costs a
-// branch rather than a call. F runs before the body is read, so it's the
+// as any block does, so middleware around it works after it. The mark and
+// may_match are checked here before http::on, so that a route after the one
+// that took the request, or one whose path differs at its first byte, costs
+// a branch rather than a call. F runs before the body is read, so it's the
 // route for one that reads its body in pieces (plod::body_in_pieces) or
 // answers before its body, such as with a 401, and for any method the forms
 // below don't name; a body left to gather by its plod::body runs F again
@@ -320,7 +331,7 @@ fn on<S, A>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[
 //
 //   plod::route_before_body(cx, "POST", "/uploads") { upload(cx); };
 inline fn route_before_body<S, A, F>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[:]) {
-    if !cx.router.bad && on(cx, method, pattern) {
+    if !cx.router.bad && may_match(cx.router.path, pattern) && on(cx, method, pattern) {
         taken(cx);
         F();
     }
@@ -362,7 +373,7 @@ inline fn delete<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
 //       };
 //   };
 inline fn scope<S, A, F>(cx: Cx<S, A, http::Router>&, prefix: const u8[:]) {
-    if !cx.router.bad && narrowed(cx.router, prefix) {
+    if !cx.router.bad && may_match(cx.router.path, prefix) && narrowed(cx.router, prefix) {
         let mark = cx.out.buf.len;
         F();
         // Unmarked, no route in F matched, and the path is routable: narrowed took it.
