@@ -1185,7 +1185,7 @@ using an instance it keeps in its request state.
 
 | Call | Answers |
 |---|---|
-| `plod::serve_one(text) { cx => ... }` | The response's bytes to `text`, one request's bytes, answered through the block inside `plod::route`, as `plod::serve` answers it |
+| `plod::serve_one(text) { cx => ... }` | The response's bytes to `text`, one request's bytes, answered through the block inside `plod::route`, as `plod::serve` answers it. Each call is a loop pass of its own, so `plod::cached_files` sees a file changed before it |
 | `plod::serve_one(text, app) { cx => ... }` | The same, with the worker state by reference in `cx.app` |
 | `plod::serve_one(text, app, fresh, cfg) { cx => ... }` | The same, with `fresh` as the request state and `cfg`'s limits; `cfg` is optional. The gather budget is the one `http::gather_budget` last set |
 | `plod::serve_one(text, app, fresh, wakes, cfg) { cx => ... }` | The same, with `wakes`, a `plod::Wake` for each wait of a route that calls `plod::ask` or `plod::pause`, in order |

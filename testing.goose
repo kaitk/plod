@@ -23,7 +23,9 @@ import http from "github.com/kaitk/goose-http@v0.6.4";
 // closing. An HTTP/1.1 request
 // without Host is given "Host: localhost". A request goose-http refuses gets
 // its refusal, and H that doesn't answer 500, as from the server. A route
-// that waits (plod::ask) gets no reply here: see the serve_one below.
+// that waits (plod::ask) gets no reply here: see the serve_one below. Each
+// call is a loop pass of its own: plod::cached_files sees a file changed
+// before it.
 fn serve_one<A, S, H>(text: const u8[:], app: A&, fresh: S,
                       cfg: http::Config = http::Config { .. }) -> u8[>..] {
     return serve_one(text, app, fresh, [], cfg) { cx => H(cx) };
@@ -86,6 +88,9 @@ fn refusal(p: const Played&) -> i32, const u8[:] {
 //   let out = plod::serve_one(text, app, St { .. }, [plod::Wake { data: reply }]) { cx => handle(cx) };
 fn serve_one<A, S, H>(text: const u8[:], app: A&, fresh: S, wakes: const Wake[:],
                       cfg: http::Config = http::Config { .. }) -> u8[>..] {
+    // A loop pass of its own, as serve reads the file watch after each wait,
+    // so http::serve_cached sees a file changed before this call.
+    http::file_pass();
     var out: u8[>..] = [];
     let full = with_host(text);
     let req, status = http::parse(full, cfg.max_head, cfg.max_body, cfg.max_line, cfg.max_fields);
