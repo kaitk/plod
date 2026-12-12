@@ -3,6 +3,34 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.19 (2026-12-12)
+
+Middleware side effects once per request, and a cheaper router, over goose-http
+`v0.6.4` and Goose `v2026.6`. goose-compress `v0.1.6`, goose-hash `v0.0.6`, and
+goose-tls `v0.0.8` as before. One breaking change, a rename, under "Changed".
+
+Added:
+
+- `plod::once(cx) { ... }` runs its block at the request's first call alone, and
+  `plod::later_call(cx)` says whether a call is after the first: with a body longer
+  than the read buffer, once it's gathered, or for a later event such as `WAKE` or
+  `TIMEOUT`. A middleware's side effects, such as a counter or an audit log, go in
+  `plod::once` ([reference](docs/reference.md#2-middleware)).
+
+Changed:
+
+- Breaking: `plod::route_on` is renamed `plod::route_before_body`, the route whose
+  block runs before the body is read, and the route for any method without a form of
+  its own.
+- A route or scope whose pattern differs from the path at its first byte is rejected
+  inline, before the full match. What a route matches is unchanged. On HttpArena's
+  unary-grpc and unary-grpc-tls profiles, where the gRPC route is the 19th tried,
+  9-10% more requests a second.
+- goose-http `v0.6.4`: h2 trailers that repeat replay their kept HPACK block, and
+  `serve_cached`'s inotify watch is read once a loop pass, not each request.
+  `plod::serve_one` makes each call a loop pass of its own, so `plod::cached_files`
+  in a test still sees a file changed before the call.
+
 ## v0.5.18 (2026-12-11)
 
 `plod.grpc`, and POST, PUT, and PATCH routes that run once with the body whole, over
