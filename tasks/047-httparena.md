@@ -1172,6 +1172,20 @@ more runs each with `perf stat` on CPUs 0-3 and h2load's own datagram counts:
 A baseline-h3 datagram to the client carries exactly 16 responses in every run; goose-http
 task 067 follows that up.
 
+## The entry on Plod v0.5.20 (2026-12-12)
+
+The entry at `53e520e1` (Plod `v0.5.20`, goose-http `v0.6.5`, goose-tls `v0.0.9`,
+goose-postgres `v0.0.17`, goose-template `v0.0.2`), built from a clean clone of `main`.
+The compiler wrapper keeps `-O3 -march=native` alone: `-flto=auto`, tried again on this
+release's pins, lowered five of eight means ("Settings tried and dropped").
+`validate.sh plod` on upstream `3e2e8f3fe`, the base the `v0.5.19` validation's fork
+commit sits on, with the `h2load-h3` image tagged so the HTTP/3 checks run: 165 passed,
+0 failed. On upstream's main at `e5ffc4429` it stops before any check:
+"meta.json subscribes to unknown profile(s): pipelined connections-1m-tls", since
+upstream no longer lists those two profiles, and lists `json` and `uneven-con`, which
+the entry doesn't subscribe to. `meta.json` is left as it is until the pull request
+moves to that base.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
