@@ -48,8 +48,9 @@ holds.
 
 | Profiles | How they're served |
 |---|---|
-| baseline, pipelined, limited-conn, latency-1m, latency-10k | `/baseline11` from `plod::query_int` and `plod::body`; `/pipeline` with `plod::text` |
+| baseline, limited-conn, latency-1m, latency-10k | `/baseline11` from `plod::query_int` and `plod::body` |
 | async | `/delay/:ms` with `plod::pause`, which answers from the worker's timer |
+| json | `POST /json?k=`: the body parsed with `json::parse` into Goose's standard library's document tree, each array's elements relinked in the tree, reversed and rotated right by `k`, and the tree written by `plod::json`, through a `format` overload that calls Goose's `json` writer for each value. A body that isn't JSON gets 400 `invalid_json`, and a missing or negative `k` 400 `invalid_parameter` |
 | json-comp, json-tls, json-h2c | `/json/:count` serialized per request with `plod::format_fields`, inside `plod::compressed` |
 | 8gbit | `POST /echo` over TLS, the body sent back with `plod::bytes` |
 | static-tls, static-h2 | `/static/*name` through `plod::cached_files`, Plod's static handler with goose-http's file cache: a `.br` or `.gz` sibling where `Accept-Encoding` takes it, and each file of up to 128 KB kept in the worker's memory, 1 MiB at most, and checked against the disk with a `stat` on every request, so a replaced file's next answer carries its new bytes. Larger files are read from disk |
@@ -91,11 +92,6 @@ sends on h2 as a HEADERS frame after the DATA. A message that is compressed, fra
 wrong, or malformed gets `grpc-status: 3` in the head, from `plod::grpc_status`.
 unary-grpc is served by h2 with prior knowledge on
 8080, beside HTTP/1.1, which goose-http serves from `v0.6.2`.
-
-`POST /json` is the json profile's round trip, which `meta.json` doesn't subscribe to: the body, any JSON document,
-is parsed with `json::parse`, Goose's standard library's document tree, and written
-from that tree by `plod::json`, through a `format` overload that calls Goose's `json`
-writer for each value. A body that isn't JSON gets 400 `invalid_json`.
 
 production-stack's cache is in process, which the profile allows, as tako's and
 libuvcpp's are. It holds each item's and user's row, decoded, for 1 and 30 seconds, and

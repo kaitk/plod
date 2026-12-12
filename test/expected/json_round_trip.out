@@ -1,11 +1,18 @@
 an order: {"orders":[{"uid":482913077,"summary":"Café \"Nova\"","price":129.99,"paid":true,"coupon":null}]}
-values: [{},[],0,-1,9007199254740991,-9007199254740991,0.30000000000000004,0.0025,-1.5e-7,125.5]
+the contract's example, k=2: {"version":4,"tags":["b","a","d","c"],"orders":[{"uid":731004512,"lines":[]},{"uid":482913077,"lines":[2,1,3]}]}
+k=0: ["d","c","b","a"]
+k=1: ["a","d","c","b"]
+k=4: ["d","c","b","a"]
+k=999999999: ["c","b","a","d"]
+nested, k=1: [[1,7,[2,[4,6,5],3]],[{"in":[8,9]},{"in":[]}],[[[]]],[]]
+values: [125.5,-1.5e-7,0.0025,0.30000000000000004,-9007199254740991,9007199254740991,-1,0,[],{}]
 empty object: {}
 empty array: []
 keys and strings: {"":1,"Name":"a","name":"b","Arena":"A\\u0041","t\tk":"\u0000\u001f"}
-white space: {"a":[1,2],"b":{}}
+white space: {"a":[2,1],"b":{}}
 a surrogate pair: {"s":"😀"}
 32 levels: [{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":[{"k":1}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]
 refused: {"error":"invalid_json"}
-brackets in strings: ["[[[[","\"["]
+no k: {"error":"invalid_parameter","detail":"k: a whole number from 0"}
+brackets in strings: ["\"[","[[[["]
 too deep: {"error":"nested_too_deeply"}

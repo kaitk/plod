@@ -5,9 +5,9 @@
 //
 //   GET, POST  /baseline11?a=&b=   a + b, plus the body's integer for a POST
 //   GET        /baseline2?a=&b=    the same, as the h2 profiles name it
-//   GET        /pipeline           "ok"
-//   POST       /json               the JSON document posted, parsed and
-//                                  written again
+//   POST       /json?k=            the JSON document posted, parsed, every
+//                                  array reversed and rotated right by k,
+//                                  and written again
 //   GET        /json/:count?m=     the dataset's first count items, compressed
 //                                  as the request's Accept-Encoding takes
 //   GET        /delay/:ms          ms, after ms milliseconds
@@ -78,7 +78,6 @@ fn handle(cx) {
         plod::get(cx, "/baseline11") { sum(cx, ""); };
         plod::post(cx, "/baseline11") { sum(cx, plod::body(cx)); };
         plod::get(cx, "/baseline2") { sum(cx, ""); };
-        plod::get(cx, "/pipeline") { plod::text(cx, 200, "ok"); };
         plod::post(cx, "/json") { round_trip(cx); };
         plod::scope(cx, "/json") {
             plod::compressed(cx) { cx =>
@@ -269,17 +268,56 @@ fn nested_deeper(text: const u8[:], limit: i64) -> bool {
     return false;
 }
 
-// POST /json: any JSON document, parsed into the json module's document
-// tree and written from it; 400 for a body that isn't JSON, or that nests
-// deeper than ROUND_TRIP_DEPTH.
+// POST /json?k=: any JSON document, parsed into the json module's document
+// tree, every array in it reversed and rotated right by k, and written from
+// the tree; 400 for a k that isn't 0 or more, a body that isn't JSON, or one
+// that nests deeper than ROUND_TRIP_DEPTH.
 fn round_trip(cx) {
+    let k, has_k = plod::query_int(cx, "k");
+    guard has_k && k >= 0 else { plod::fail_param(cx, "k: a whole number from 0"); }
     let body = plod::body(cx);
     guard !nested_deeper(body, ROUND_TRIP_DEPTH) else { plod::fail(cx, 400, "nested_too_deeply"); }
     var doc: json::Node[>..] = [];
     var decoded: u8[>..] = [];
     let root, why = json::parse(body, doc, decoded);
     guard root else { plod::fail(cx, 400, "invalid_json"); }
+    for &n in doc {
+        match n.val {
+            Arr a => { if a.count > 1 { reorder(n, k % a.count); } },
+            _ => {},
+        }
+    }
     plod::json(cx, 200, root);
+}
+
+// Relinks array n's elements reversed and rotated right by r: with
+// elements e0..e(m-1), that is e(r-1)..e0 followed by e(m-1)..er, each part
+// built by putting every element at its front.
+fn reorder(n: json::Node&, r: i64) {
+    var head: json::Node? = null;
+    var tail: json::Node? = null;
+    var rest: json::Node? = null;
+    var c = n.first;
+    var i = 0;
+    while c {
+        var next = c.next;
+        if i < r {
+            c.next .= head;
+            head .= c;
+            if i == 0 { tail .= c; }
+        } else {
+            c.next .= rest;
+            rest .= c;
+        }
+        c .= next;
+        i++;
+    }
+    if tail {
+        tail.next .= rest;
+        n.first .= head;
+    } else {
+        n.first .= rest;
+    }
 }
 
 recursive fn format(out: u8[>..]&, n: const json::Node&) {

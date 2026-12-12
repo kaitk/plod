@@ -14,6 +14,6 @@
   "repo": "https://github.com/kaitk/plod",
   "enabled": true,
   "resilience": true,
-  "tests": ["baseline", "limited-conn", "latency-1m", "latency-10k", "connections-1m", "async", "async-db", "fortunes", "json-comp", "json-tls", "8gbit", "static-tls", "baseline-h2", "static-h2", "baseline-h2c", "json-h2c", "unary-grpc", "unary-grpc-tls", "baseline-h3", "static-h3", "echo-ws", "echo-ws-pipeline", "echo-ws-limited", "gateway-64", "gateway-h3", "production-stack"],
+  "tests": ["baseline", "limited-conn", "latency-1m", "latency-10k", "connections-1m", "async", "async-db", "fortunes", "json", "json-comp", "json-tls", "8gbit", "static-tls", "baseline-h2", "static-h2", "baseline-h2c", "json-h2c", "unary-grpc", "unary-grpc-tls", "baseline-h3", "static-h3", "echo-ws", "echo-ws-pipeline", "echo-ws-limited", "gateway-64", "gateway-h3", "production-stack"],
   "maintainers": ["kaitk"]
 }

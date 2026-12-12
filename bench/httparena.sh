@@ -30,7 +30,7 @@
 #
 # Settings, from the environment:
 #   FRAMEWORKS  plod viltrum
-#   PROFILES    baseline limited-conn latency-1m pipelined latency-10k async
+#   PROFILES    baseline limited-conn latency-1m latency-10k async
 #   SERVER_CPUS 0-3, LOAD_CPUS 4-15, and THREADS 4, as above
 #   HTTPARENA_COMMIT  the pin below; origin/main validates what a pull request
 #               to HttpArena meets (bench/httparena-submit.sh)
@@ -43,7 +43,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cache=${CACHE:-$HOME/.cache/plod-bench}
 arena=$cache/httparena
 frameworks=${FRAMEWORKS:-plod viltrum}
-profiles=${PROFILES:-baseline limited-conn latency-1m pipelined latency-10k async}
+profiles=${PROFILES:-baseline limited-conn latency-1m latency-10k async}
 server_cpus=${SERVER_CPUS:-0-3}
 machine=${MACHINE:-$(hostname -s)}
 out=${OUT:-$root/bench/results/httparena-$(date -u +%Y-%m-%dT%H%M)-$machine}
