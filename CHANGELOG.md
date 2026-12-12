@@ -3,6 +3,23 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.20 (2026-12-12)
+
+Cheaper HTTP/3 requests, over goose-http `v0.6.5` and Goose `v2026.6`. goose-compress
+`v0.1.6` and goose-hash `v0.0.6` as before; `plod.tls` and `plod.h3` declare goose-tls
+`v0.0.9`. No breaking changes, and no change to Plod's own code.
+
+Changed:
+
+- goose-http `v0.6.5`: each worker reuses what it found in a repeated HTTP/3 request
+  field section, HTTP/3 visits only the streams with work, and a flush's QUIC packets
+  are sealed in one call. On HttpArena's baseline-h3 profile, 29% fewer user
+  instructions a request and 7% more requests a second, by goose-http's measurement.
+- goose-tls `v0.0.9`, from `v0.0.8`. A program that imports `plod.tls` or `plod.h3`
+  declares it in its root file.
+- The HttpArena entry declares goose-postgres `v0.0.17`, from `v0.0.16`, the release
+  that imports goose-http `v0.6.5`.
+
 ## v0.5.19 (2026-12-12)
 
 Middleware side effects once per request, and a cheaper router, over goose-http
