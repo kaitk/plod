@@ -96,8 +96,9 @@ traps apply too.
   which has 2.14 (2026-10-22).
 - Under Docker Desktop, WSL's own `localhost` doesn't reach a container on the host
   network: `curl localhost:8080` from WSL fails to connect while a container on
-  `--network host` gets the answer. `bench/httparena.sh run` probes through a helper
-  container for that reason, but `bench/httparena.sh validate` runs HttpArena's
+  `--network host` gets the answer, and no other address of the VM's answers either
+  (2026-12-13). `bench/httparena.sh run` probes through a helper container for that
+  reason, and runs json's answer checker in gcannon's container, but `bench/httparena.sh validate` runs HttpArena's
   `validate.sh`, whose every check curls `localhost`, so it fails with "Server did not
   start within 30s" and the server's container empty of output. Validate from a container
   on the host network, as `bench/README.md` shows (2026-10-24).

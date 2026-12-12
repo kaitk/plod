@@ -1210,8 +1210,13 @@ value's type kept. Its `validate-json.py` adds JSONTestSuite: every `n_` case a 
   (`95af92cb9`), in WSL2 (kernel 6.18.58.1, 16 CPUs) through `bench/httparena.sh
   validate`: 185 passed, 0 failed. Of them json's 24: 188 `n_` cases refused, 73 `y_`
   cases round-tripped and 22 more answered, 35 `i_` cases survived, and a 1 MiB body.
-- Not measured yet: a json run, which needs gcannon 0.15.0's `--raw-dir` and a pin
-  newer than `bench/httparena.sh`'s, so `json` isn't in its default `PROFILES`.
+- `bench/httparena.sh` now pins HttpArena `e5ffc44` and gcannon `v0.15.0` (`ff679e1`),
+  what HttpArena's gcannon image built at that commit, for `--raw-dir` and `--seed`,
+  and runs `json` by default (2026-12-13). Under Docker Desktop, json's answer checker,
+  `scripts/json_checker.py`, can't reach a host-network server from WSL, and would
+  check nothing, so the script runs it in gcannon's container. A 3 s check by hand, at
+  4,096 connections: 25 answers checked during the load, none wrong.
+- Not measured yet: a json run.
 
 ## The compliance suites, 2026-12-13
 
