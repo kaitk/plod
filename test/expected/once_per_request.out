@@ -1,0 +1,9 @@
+a body that fits in the read buffer:
+HTTP/1.1 200 OK 100: plod::once ran 1 time, the code around it 1, plod::later_call true at 0
+one past it, gathered:
+HTTP/1.1 200 OK 10000: plod::once ran 1 time, the code around it 2, plod::later_call true at 1
+plod::pause, then TIMEOUT:
+HTTP/1.1 200 OK paused: plod::once ran 1 time, the code around it 2, plod::later_call true at 1
+plod::ask, then WAKE:
+HTTP/1.1 200 OK sum 42: plod::once ran 1 time, the code around it 2, plod::later_call true at 1
+outside serve: plod::once ran 1 time, plod::later_call false

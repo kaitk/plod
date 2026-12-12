@@ -1,6 +1,7 @@
 # 065: Middleware runs once per request, and `route_on` becomes `route_before_body`
 
-Status: todo (2026-12-12). Decided, not started; not now.
+Status: done (2026-12-12); stays here until the next release's CHANGELOG takes the note
+below.
 
 ## Problem
 
@@ -75,20 +76,68 @@ middleware already avoids the double log by logging only the call that answers.
 
 ## Acceptance criteria
 
-- [ ] `plod::once` and `plod::later_call` in `runtime.goose`, with a test that sends a
+- [x] `plod::once` and `plod::later_call` in `runtime.goose`, with a test that sends a
       body over 8 KB through a counting middleware and checks the count is 1, and one
-      that shows `plod::once` at a `WAKE` call.
-- [ ] Each of Plod's middleware helpers checked for side effects, those that have any
+      that shows `plod::once` at a `WAKE` call (`test/gather/once_per_request`, through
+      `serve_one`: a 100-byte and a 10,000-byte POST, `TIMEOUT` after `plod::pause`,
+      `WAKE` after `plod::ask`, and a context with no exchange; and
+      `test/gather/route_body`'s `plod::route_before_body` route).
+- [x] Each of Plod's middleware helpers checked for side effects, those that have any
       using `plod::once` or `plod::later_call`, and the result listed in the reference.
-- [ ] `plod::route_on` renamed to `plod::route_before_body` in `middleware.goose`,
+      None needed a change: see "Done" below.
+- [x] `plod::route_on` renamed to `plod::route_before_body` in `middleware.goose`,
       `extract.goose`, `examples/plain`, `test/gather/route_body` (and its expected
       output and `scripts/test.sh`), tutorials 10 and 14, and `docs/reference.md`,
-      `docs/architecture.md`, and `docs/decisions.md`; no use of the old name remains.
-- [ ] The reference says `plod::route_before_body` is also the route for other methods.
-- [ ] The decisions entry "A POST, PUT, or PATCH route gathers its body first" says a
+      `docs/architecture.md`, and `docs/decisions.md`; no use of the old name remains
+      but the CHANGELOG's and the decisions' history.
+- [x] The reference says `plod::route_before_body` is also the route for other methods.
+- [x] The decisions entry "A POST, PUT, or PATCH route gathers its body first" says a
       body is gathered when it is longer than the read buffer (8 KB by default), not
       when it arrives late, and names `plod::once`; a new entry records this task's
       decision and the rejected options, and says which sentence it replaces.
-- [ ] The CHANGELOG names the rename as breaking and the two new functions.
-- [ ] Tier M's instructions per request show no change for a program that doesn't call
-      the new functions.
+- [x] The CHANGELOG names the rename as breaking and the two new functions: Plod keeps
+      no unreleased section, so the note is below, for the next release.
+- [x] Tier M's instructions per request show no change for a program that doesn't call
+      the new functions: tier M's server compiles to the same code (below).
+
+## Done (2026-12-12)
+
+Plod's own middleware needed no change, so the request path of a program that doesn't
+call the new functions is the same:
+
+- `timed` writes its log line and fills `Server-Timing` only at the call that answers;
+  at the first call of a gathered body nothing is answered and it keeps nothing.
+- `cors`, `security_headers`, and `compressed` change only the answer's fields (and
+  `compressed` the `OFFERED` bit, which it restores).
+- `bearer`, `basic`, `api_key`, `cookie_auth`, `require_role`, and `require_any_role`
+  only read the request.
+- `jwt_bearer` and `jwt_cookie` verify again with a gathered body. They have no side
+  effect, and skipping the check at a later call would be unsafe: a route that gathers
+  its body before them (`plod::post(cx, p) { plod::jwt_bearer(cx, ...) { ... }; }`)
+  never reached them at its first call. Skipping it safely needs the claims kept in the
+  exchange or the request state, which the decision rules out for one feature.
+
+Tier M's server (`bench/rest/plod/main.goose`), compiled with `goose -O2 -o` to C at
+`7f347935` and with this change, gives the same C but for the source paths and line
+numbers in its bounds checks (335,048 lines each). The HttpArena entry imports Plod at
+`v0.5.18`, so its build doesn't change; checked against this change with its import
+rewritten, it compiles as it is (it uses neither `route_on` nor the new calls), so it
+wasn't measured.
+
+## For the next release's CHANGELOG
+
+Plod has no unreleased section, so the release names this:
+
+Added:
+
+- `plod::once(cx) { ... }` runs its block at the request's first call alone, and
+  `plod::later_call(cx)` says whether a call is after the first: with a body longer
+  than the read buffer, once it's gathered, or for a later event such as `WAKE` or
+  `TIMEOUT`. A middleware's side effects, such as a counter or an audit log, go in
+  `plod::once` ([reference](../docs/reference.md#2-middleware)).
+
+Changed:
+
+- Breaking: `plod::route_on` is renamed `plod::route_before_body`, the route whose
+  block runs before the body is read, and the route for any method without a form of
+  its own.

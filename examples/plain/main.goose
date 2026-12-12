@@ -121,10 +121,10 @@ fn projects(cx) {
         };
     };
     plod::get(cx, "/projects/:id") { plod::json(cx, 200, find_project(cx, plod::param_int(cx, "id"))); };
-    // route_on, not put, so that a request without the token gets its 401
-    // before the logo is gathered. A body past the read buffer runs this
-    // block twice, so nothing before plod::body changes state.
-    plod::route_on(cx, "PUT", "/projects/:id/logo") {
+    // route_before_body, not put, so that a request without the token gets
+    // its 401 before the logo is gathered. A body past the read buffer runs
+    // this block twice, so nothing before plod::body changes state.
+    plod::route_before_body(cx, "PUT", "/projects/:id/logo") {
         plod::bearer(cx) { token =>
             guard token == cx.app.token else { plod::invalid_token(cx); }
             let p = find_project(cx, plod::param_int(cx, "id"));

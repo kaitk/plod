@@ -40,7 +40,7 @@ answers as `plod::otherwise` does: 404, 405 with `Allow`, OPTIONS, 501, and 400
 |---|---|
 | `plod::get(cx, pattern) { ... }` | For a GET or HEAD on `pattern`, takes the request and runs the block |
 | `plod::post`, `plod::put`, `plod::patch`, `plod::delete` | The same for their method; `post`, `put`, and `patch` gather the body before the block, which runs once with it whole ([Extractors](#3-extractors)) |
-| `plod::route_on(cx, method, pattern) { ... }` | The same for `method`, with the block run before the body is read: for a route that reads its body in pieces or answers before it ([Extractors](#3-extractors)) |
+| `plod::route_before_body(cx, method, pattern) { ... }` | The same for `method`, with the block run before the body is read: for a route that reads its body in pieces or answers before it ([Extractors](#3-extractors)), and for any other method, such as OPTIONS or a method of the program's own |
 | `plod::scope(cx, "/v1") { ... }` | For a path that starts with the prefix at a segment boundary, runs the block, whose routes match the rest of the path; then answers as `routes` does if the block didn't, and takes the request |
 | `plod::route(cx) { ... }` | Inside `routes`, runs the block in its route; outside, opens a route of its own |
 | `plod::scoped(cx) { ... }` | Inside `routes`, runs the block as a route of its own, answers as `routes` does if the block didn't, and takes the request; outside, runs the block. For middleware ([Middleware](#2-middleware)) |
@@ -69,7 +69,9 @@ arguments; pass those to helpers rather than read the last hand-written match.
 
 `cx.kind` identifies the event the handler is called for: `http::REQUEST` for a request,
 and the corresponding event for each later call ([Later calls](#4-later-calls)). `plod::resumed(cx)` is
-true for every call after a request's first.
+true for every call after a request's first but the one with a gathered body, which is
+`http::REQUEST` too; `plod::later_call(cx)` is true for every one of them
+([Middleware](#2-middleware)).
 
 `plod::json` and `plod::json_bytes` answer `application/json`; `plod::text` answers
 `text/plain; charset=utf-8`. `plod::empty(cx,
@@ -262,6 +264,8 @@ can have its own, and a public route none.
 | `plod::cookie_auth(cx, name) { value => ... }` | The same for the cookie `name`, a session's id or a token. `plod::jwt_cookie(cx, name, keys, check) { t => ... }`, in [JWT](#23-jwt)'s module, verifies it as a JWT. |
 | `plod::require_role(cx, roles, role)` | Fails 403 `forbidden`, `detail` `role: <role>`, unless `roles` holds `role`. `roles` is the principal's, any array of strings, as a field of `cx.state` the block above filled in. Call it once for each role a route needs. |
 | `plod::require_any_role(cx, roles, ["a", "b"])` | Fails 403 `forbidden`, `detail` `role: a or b`, unless `roles` holds one of them. |
+| `plod::once(cx) { ... }` | Runs the block at the request's first call alone, for a middleware's side effects, such as a counter or an audit log: below. |
+| `plod::later_call(cx)` | Whether the handler is called after the request's first call: with a gathered body, or for a later event ([Later calls](#4-later-calls)). Outside `plod::serve` and `serve_one`, false for `http::REQUEST`. |
 
 `timed`, `cors`, `security_headers`, and `compressed` work on either side of
 `plod::routes`. Around it, every answer gets their fields, the 404s outside every
@@ -282,10 +286,45 @@ before `plod::routes` writes it, and a failure inside unwinds past it:
 // Logs each request its block answers, with the status and the time it took.
 inline fn audited<F>(cx) {
     let begun = clock_ns();
+    let mark = cx.out.buf.len;
     plod::scoped(cx) { F(); };
-    audit(cx.state, cx.req.method, cx.req.target, cx.out.stream.status, clock_ns() - begun);
+    if cx.out.buf.len > mark {
+        audit(cx.state, cx.req.method, cx.req.target, cx.out.stream.status, clock_ns() - begun);
+    }
 }
 ```
+
+**Middleware at a later call.** The handler runs again for a request whose body is
+longer than goose-http's read buffer, 8 KB by default, once the body is gathered
+([Extractors](#3-extractors)), and for each later event of a route that waits, or reads,
+sends, or upgrades in pieces, when the handler runs its middleware around those calls
+too ([Later calls](#4-later-calls)). The middleware before the route runs again at each,
+since the route does its work inside the middleware's block. A side effect goes in
+`plod::once(cx) { ... }`, which runs its block at the request's first call alone:
+
+```rust
+// Counts each request once, and each call to the handler.
+inline fn counted<F>(cx) {
+    plod::once(cx) { cx.app.requests++; };
+    cx.app.calls++;
+    F();
+}
+```
+
+Call `plod::once` and `plod::later_call` before the middleware's block: once the block
+has left to gather its body, the first call counts as a later one. A value the side
+effect produces, such as a request id, goes in `cx.state`, which lasts for the request,
+so the later calls find it. Work after the block, such as `audited`'s, runs at every
+call too, so it acts only where the block answered, as `audited` and `timed` do.
+
+Plod's own middleware needs neither call:
+
+| Middleware | At a later call |
+|---|---|
+| `timed` | Writes its log line and fills its field only at the call that answers, timed from that call for a gathered body and from the request otherwise |
+| `cors`, `security_headers`, `compressed` | Change nothing but the answer's fields, which they add again, or keep for a later answer |
+| `bearer`, `basic`, `api_key`, `cookie_auth`, `require_role`, `require_any_role` | Read the request and change nothing |
+| `jwt_bearer`, `jwt_cookie` | Verify the token again with a gathered body, an HMAC for each body over 8 KB: a route can gather its body before them, so the first call may not have verified it |
 
 Which answers get the fields:
 
@@ -615,9 +654,12 @@ goose-http hands a body to the handler with its head when both fit its read buff
 ([goose-http's request bodies](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#request-bodies)).
 For a longer one, `plod::post`, `plod::put`, and `plod::patch` leave the route before
 their block, without an answer; `plod::serve` gathers the body, and calls the handler
-again with the body whole, so the block runs once. The code before the route,
-middleware included, runs at both calls
-([decision](decisions.md#a-post-put-or-patch-route-gathers-its-body-first)). The
+again with the body whole, so the block runs once. That is the body's length, not its
+timing: a body that fits arrives whole however slowly it's sent, and a longer one
+leaves the route even when it comes in one read. The code before the route,
+middleware included, runs at both calls, with its side effects in `plod::once`
+([Middleware](#2-middleware),
+[decision](decisions.md#a-post-put-or-patch-route-gathers-its-body-first)). The
 route's limit, its first `plod::body(cx, limit)`, or the 1 MB of `plod::take` of a JSON
 type, `plod::body`, or a form extractor without one, is checked once the body is whole,
 with 413 `payload_too_large`. The first call's limit holds for the request, so a route
@@ -627,14 +669,16 @@ route does so for its `x-body-limit` ([generator](generator.md)). `http::Config`
 before any route runs, so a program with a larger limit raises it too: to
 `api::MAX_BODY` with a schema.
 
-`plod::route_on(cx, method, pattern) { ... }` runs its block before the body is read:
-the route for one that reads its body in pieces with `plod::body_in_pieces`, which
-fails with 500 `body_already_read` inside `post`, `put`, or `patch`, or that answers
-before its body, such as a 401, without gathering it. There `plod::body` gathers a body
-that came after its head: at its first call, the route leaves without an answer, and
-the handler's next call runs the block again with the body whole. The code before a
-route's first `plod::body`, `plod::take` of a JSON type, or form extractor therefore
-runs twice for such a body and must not change state. A `Content-Length` over its limit
+`plod::route_before_body(cx, method, pattern) { ... }` runs its block before the body
+is read: the route for one that reads its body in pieces with `plod::body_in_pieces`,
+which fails with 500 `body_already_read` inside `post`, `put`, or `patch`, or that
+answers before its body, such as a 401, without gathering it. It is also the route for
+any method the forms above don't name, such as OPTIONS or one of the program's own.
+There `plod::body` gathers a body longer than the read buffer: at its first call, the
+route leaves without an answer, and the handler's next call runs the block again with
+the body whole. The code before a route's first `plod::body`, `plod::take` of a JSON
+type, or form extractor therefore runs twice for such a body, and changes state only in
+`plod::once`. A `Content-Length` over its limit
 is refused with 413 before the body is sent, and a chunked body once it passes the
 limit.
 
@@ -675,7 +719,9 @@ plod::post(cx, "/projects") {
 
 `plod::once(cx.state.profile) { load_profile(...) }` computes a value on its first call
 in a request and returns it from then on. The slot is a `plod::Once<T>` field of the
-request state, so each request starts with a fresh slot.
+request state, so each request starts with a fresh slot. Given the context rather than
+a slot, `plod::once(cx) { ... }` runs its block at the request's first call alone
+([Middleware](#2-middleware)).
 
 ## 4. Later calls
 
@@ -728,7 +774,7 @@ response cut short.
 
 | Call | Does | Fails with |
 |---|---|---|
-| `plod::body_in_pieces(cx, limit, u)` | With `u`, a variant of `Use`, in `cx.state.use`: the body in pieces as they arrive, up to `limit` bytes. A body that came whole with its head comes as one `BODY` and the `END`, and an empty one as the `END` alone. The code around it runs once. Called in a `plod::route_on` route, or outside `plod::routes`. | 413 `payload_too_large` for a `Content-Length` over `limit`, before the body is sent; a chunked body past it gets 413 and the connection closes. 500 `body_already_read` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, and `plod::body` after it. 500 `body_too_late` at a later call than the request's. 500 `not_served` outside `plod::serve` and `serve_one`. |
+| `plod::body_in_pieces(cx, limit, u)` | With `u`, a variant of `Use`, in `cx.state.use`: the body in pieces as they arrive, up to `limit` bytes. A body that came whole with its head comes as one `BODY` and the `END`, and an empty one as the `END` alone. The code around it runs once. Called in a `plod::route_before_body` route, or outside `plod::routes`. | 413 `payload_too_large` for a `Content-Length` over `limit`, before the body is sent; a chunked body past it gets 413 and the connection closes. 500 `body_already_read` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, and `plod::body` after it. 500 `body_too_late` at a later call than the request's. 500 `not_served` outside `plod::serve` and `serve_one`. |
 | `plod::begin(cx, status, content_type, length, u)` | With `u` in `cx.state.use`, begins a response sent in pieces: `Content-Type` unless `content_type` is empty, and a `Content-Length` of `length`, or chunked for -1. `MORE` comes each time the client has taken what was sent; one that neither sends nor ends closes the connection. If the response begins while a body is being read, the body's pieces still arrive, followed by `MORE`. Inside `plod::compressed`, a response of a type worth compressing is compressed ([Compression](#21-compression)). | |
 | `plod::pause(cx, ms, u)` | With `u` in `cx.state.use`, pauses the route for `ms` milliseconds before a response has begun: `TIMEOUT` comes after `ms` milliseconds, and the case function answers or waits again. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, or with no mail slots, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers with 503 `unavailable` and `Retry-After: 1` without calling the handler. | 500 `already_waiting`; 500 `not_served` outside `plod::serve` and `serve_one` |
 | `plod::pause(cx, ms)` | Pauses the response `plod::begin` began, for events sent over time such as Server-Sent Events: `TIMEOUT` comes after `ms` milliseconds, and the case function sends the next piece and pauses again, or ends. What was sent still goes out meanwhile, and no `MORE` comes until the pause ends; a `TIMEOUT` call that neither pauses nor ends gets `MORE` next. Call it in the route, or at `MORE` or `TIMEOUT`. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers by ending the response. | 500 `not_sending` without a response begun and open; 500 `not_served` outside `plod::serve` and `serve_one` |

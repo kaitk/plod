@@ -142,8 +142,8 @@ fn query_bool(cx, name: const u8[:]) -> bool, bool {
 // The field name of an application/x-www-form-urlencoded body, decoded with
 // '+' as a space, and whether the body has it; the first, if it repeats. The
 // key is compared as sent. The body is read with plod::body, so a
-// plod::route_on route runs twice up to its first form call when the body is
-// gathered. 415 for a body
+// plod::route_before_body route runs twice up to its first form call when
+// the body is gathered. 415 for a body
 // of another media type. cx is a reference, since the value can be a slice of
 // cx.body.
 fn form<S, A, R>(cx: Cx<S, A, R>&, name: const u8[:]) -> const u8[:], bool {
@@ -186,8 +186,8 @@ fn form_bool(cx, name: const u8[:]) -> bool, bool {
 
 // The text of the part name in a multipart/form-data body, as sent, and
 // whether the body has it; the first, if it repeats. The body is read with
-// plod::body, so a plod::route_on route runs twice up to its first part call
-// when the body is gathered. The value is a slice of the body. 415 for a body of another
+// plod::body, so a plod::route_before_body route runs twice up to its first
+// part call when the body is gathered. The value is a slice of the body. 415 for a body of another
 // media type or without a usable boundary, 400 for one that isn't multipart.
 // Uploads read as they arrive are goose-http's http::each_part.
 fn part<S, A, R>(cx: Cx<S, A, R>&, name: const u8[:]) -> const u8[:], bool {

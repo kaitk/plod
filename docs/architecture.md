@@ -101,9 +101,13 @@ so a route parses only what it reads. A body taken as a schema type, with `plod:
 or by the generated router, arrives parsed and validated; a malformed one gets 400 and
 its field errors, in one error shape for every route, before the code that uses it
 runs. A route that reads `plod::body` gets the bytes and parses them itself. A body
-that comes after its head is gathered before the block of `plod::post`, `plod::put`, or
-`plod::patch`, which runs once with it whole; `plod::route_on` runs its block before
-the body is read, for a route that reads it in pieces or answers first.
+longer than goose-http's read buffer is gathered before the block of `plod::post`,
+`plod::put`, or `plod::patch`, which runs once with it whole; `plod::route_before_body`
+runs its block before the body is read, for a route that reads it in pieces or answers
+first. The handler runs again once the body is whole, middleware and all, as it does
+at any later call, and `plod::once(cx) { ... }` runs a middleware's side effect at the
+first call alone. It reads the exchange's state, which Plod keeps in the connection's
+slot, so it adds no field to the context and costs nothing where it isn't called.
 
 `plod::fail` leaves through `return ... from` the route, so a helper several calls
 down can answer 404 without passing an error back up. A call to `fail` outside a route
@@ -113,8 +117,8 @@ leaves that response, and if the response is still open, goose-http closes the
 connection, so the client sees it cut short rather than an error inside it.
 
 A check that must run, such as a session lookup, fails the route. Work that can wait,
-such as loading a profile, is a lazy extractor: `plod::once` runs it on first call and
-keeps the result in `cx.state` for the request. The request state is fixed-size,
+such as loading a profile, is a lazy extractor: `plod::once(slot)` runs it on first call
+and keeps the result in `cx.state` for the request. The request state is fixed-size,
 kept in a pool slot, and reset per request ([State](tutorial/08-state.md)).
 
 `GET /projects/42` then costs a router match, an integer parse, the session check, the

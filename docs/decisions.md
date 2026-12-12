@@ -1249,8 +1249,12 @@ any route, has the same three faults for every route. `plod::put_body` and
 
 ### A POST, PUT, or PATCH route gathers its body first
 
-Decided (2026-12-11): `plod::post`, `plod::put`, and `plod::patch` gather a body that
-comes after its head before their block, which then runs once with the body whole. This
+Decided (2026-12-11): `plod::post`, `plod::put`, and `plod::patch` gather a body
+longer than goose-http's read buffer (`Config.max_head`, 8 KB by default) before their
+block, which then runs once with the body whole. What decides it is the body's length,
+not its timing: one that fits arrives whole however slowly it's sent, on HTTP/1.1, h2,
+and HTTP/3, and a longer one leaves the route even when it comes in one read (corrected
+2026-12-12, from "a body that comes after its head"). This
 replaces [the entry above](#a-route-that-reads-its-body-first), and `post_body`,
 `put_body`, and `patch_body` are gone: a program had to know to choose them, and with
 `plod::post` the code that changes state before its `plod::body` ran twice. A REST
@@ -1263,19 +1267,69 @@ library's default is the safe form. The faults that entry found each have an ans
   is gathered, up to `max_body`, before its 413, where a `Content-Length` over it was
   refused before the body was sent.
 - A route that reads `plod::body_in_pieces`, or answers before its body, such as a 401
-  in the block, is `plod::route_on(cx, method, pattern)`, the route the method forms
-  are built on, documented now rather than a new call: its block runs before the body
+  in the block, is `plod::route_before_body(cx, method, pattern)` (named `route_on`
+  until 2026-12-12), the route the method forms are built on, documented now rather
+  than a new call: its block runs before the body
   is read, and the code before its `plod::body` runs at both calls, as every route's
   did. `body_in_pieces` inside `plod::post` fails with 500 `body_already_read` whatever
   the body's timing, so a route in the wrong form fails its test with a small body too.
   A 401 from middleware around the route, such as `plod::bearer`, comes before the
   gather as before.
-- Middleware before the route runs at both calls, and must not change state there.
-  Plod's own allows for it: it keeps its fields for the answer at the later call, and
-  logs and times only the call that answers. Rejected: gathering in `serve`, before the
-  router, so that it runs once. `serve` can't tell before routing whether the route
-  reads its body in pieces or answers first, so it would need a table of routes, or a
-  route pass before the gather, to keep those two working.
+- Middleware before the route runs at both calls, and changes state only inside
+  `plod::once` ([below](#middleware-changes-state-once-a-request), which replaces
+  "must not change state there", 2026-12-12). Plod's own allows for it: it keeps its
+  fields for the answer at the later call, and logs and times only the call that
+  answers. Rejected: gathering in `serve`, before the router, so that it runs once.
+  `serve` can't tell before routing whether the route reads its body in pieces or
+  answers first, so it would need a table of routes, or a route pass before the
+  gather, to keep those two working.
+
+### Middleware changes state once a request
+
+Decided (2026-12-12): `plod::once(cx) { ... }` runs its block at the request's first
+call alone, and `plod::later_call(cx)` is true at every call after it: the one with a
+gathered body, and every later event, such as `WAKE` or `TIMEOUT` after `plod::ask` or
+`plod::pause`. A middleware's side effect, such as a counter or an audit log, goes in
+`plod::once`; its block still runs at every call, since the route does its work there.
+This replaces the rule [above](#a-post-put-or-patch-route-gathers-its-body-first) that
+middleware before the route "must not change state". Both read state Plod already
+keeps for the request in its own `Slot`: the call's kind, and the exchange's
+`GATHERING` bit, which is set only at the call with a gathered body among the
+`REQUEST` calls. So they add no field to goose-http's shared structs or to `Cx`, and
+nothing on the request path of a program that doesn't call them; a call costs a kind
+compare, a null test, and a bit test. With no exchange, outside `plod::serve` and
+`serve_one`, a `REQUEST` is a first call. Called after a block that left to gather its
+body, `later_call` is already true at the first call, so middleware checks before its
+block.
+
+Plod's own middleware needed no change. `timed` logs and fills its field only at the
+call that answers. `cors`, `security_headers`, and `compressed` change only the answer's
+fields. The authentication middleware reads the request. `jwt_bearer` and `jwt_cookie`
+verify the token again with a gathered body: skipping it at a later call would let a
+route that gathers its body before them skip verification, since its first call never
+reached them, and keeping the claims for the later call would need room in the
+exchange or the request state.
+
+`plod::route_on` is renamed `plod::route_before_body`, which says what the route is
+for: its block runs before the body is read. It is also the route for any method
+without a form of its own.
+
+Rejected:
+
+- Gathering every body in `serve` before routing, so the handler runs once. Uploads
+  read in pieces and routes that answer before their body would need a list of routes
+  outside the handler, passed to every `serve` form and kept in step with the router.
+  A 401 or 404 would come only after the whole upload, and with `Expect` the client
+  would be told to continue first. Anonymous clients could fill the worker's gather
+  budget before any authentication runs, turning legitimate bodies into 503s.
+- A route table, or a routing pass before the gather. Routes are code in the handler,
+  so a table drifts from it, and a pass that routes without running middleware needs
+  every middleware to check a flag, which is `plod::later_call`. The first call
+  already is that pass.
+- A goose-http setting to gather bodies up to some size before the first call. It
+  changes a shared struct in another repository, only moves the threshold, costs every
+  connection memory, and holds bodies before authentication. A program with routine
+  bodies of 8 to 64 KB can raise `Config.max_head`, which also raises the header limit.
 
 ## Spike results (2026-10-13)
 

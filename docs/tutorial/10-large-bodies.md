@@ -52,8 +52,8 @@ POST /v1/projects/1/tasks/import 400 {"error":"invalid_csv"}
 
 ## The block runs once
 
-If the body hasn't all arrived with its head, `plod::post` leaves the route before its
-block, without answering. `plod::serve` gathers the body, then calls the handler again
+If the body doesn't fit in the read buffer with its head, `plod::post` leaves the route
+before its block, without answering, however fast the body arrives. `plod::serve` gathers the body, then calls the handler again
 with it whole, and the block runs then, once. The import route's checks, its project
 and its `Content-Type`, and the tasks it adds all run once, with the complete body:
 
@@ -70,14 +70,18 @@ fn project(cx) -> i64 {
 ```
 
 The code before the route, middleware included, runs at both calls. Plod's own
-middleware allows for that, and a program's must too: nothing before the route changes
-state.
+middleware allows for that, and a program's must too. Middleware that changes state,
+such as a count of requests or an audit log, does so inside `plod::once(cx) { ... }`,
+which runs its block at the request's first call alone. Call it before the
+middleware's own block, which still passes the request on at both calls.
+`plod::later_call(cx)` says whether a call is a later one
+([reference](../reference.md#2-middleware)).
 
 A route that should answer before the body is read, such as an import into a project
-that doesn't exist, is `plod::route_on(cx, "POST", pattern)` instead: its block runs
-before the body is gathered, so a 404 there costs none of the 13 KB. Its `plod::body`
-then leaves the route until the body is whole, and the block runs again, so the code
-before `plod::body` runs twice and must not change state.
+that doesn't exist, is `plod::route_before_body(cx, "POST", pattern)` instead: its block
+runs before the body is gathered, so a 404 there costs none of the 13 KB. Its
+`plod::body` then leaves the route until the body is whole, and the block runs again, so
+the code before `plod::body` runs twice and changes state only inside `plod::once`.
 
 ## Body limits and the gather budget
 
@@ -103,7 +107,7 @@ the default. A route that accepts more raises `max_body` to its limit, as
 
 A body over the server's limit is refused before it's sent, or for a chunked body, once
 it passes the limit. One over a route's is refused once `plod::post` has gathered it;
-in a `plod::route_on` route, as the server's is. The first call sets the route's limit
+in a `plod::route_before_body` route, as the server's is. The first call sets the route's limit
 for the request. To accept a JSON body over 1 MB, call `plod::body` with the limit it
 needs before `plod::take`, as generated routes do for `x-body-limit`.
 

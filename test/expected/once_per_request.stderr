@@ -1,0 +1,3 @@
+POST /up 200
+GET /pause 200
+GET /ask 200

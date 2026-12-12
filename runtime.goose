@@ -735,6 +735,27 @@ fn body<S, A, R>(cx: Cx<S, A, R>&, limit: i64 = BODY_LIMIT) -> const u8[:] {
     return cx.body;
 }
 
+// Whether the handler is called after the request's first call: once a body
+// left to gather is whole, which H gets as http::REQUEST with GATHERING
+// still set (after clears it), or for any later event (plod::resumed).
+// After a block that left to gather its body, it's true at the first call
+// too, so middleware checks it before its block. With no exchange, outside
+// serve, every REQUEST is a first call.
+fn later_call(cx) -> bool {
+    guard cx.kind == http::REQUEST else { return true; }
+    var x .= cx.ex;
+    return x && (x.mode & GATHERING) != 0;
+}
+
+// Runs F at the request's first call alone: a middleware's side effects, as
+// a counter or a log line, which the code around them would repeat at each
+// later call (plod::later_call).
+//
+//   plod::once(cx) { cx.app.requests++; };
+inline fn once<S, A, R, F>(cx: Cx<S, A, R>&) {
+    if !later_call(cx) { F(); }
+}
+
 // What fail answers with: challenge, when not empty, goes in a
 // WWW-Authenticate field, and retry asks for a Retry-After. Its text is
 // owned: a long-distance return can't carry a slice of the request
