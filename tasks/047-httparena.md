@@ -1,7 +1,7 @@
 # 047: HttpArena
 
 Status: in-progress. The plan for entering HttpArena (2026-10-19). The entry,
-`bench/httparena/plod/`, subscribes to 24 profiles, the gateway three and both h3 ones
+`bench/httparena/plod/`, subscribes to 27 profiles, the gateway three and both h3 ones
 among them, and is on HttpArena's board: pull request
 [#1623](https://github.com/MDA2AV/HttpArena/pull/1623) was merged on 2026-10-25, as
 experimental in standard mode, with the results of a `--save` run at Plod `v0.5.9` and
@@ -1189,6 +1189,10 @@ The pull request's branch then merged upstream's `e5ffc4429` (`beef4a3ca`), and
 `meta.json` dropped `pipelined` and `connections-1m-tls` (`f7ded6f3`). `validate.sh plod`
 on that merge with the `v0.5.20` entry (`f74f201b5`): 161 passed, 0 failed.
 
+`uneven-con` stays unsubscribed for now (2026-12-13): upstream lists it as reference-only
+and leaves it out of every composite (its `CATALOG` row in `gen_leaderboard_data.py`
+has all three scored flags `False`). Subscribe it once it is scored.
+
 ### json, 2026-12-13
 
 Upstream's json profile now asks for `POST /json?k=<k>`: the document parsed, every array
@@ -1217,7 +1221,7 @@ value's type kept. Its `validate-json.py` adds JSONTestSuite: every `n_` case a 
   check nothing, so the script runs it in gcannon's container. A 3 s check by hand, at
   4,096 connections: 25 answers checked during the load, none wrong.
 - Measured with `FRAMEWORKS=plod PROFILES="baseline json" bench/httparena.sh run` at
-  Plod `7ff8fdaf` (2026-12-12, 23:26-23:37 UTC): Tiamat (Ryzen 7 5800X3D, 16 logical
+  Plod `7ff8fdaf` (2026-12-12, 23:26-23:30 UTC): Tiamat (Ryzen 7 5800X3D, 16 logical
   CPUs), WSL2 kernel 6.18.58.1, Docker Desktop 29.8.2, server on CPUs 0-3, gcannon on
   4-15 with 4 threads, no other load. The profiles' own settings: json at 4,096
   connections, 25 requests a connection, one 15 s warm-up and 3 runs of 15 s;
