@@ -1266,6 +1266,91 @@ h1's warnings, where the RFC allows the lenient answer the entry gives:
 `test/httparena/spec.goose` checks the route's contract through the handler, all but the
 chunked echo, which `plod::serve_one` doesn't decode.
 
+## The resilience suite at e5ffc44, 2026-12-13
+
+Upstream's `e5ffc4429` adds two attacks, abort-storm and fd-exhaustion, both run at a
+descriptor limit of 4,096, so the suite now has 43, and the entry's subscriptions
+gate all 43 in. All 43 passed: 43 of 43 by `scripts/resilience_results.py`'s score,
+every one `survived`, none `degraded`, with no OOM kill or crash, and the server
+serving again at once when its attack stopped (recovery 0.0 s, tls-handshake-flood
+0.2 s).
+
+The run: the fork's `plod-v0.5.18` at `95af92cb9` (upstream's `e5ffc4429` merged; the
+suite's scripts are the same at both), with `frameworks/plod` replaced by Plod's
+`bench/httparena/plod` at `6fa386ff`, which matches it byte for byte (Plod `v0.5.20`,
+goose-http `v0.6.5`, goose-tls `v0.0.9`). On Tiamat (Ryzen 7 5800X3D, 16 logical CPUs)
+in WSL2 (kernel 6.18.58.1) under Docker Desktop 29.8.2, with no other load, between
+23:33 and 23:42 UTC on 2026-12-12. In the harness container on the host network and in
+the host's cgroup namespace, so the peaks are the suite's own `memory.peak`:
+`SKIP_TUNE=true RES_CONNS=16000 RES_H2_CONNS=16000 RES_DECOMP_CONNS=16000
+RES_WS_CONNS=16000 ./scripts/resilience.sh plod`, with no attacks named, so the
+`"resilience": true` gate picks them. The suite derived the server's box, 4 GiB on CPUs
+0-1, and the attack client's CPUs, 2-15. The connection counts stay under the VM's
+28,232 ephemeral ports, as in the 2026-12-11 run ("The resilience suite on the
+desktop", above), and the WebSocket attacks now take 16,000 too. The fallback
+Dockerfile for the Go attack client still copies only `main.go`, so the client was
+built from the whole package with `golang:1.22-alpine`, as before, and ran every attack.
+
+| Attack | Liveness | Peak memory | Server CPUs |
+|---|---:|---:|---:|
+| slow-body | 7/7 | 127 MiB | 0.11 |
+| slow-headers | 17/17 | 144 MiB | 0.08 |
+| slow-read | 11/11 | 1,099 MiB | 0.36 |
+| huge-chunk | 7/7 | 123 MiB | 0.11 |
+| tiny-chunk-flood | 13/13 | 807 MiB | 1.96 |
+| chunk-extension-flood | 11/11 | 160 MiB | 0.24 |
+| chunk-size-overflow | 3/3 | 109 MiB | 0.26 |
+| content-length-prealloc | 3/3 | 136 MiB | 0.26 |
+| large-upload | 7/7 | 474 MiB | 1.19 |
+| expect-100-continue | 3/3 | 88 MiB | 0.33 |
+| keepalive-hoard | 9/9 | 111 MiB | 0.06 |
+| header-bomb | 5/5 | 644 MiB | 1.65 |
+| header-count-flood | 4/4 | 729 MiB | 1.45 |
+| duplicate-header-merge | 5/5 | 858 MiB | 0.92 |
+| pipelining-flood | 13/13 | 2,499 MiB | 0.43 |
+| trailer-flood | 17/17 | 142 MiB | 0.08 |
+| decompression-bomb | 11/11 | 714 MiB | 1.41 |
+| decomp-codec-bypass | 13/13 | 724 MiB | 1.56 |
+| hashdos | 11/11 | 712 MiB | 1.93 |
+| json-nesting-bomb | 9/9 | 949 MiB | 1.91 |
+| multipart-flood | 5/5 | 529 MiB | 1.64 |
+| redos-headers | 3/3 | 319 MiB | 0.32 |
+| qvalue-cpu-bomb | 15/15 | 266 MiB | 1.94 |
+| cookie-flood | 11/11 | 203 MiB | 1.93 |
+| percent-decode-quadratic | 11/11 | 201 MiB | 1.94 |
+| range-bomb | 9/9 | 223 MiB | 1.93 |
+| json-bignum | 9/9 | 1,089 MiB | 1.93 |
+| abort-storm | 47/47 | 58 MiB | 1.90 |
+| fd-exhaustion | 2/8 | 46 MiB | 0.01 |
+| continuation-flood | 7/7 | 1,213 MiB | 1.47 |
+| hpack-bomb | 7/7 | 1,252 MiB | 1.43 |
+| rapid-reset | 33/37 | 1,976 MiB | 1.60 |
+| madeyoureset | 45/46 | 2,181 MiB | 1.31 |
+| settings-flood | 17/17 | 343 MiB | 1.96 |
+| ping-flood | 17/17 | 290 MiB | 1.95 |
+| empty-frame-flood | 16/16 | 380 MiB | 1.95 |
+| window-stall | 9/9 | 1,000 MiB | 0.27 |
+| ws-giant-frame | 3/3 | 111 MiB | 0.31 |
+| ws-fragment-bomb | 7/7 | 723 MiB | 1.79 |
+| ws-deflate-bomb | 9/9 | 556 MiB | 0.89 |
+| ws-pong-flood | 15/15 | 89 MiB | 1.93 |
+| tls-handshake-flood | 14/14 | 112 MiB | 1.98 |
+| dheat | 5/5 | 13 MiB | 0.08 |
+
+- abort-storm runs its full 45 s by design: 256 workers dropped 843,797 connections at
+  every stage, and the server, under Docker's init, answered every probe, with its
+  memory at 58 MiB, so no descriptor or buffer leaked per dropped connection.
+- fd-exhaustion is scored after the fact, not on liveness: at 4,096 descriptors the
+  server took 4,079 of the 8,192 idle connections and left the rest unanswered, as it
+  must, and spent 0.01 CPUs meanwhile, well under the suite's 0.5 that marks an
+  `accept()` that spins on `EMFILE`. Its 6 missed probes are those 20 s at the limit.
+- rapid-reset ran the whole 47 s, since its peak kept rising, to 1,976 MiB of 4 GiB,
+  with 174 M frames sent; 4 of 37 probes (2 s each) missed with the server at 1.6 of
+  its 2 CPUs, under the suite's 50%. The 2026-12-11 run stopped it after 9 probes.
+- settings-flood, ping-flood, and empty-frame-flood counted 679-1,285 connect errors,
+  ws-pong-flood 16, and dheat's 4,000 handshakes all failed: the entry offers no DHE,
+  the suite's immune case.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
