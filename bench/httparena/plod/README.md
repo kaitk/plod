@@ -85,13 +85,14 @@ goose-http decodes a request's `Content-Encoding`, so a body with one other than
 It serves gRPC's `POST /benchmark.BenchmarkService/GetSum` too, for unary-grpc and
 unary-grpc-tls. The SumRequest is read and the
 SumReply written with `plod.protobuf`, Plod's Protocol Buffers codec, one call per
-field; the reply goes out with `plod::begin`, `plod::send`, and `grpc-status: 0` in
-the trailers that `plod::end` gives goose-http, which sends them on h2 as a HEADERS
-frame after the DATA. A message that is compressed, framed wrong, or malformed gets
-`grpc-status: 3` in the head. unary-grpc is served by h2 with prior knowledge on
+field. `plod::grpc_message` unframes the request's message, and `plod::grpc_reply`
+frames the reply and sends it with `grpc-status: 0` in the trailers, which goose-http
+sends on h2 as a HEADERS frame after the DATA. A message that is compressed, framed
+wrong, or malformed gets `grpc-status: 3` in the head, from `plod::grpc_status`.
+unary-grpc is served by h2 with prior knowledge on
 8080, beside HTTP/1.1, which goose-http serves from `v0.6.2`.
 
-`POST /json` is the proposed json profile's round trip: the body, any JSON document,
+`POST /json` is the json profile's round trip, which `meta.json` doesn't subscribe to: the body, any JSON document,
 is parsed with `json::parse`, Goose's standard library's document tree, and written
 from that tree by `plod::json`, through a `format` overload that calls Goose's `json`
 writer for each value. A body that isn't JSON gets 400 `invalid_json`.
@@ -113,9 +114,9 @@ over keys without such a bound needs a capacity and eviction.
 Each is documented configuration, set as the documentation says, not tuning.
 
 - Workers: goose-http's default, one per CPU of the container's cpuset
-  ([`http::worker_count`](https://github.com/kaitk/goose-http/blob/v0.5.9/docs/api.md#config-and-shutdown)).
+  ([`http::worker_count`](https://github.com/kaitk/goose-http/blob/v0.6.3/docs/api.md#config-and-shutdown)).
 - `mail_slots` and `max_waiting` turn waiting on, and are 0 by default
-  ([answers that wait](https://github.com/kaitk/goose-http/blob/v0.5.9/docs/api.md#answers-that-wait)):
+  ([answers that wait](https://github.com/kaitk/goose-http/blob/v0.6.3/docs/api.md#answers-that-wait)):
   `/delay`, `/async-db`, and `/fortunes` need them. `max_waiting` is a worker's connection limit,
   `max_conns`: one wait per connection.
 - `max_conns` is 65,536 a worker, not the default 16,384: the connections-1m profiles
@@ -123,7 +124,7 @@ Each is documented configuration, set as the documentation says, not tuning.
   some unplaced at 1M. It costs no memory until connections arrive.
 - production-stack's cache follows Plod's production guidance for lanes that every
   worker asks
-  ([sizing a lane's admissions and boxes](https://github.com/kaitk/plod/blob/v0.5.9/docs/best-practices/lanes.md#67-sizing-a-lanes-admissions-and-boxes)).
+  ([sizing a lane's admissions and boxes](https://github.com/kaitk/plod/blob/v0.5.18/docs/best-practices/lanes.md#67-sizing-a-lanes-admissions-and-boxes)).
   A worker admits at most 1,024 asks to the lanes at once, less its Postgres pool's
   hand-overs: 1,015 at 24 workers (`admission` in `app.goose`).
   The profile's load keeps about 16,000 requests in flight at the edge, 1,024 h2
