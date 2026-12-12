@@ -1157,8 +1157,11 @@ change can be method.
 | baseline-h3 | 64 | 1.44 M (1.38-1.44 M) | 1.46 M (1.38-1.54 M, 5) | +1% |
 | static-tls | 1,024 | 152 K (147-152 K) | 141 K (134-156 K, 5) | within spread |
 
-Every answer 2xx. static-tls is held by the load here: the server's CPUs ran at 207-241%
-of 400%, so its rate swings with wrk, not the server. On static-h3 and baseline-h3, two
+Every answer 2xx. On static-tls the server's CPUs ran at 207-241% of 400%, but the load
+isn't what holds it: with 12 wrk threads (`THREADS=12`, one per load CPU) in place of
+the harness's 4, 3 runs gave 143.1-143.8 K at 278-298%. The rate stays where it was
+while the CPU rises, so the limit is on the server's side, and more load only steadies
+it. Which limit (the two physical cores, or a wait) is open. On static-h3 and baseline-h3, two
 more runs each with `perf stat` on CPUs 0-3 and h2load's own datagram counts:
 
 | Profile | User cycles a request | User instructions | Kernel cycles | Syscalls | Datagrams to the client a request | to the server |
