@@ -1,0 +1,7 @@
+GET /spec/headers:
+Host: x
+X-Spec-Probe: 4f2a
+
+POST /spec/headers:
+Host: x
+Content-Length: 7
