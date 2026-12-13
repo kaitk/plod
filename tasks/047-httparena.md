@@ -1357,7 +1357,19 @@ built from the whole package with `golang:1.22-alpine`, as before, and ran every
 
 ## production-stack in the pull request's run, 2026-12-13
 
-Open. HttpArena's run of the pull request's `95af92cb9` (Plod `v0.5.20`, goose-http
+Open. Most likely cause, found after the list below: HttpArena's shared `authsvc`,
+which a fresh build of its image limits. Its Dockerfile ignores `Cargo.lock`, so the
+board's December build took newer crates, and at its default eight Tokio workers musl's
+allocator lock serializes it: on Tiamat it verified about 68 K tokens a second at eight
+workers against 85 K at four, at 83-97 µs of CPU a verification against 59-69 µs with
+October's crates. With mimalloc it verified about 446 K a second
+([HttpArena#2006](https://github.com/http-arena/HttpArena/pull/2006), open). That
+fits the run: authsvc at 91% of its CPUs, and the rest of the stack waiting. Measure
+production-stack again only with authsvc not the limit, built from that pull
+request's branch, or with `TOKIO_WORKER_THREADS=4` for a local check, and look at the
+cache path below only if Plod still falls then.
+
+HttpArena's run of the pull request's `95af92cb9` (Plod `v0.5.20`, goose-http
 `v0.6.5`, goose-postgres `v0.0.17`) put production-stack well below the board's row,
 which `v0.5.9` (goose-http `v0.5.12`, goose-postgres `v0.0.8`) set on 2026-10-25. Every
 other profile held or rose. From the run's `plod.json` and the board's:
