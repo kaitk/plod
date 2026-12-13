@@ -1419,8 +1419,11 @@ What the cache path changed since `v0.5.9`, most likely first:
    connection; Plod's gathering of a POST body before its block (`007a701e`), level
    above.
 
-No change made. Next: a production-stack run of the entry alone on HttpArena's machine,
-to see whether the drop repeats, before any bisection there.
+No change made. HttpArena's machine runs one job at a time, idle, so the drop is taken
+as real, not re-measured there (2026-12-13). Next: authsvc's CPU a request rose by
+about 60% (683% at 253 K, 726% at 161 K) while it ran near its 8 CPUs, which points
+at what reaches it, not at the server's own cost; then the suspects that only show
+at 24 workers, profiled locally at the largest scale Tiamat allows.
 
 ## How HttpArena scores
 
