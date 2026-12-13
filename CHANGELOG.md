@@ -3,6 +3,22 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.21 (2026-12-13)
+
+Less memory per h2 connection, over goose-http `v0.6.6` and Goose `v2026.6`.
+goose-compress `v0.1.6`, goose-hash `v0.0.6`, and goose-tls `v0.0.9` as before. No
+breaking changes, and no change to Plod's own code.
+
+Changed:
+
+- goose-http `v0.6.6`: an h2 connection keeps up to 24 response heads of up to 320
+  bytes to replay, so a static file's head fits, and its kept heads and requests and
+  its two HPACK tables take runs that grow with what they hold, where fixed arrays
+  held room for the most. An idle h2c connection takes 3.7 KB where it took 31.3 KB.
+  In the HttpArena entry with 4 workers at 4,096 connections, baseline-h2c's memory
+  falls from about 144 MB to 32 MB and json-h2c's to 53 MB, with requests a second
+  within the runs' spread, by goose-http's measurement.
+
 ## v0.5.20 (2026-12-12)
 
 Cheaper HTTP/3 requests, over goose-http `v0.6.5` and Goose `v2026.6`. goose-compress
