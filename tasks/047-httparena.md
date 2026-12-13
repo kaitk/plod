@@ -1355,6 +1355,73 @@ built from the whole package with `golang:1.22-alpine`, as before, and ran every
   ws-pong-flood 16, and dheat's 4,000 handshakes all failed: the entry offers no DHE,
   the suite's immune case.
 
+## production-stack in the pull request's run, 2026-12-13
+
+Open. HttpArena's run of the pull request's `95af92cb9` (Plod `v0.5.20`, goose-http
+`v0.6.5`, goose-postgres `v0.0.17`) put production-stack well below the board's row,
+which `v0.5.9` (goose-http `v0.5.12`, goose-postgres `v0.0.8`) set on 2026-10-25. Every
+other profile held or rose. From the run's `plod.json` and the board's:
+
+| Conns | Board, `v0.5.9` | This run | rps | Avg latency | CPU: edge, authsvc, server |
+|---:|---:|---:|---:|---:|---|
+| 256 | 253 K | 161 K | -36.5% | 17.2 to 24.9 ms | 3102, 683, 1353% to 1943, 726, 867% |
+| 1,024 | 207 K | 156 K | -25.0% | 73.8 to 90.8 ms | 2793, 725, 1132% to 2134, 747, 850% |
+
+The server's CPU per request is unchanged, about 54 µs at 256 connections in both, and
+the edge's is too, about 121 µs. No container was at its limit but authsvc, at 91% of
+its 8 CPUs, and it was at 85% in the board's run. The kept runs had no 5xx, and the
+longest request took 2.3 s at 256 and 4.5 s at 1,024 connections. So the rate fell
+because requests waited longer, not because any part did more work. Upstream's other
+production-stack entries measured again on the same harness kept their rows, so the
+harness's changes since 2026-10-25 (h2load 1.69 in a container, results that count no
+run with a failed request) don't explain it either.
+
+On Tiamat neither entry is slower. The `v0.5.9` entry is the fork's
+`b4ffb5ff1:frameworks/plod`, its `meta.json` less `pipelined` and `latency-500k-8cpu`.
+HttpArena `e5ffc44`, Ryzen 7 5800X3D, WSL2 kernel 6.18.58.1, Docker Desktop 29.8.2,
+2026-12-13, no other load. Alternated, the old entry first:
+
+- The stack, `PROFILES=production-stack RUNS=1 bench/httparena.sh run`: server on
+  CPUs 0-3, edge 4-10, authsvc 11-12, Redis 13, h2load 14-15 with 2 threads. The edge
+  ran at 580-710% of its 700%. Every answer 2xx.
+
+  | Conns | `v0.5.9` (runs) | `v0.5.20` (runs) | Server CPU, both |
+  |---:|---|---|---:|
+  | 256 | 68.0 K, 67.6 K | 69.7 K, 69.3 K | 195-259% |
+  | 1,024 | 63.6 K, 54.2 K | 60.6 K, 61.1 K | 218-227% |
+
+- The server alone, bound by its CPUs: the image on CPUs 0-3 (4 workers, 4 cache
+  lanes), its own Postgres 18, and two h2load 1.69 runs at once on CPUs 4-15, each
+  for 10 s over HTTP/1.1 on port 8085 with `X-User-Id`: the profile's `/api/` and
+  `/public/` reads at 512 connections, and its writes at 64. Three rounds each; the
+  server at 357-361% in all six.
+
+  | | `v0.5.9` | `v0.5.20` |
+  |---|---|---|
+  | Reads a second | 114.5 K, 115.4 K, 113.9 K | 114.7 K, 114.5 K, 112.8 K |
+  | Writes a second | 12.37 K, 12.46 K, 12.26 K | 12.33 K, 12.40 K, 12.17 K |
+  | Reads' mean latency | 4.44-4.50 ms | 4.48-4.56 ms |
+
+  Both answered 14% of the reads with 4xx, about `/api/me`'s share of the mix, with
+  the one `X-User-Id` the load sent; not looked into further.
+
+What the cache path changed since `v0.5.9`, most likely first:
+
+1. Only at the board's scale, 24 workers and 24 lanes: goose-http's worker mail and
+   local wakes (`2301d65f`), receives that wait for one of a worker's 64 provided
+   buffers (`3f830d7e`), and the entry's `max_conns` at 65,536 (`ec327c47`), which
+   sizes each worker's box keys. None can be checked on 16 CPUs.
+2. The run itself: one run of each connection count, and the board's row is from
+   another day.
+3. Ruled out: the cache's admission of 1,024 asks a worker, less the pool's
+   hand-overs, which `v0.5.9` had too, and no 503 reached the kept runs; goose-postgres'
+   faster answers (`fb2fec7`), which are the pool's, not the lanes' blocking
+   connection; Plod's gathering of a POST body before its block (`007a701e`), level
+   above.
+
+No change made. Next: a production-stack run of the entry alone on HttpArena's machine,
+to see whether the drop repeats, before any bisection there.
+
 ## How HttpArena scores
 
 Checked against `MDA2AV/HttpArena` at `2d85137` (2026-10-18), in
