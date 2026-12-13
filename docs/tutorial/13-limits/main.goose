@@ -11,7 +11,7 @@
 import std;
 import os;
 import json;
-import http from "github.com/kaitk/goose-http@v0.6.5";
+import http from "github.com/kaitk/goose-http@v0.6.6";
 import plod from "../../../";
 import db from "../db/";
 

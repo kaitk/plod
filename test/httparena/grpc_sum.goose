@@ -3,7 +3,7 @@
 // trailers, which an HTTP/1.1 test sees in the chunked body's end; and
 // malformed messages, answered with grpc-status 3 in the head.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.5";
+import http from "github.com/kaitk/goose-http@v0.6.6";
 import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import pg from "github.com/kaitk/goose-postgres@v0.0.17";
