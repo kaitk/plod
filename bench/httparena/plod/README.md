@@ -65,8 +65,9 @@ holds.
 
 The entry also serves `/spec` and `/spec/headers`, HttpArena's
 [compliance route](https://http-arena.com/docs/test-profiles/compliance/implementation/)
-for the `h1` and `h2` suites, on 8080, 8082, and 8443, though `meta.json` lists no
-suite yet. `plod::get` answers GET and HEAD with `spec ok`, and `plod::post` echoes the
+for the `h1` and `h2` suites, on 8080, 8082, and 8443. `meta.json` subscribes to all
+four compliance suites, `h1`, `h2`, `h3`, and `ws`; the last two need no route.
+`plod::get` answers GET and HEAD with `spec ok`, and `plod::post` echoes the
 body that `plod::body` reads, fixed-length or chunked. An `OPTIONS` route,
 `plod::on`, answers 200 with `Allow: GET, HEAD, POST, OPTIONS`, as the contract asks,
 where Plod's own answer is 204. `/spec/headers` lists the request's fields from
