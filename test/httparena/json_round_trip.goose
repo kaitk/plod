@@ -4,7 +4,7 @@
 // from their escapes; bodies that aren't JSON, and a k that isn't a whole
 // number, refused with 400.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.6";
+import http from "github.com/kaitk/goose-http@v0.6.7";
 import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import pg from "github.com/kaitk/goose-postgres@v0.0.18";
