@@ -6,8 +6,8 @@ import os;
 import http from "github.com/kaitk/goose-http@v0.6.7";
 import compress from "github.com/kaitk/goose-compress@v0.1.6";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
-import pg from "github.com/kaitk/goose-postgres@v0.0.18";
-import plod from "github.com/kaitk/plod@v0.5.21";
+import pg from "github.com/kaitk/goose-postgres@v0.0.19";
+import plod from "github.com/kaitk/plod@v0.5.22";
 import template from "github.com/kaitk/goose-template@v0.0.2";
 import app;
 
