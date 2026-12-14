@@ -3,6 +3,21 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.22 (2026-12-14)
+
+Less memory per worker where Linux's transparent huge pages are `always`, over
+goose-http `v0.6.7` and Goose `v2026.6`. goose-compress `v0.1.6`, goose-hash `v0.0.6`,
+and goose-tls `v0.0.9` as before. No breaking changes, and no change to Plod's own
+code.
+
+Changed:
+
+- goose-http `v0.6.7`: a worker's mailbox keeps transparent huge pages out of its key
+  table, sized for `max_conns`, where with huge pages `always` the first key took 2 MB.
+  In the HttpArena entry with 64 workers under `always`, idle memory falls from about
+  150 MB to 70 MB, and the peak at 4,096 h2c connections from 129 to 175 MB to 101 to
+  104 MB, with requests a second within the runs' spread.
+
 ## v0.5.21 (2026-12-13)
 
 Less memory per h2 connection, over goose-http `v0.6.6` and Goose `v2026.6`.
