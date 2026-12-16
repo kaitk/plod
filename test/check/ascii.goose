@@ -1,6 +1,6 @@
 // plod::is_ascii, format ascii's check.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.7";
+import http from "github.com/kaitk/goose-http@v0.7.0";
 import plod from "../../";
 
 fn main() {

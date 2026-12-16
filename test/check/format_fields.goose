@@ -2,7 +2,7 @@
 // it writes, a nested struct through its own format overload, and an enum
 // through the program's.
 import std;
-import http from "github.com/kaitk/goose-http@v0.6.7";
+import http from "github.com/kaitk/goose-http@v0.7.0";
 import plod from "../../";
 
 enum Status { Active, Archived }

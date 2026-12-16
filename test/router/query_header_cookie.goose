@@ -3,7 +3,7 @@
 // failure comes first.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.6.7";
+import http from "github.com/kaitk/goose-http@v0.7.0";
 import plod from "../../";
 import expect from "../";
 import expect.gen.routes_gen;
