@@ -3,6 +3,27 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.23 (2026-12-16)
+
+Faster io_uring with many connections a worker below saturation, over goose-http
+`v0.7.0` and Goose `v2026.6`. goose-compress `v0.1.6`, goose-hash `v0.0.6`, and
+goose-tls `v0.0.9` as before. No change to Plod's own code.
+
+Breaking, for programs that call goose-http's client directly:
+
+- goose-http `v0.7.0`: `http::client` and `http::forwarded_client` read only the field
+  the program names, `X-Forwarded-For` by default, where they read `Forwarded` whenever
+  a request had one. Plod doesn't call them.
+
+Changed:
+
+- goose-http `v0.7.0`: on Linux 6.10 and later, the io_uring loop no longer leaves
+  requests unread while its kernel work waits past the 20 items an enter runs. In the
+  HttpArena entry, 8 workers with 4,000 connections on `/delay/10` went from 241,000 to
+  347,000 requests a second, and latency from 16 to 11 ms; saturated loads, `/baseline11`,
+  and `/json` stayed within the runs' spread. Its client, h2, and HTTP/3 fixes are in its
+  changelog.
+
 ## v0.5.22 (2026-12-14)
 
 Less memory per worker where Linux's transparent huge pages are `always`, over
