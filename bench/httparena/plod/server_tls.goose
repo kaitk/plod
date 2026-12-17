@@ -3,9 +3,9 @@
 // ALPN chooses, with HTTP/3 on UDP 8443 beside it.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.7.0";
-import compress from "github.com/kaitk/goose-compress@v0.1.6";
-import tls from "github.com/kaitk/goose-tls@v0.0.9";
+import http from "github.com/kaitk/goose-http@v0.8.0";
+import compress from "github.com/kaitk/goose-compress@v0.1.7";
+import tls from "github.com/kaitk/goose-tls@v0.0.10";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import pg from "github.com/kaitk/goose-postgres@v0.0.20";
 import plod from "github.com/kaitk/plod@v0.5.23";

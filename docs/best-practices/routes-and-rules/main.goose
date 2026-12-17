@@ -8,7 +8,7 @@
 //   curl -s -d name=goose localhost:8080/projects
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.7.0";
+import http from "github.com/kaitk/goose-http@v0.8.0";
 import plod from "../../../";
 import projects.structs;
 import projects.routes;

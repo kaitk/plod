@@ -167,8 +167,8 @@ use them, declare goose-tls in the root file at the reference goose-http's `tls.
 names, import the module, and give each worker goose-http's `http::TlsServer`:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.7.0";
-import tls from "github.com/kaitk/goose-tls@v0.0.9";
+import http from "github.com/kaitk/goose-http@v0.8.0";
+import tls from "github.com/kaitk/goose-tls@v0.0.10";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.tls;
 
@@ -361,8 +361,8 @@ the root file at the tag goose-http's `compression.goose` names, and import the
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.7.0";
-import compress from "github.com/kaitk/goose-compress@v0.1.6";
+import http from "github.com/kaitk/goose-http@v0.8.0";
+import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.compression;
 
@@ -542,7 +542,7 @@ them, declare goose-hash in the root file at the tag `jwt.goose` names, and impo
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.7.0";
+import http from "github.com/kaitk/goose-http@v0.8.0";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.jwt;
@@ -784,7 +784,7 @@ response cut short.
 | `plod::end(cx, trailers)` | `http::end`: ends the response, with trailers when chunked, or closes an upgraded connection. The route gets no more calls. | |
 | `plod::file(cx, path, body, u, content_type)` | With `u` in `cx.state.use`, `http::serve_file`'s answer, with `ETag`, `Last-Modified`, and `Accept-Ranges`, and a type by `path`'s extension when `content_type` is empty. `body`, an `http::FileBody` in the request state, holds what's left to send. | 404 `file_not_found`, 403 `forbidden`, 500 `file_unreadable` |
 | `plod::files(cx, dir, name, body, u)` | In a route, `plod::file`'s answer for the file in `dir` that the path parameter `name` names, decoded once. A name that is empty or ends in `/` serves that directory's `index.html`. A copy beside the file, `NAME.br`, `NAME.zst`, or `NAME.gz`, goes in its place when the request's `Accept-Encoding` takes it, with `Content-Encoding` and the original's type (`http::open_precompressed`); each answer has `Vary: Accept-Encoding`. | 404 `file_not_found` also for a `.` or `..` segment, a backslash, a colon, or NUL in the decoded name; 403 `forbidden`, 500 `file_unreadable` |
-| `plod::cached_files(cx, dir, name, budget, body, u)` | `plod::files`'s answer, with files of up to 128 KB over TLS, h2, and HTTP/3, and up to 64 KB over plain HTTP/1.1, kept in the worker's memory, at most `budget` bytes of them, and sent whole in the request's turn, with no `MORE` (`http::serve_cached`). Each request stats the file it serves, and each copy it tries, and reads the file again when its size, modification time, or inode changed, so a replaced file's next answer carries its new bytes. Larger files, and those past the budget, come from the disk as `plod::files` reads them. Each worker holds its own copies. | as `plod::files` |
+| `plod::cached_files(cx, dir, name, budget, body, u)` | `plod::files`'s answer, with files of up to 128 KB over TLS, h2, and HTTP/3, and up to 64 KB over plain HTTP/1.1, kept in memory, at most `budget` bytes of them in each worker's cache, and sent whole in the request's turn, with no `MORE` (`http::serve_cached`). Each request stats the file it serves, and each copy it tries, and reads the file again when its size, modification time, or inode changed, so a replaced file's next answer carries its new bytes. Larger files, and those past the budget, come from the disk as `plod::files` reads them. The process holds one copy of each version of a file, which every worker that caches it shares. | as `plod::files` |
 | `plod::send_file(cx, body)` | For the case function: at `MORE`, the next piece of up to 64 KB, and the end after the last; at `CLOSED`, closes the file. | |
 | `plod::upgrade(cx, protocol, u)` | With `u` in `cx.state.use`, `http::upgrade`'s 101. The client's bytes then come as `BODY`, with no `END` and no limit, and `plod::send` writes bytes as they are. `http::upgrade_of(cx.req)` is what the request asks to switch to. An HTTP/2 stream can't switch: goose-http answers it 501, and the route gets no calls. | |
 
@@ -1025,7 +1025,7 @@ goose-hash in the root file at the tag goose-http's `websocket.goose` names, imp
 module, and keep the connection's `http::WebSocket` in the request state:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.7.0";
+import http from "github.com/kaitk/goose-http@v0.8.0";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.websocket;
@@ -1234,7 +1234,7 @@ block, which reads the value with the call for the field's type into the program
 struct and arrays:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.7.0";
+import http from "github.com/kaitk/goose-http@v0.8.0";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.protobuf;
 

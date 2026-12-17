@@ -4,7 +4,7 @@
 // percent-encoded, the refusals of a request that isn't one gRPC message,
 // and grpc-status 12 for a call no route serves.
 import std;
-import http from "github.com/kaitk/goose-http@v0.7.0";
+import http from "github.com/kaitk/goose-http@v0.8.0";
 import plod from "../../";
 import plod.grpc;
 import expect from "../";
