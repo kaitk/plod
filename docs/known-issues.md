@@ -142,6 +142,16 @@ Traps met counting the routers' instructions (2026-10-13, h2load 1.70.0):
   the source ... used to generate cache", before viltrum is built. Delete
   `aegon-build/CMakeCache.txt` and build again; CMake configures afresh and keeps the
   fetched sources (2026-10-24).
+- `plod::cached_files` over a directory reached through a symbolic link, such as a
+  `/data` that links to a checkout's data, can't be watched: goose-http's file cache
+  watches no path through a link, and then stats each file, and each `.br` or `.gz`
+  sibling it tries, on every request. On Tiamat that was about 1.7 `statx` calls and 3.5
+  to 4.9 µs of CPU a static-h2 request, growing with the workers. HttpArena bind-mounts
+  `/data/static` as a directory. Point the entry at the real path when measuring the
+  static profiles natively (2026-12-17).
+- In WSL2 on Tiamat (kernel 6.18), `perf` counts hardware events: cycles, instructions,
+  and the AMD fill events (`ls_any_fills_from_sys.*`, `l2_pf_*`), with `sudo`, since
+  `perf_event_paranoid` is 2 (2026-12-17).
 
 ### The REST benchmark on macOS
 
