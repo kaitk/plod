@@ -242,31 +242,9 @@ recursive fn json_values(r: json::Reader&, depth: i64) -> i64 {
     return n;
 }
 
-// POST /json's nesting limit: format recurses once a level, and a body nested
-// about 50,000 deep overflows the worker's stack, which ends the process.
+// POST /json's nesting limit: write recurses once a level, and a body nested
+// about 50,000 deep would overflow the worker's stack, which ends the process.
 let ROUND_TRIP_DEPTH = 512;
-
-// Whether text nests arrays and objects deeper than limit, outside strings.
-fn nested_deeper(text: const u8[:], limit: i64) -> bool {
-    var depth: i64 = 0;
-    var in_string = false;
-    var escaped = false;
-    for c in text {
-        if in_string {
-            if escaped { escaped = false; }
-            else if c == '\\' { escaped = true; }
-            else if c == '"' { in_string = false; }
-        } else if c == '"' {
-            in_string = true;
-        } else if c == '[' || c == '{' {
-            depth++;
-            if depth > limit { return true; }
-        } else if c == ']' || c == '}' {
-            depth--;
-        }
-    }
-    return false;
-}
 
 // POST /json?k=: any JSON document, parsed into the json module's document
 // tree, every array in it reversed and rotated right by k, and written from
@@ -276,7 +254,6 @@ fn round_trip(cx) {
     let k, has_k = plod::query_int(cx, "k");
     guard has_k && k >= 0 else { plod::fail_param(cx, "k: a whole number from 0"); }
     let body = plod::body(cx);
-    guard !nested_deeper(body, ROUND_TRIP_DEPTH) else { plod::fail(cx, 400, "nested_too_deeply"); }
     var doc: json::Node[>..] = [];
     var decoded: u8[>..] = [];
     let root, why = json::parse(body, doc, decoded);
@@ -287,7 +264,9 @@ fn round_trip(cx) {
             _ => {},
         }
     }
-    plod::json(cx, 200, root);
+    var out: u8[>..] = [];
+    guard write(out, root, 1) else { plod::fail(cx, 400, "nested_too_deeply"); }
+    plod::json_bytes(cx, 200, out);
 }
 
 // Relinks array n's elements reversed and rotated right by r: with
@@ -320,35 +299,42 @@ fn reorder(n: json::Node&, r: i64) {
     }
 }
 
-recursive fn format(out: u8[>..]&, n: const json::Node&) {
+// n as JSON, or false, with out part written, where a container in it sits
+// deeper than ROUND_TRIP_DEPTH, n itself at depth.
+recursive fn write(out: u8[>..]&, n: const json::Node&, depth: i64) -> bool {
+    var ok = true;
     match n.val {
         Null => out.append("null"),
         Bool b => json::format_bool(out, b.v),
         Int i => json::format_int(out, i.v),
         Num x => json::format_number(out, x.v),
-        Str s => json::format_string(out, s.s),
+        Str s => http::json_string(out, s.s),
         Arr => {
+            guard depth <= ROUND_TRIP_DEPTH else { return false; }
             out.push('[');
             var first = true;
             json::each(n) { c =>
                 if !first { out.push(','); }
                 first = false;
-                format(out, c);
+                ok = ok && write(out, c, depth + 1);
             };
             out.push(']');
         },
         Obj => {
+            guard depth <= ROUND_TRIP_DEPTH else { return false; }
             out.push('{');
             var first = true;
             json::each(n) { c =>
                 if !first { out.push(','); }
                 first = false;
-                json::format_key(out, c.key);
-                format(out, c);
+                http::json_string(out, c.key);
+                out.push(':');
+                ok = ok && write(out, c, depth + 1);
             };
             out.push('}');
         },
     }
+    return ok;
 }
 
 // gRPC's GetSum (HttpArena's requests/benchmark.proto):
