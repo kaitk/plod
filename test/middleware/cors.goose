@@ -2,7 +2,7 @@
 // a refused origin, a preflight, an OPTIONS that isn't one, any origin
 // with credentials (answered "*", without them), and a listed origin with credentials.
 import std;
-import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
+import http from "github.com/kaitk/goose-http@v0.8.4";
 import plod from "../../";
 import expect from "../";
 import common;

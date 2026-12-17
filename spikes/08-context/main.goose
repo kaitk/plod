@@ -1,7 +1,7 @@
 // Spike 08: hand-written routes whose functions take only cx, with the
 // worker's state and the router in it. README.md has the verdict.
 import std;
-import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
+import http from "github.com/kaitk/goose-http@v0.8.4";
 import .plod;
 
 struct App { name: const u8[:], projects: i64 }

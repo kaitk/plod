@@ -2,7 +2,7 @@
 // plod::fail outside plod::route: serve's handler runs outside any route, so
 // the failure has no route to leave.
 import std;
-import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
+import http from "github.com/kaitk/goose-http@v0.8.4";
 import plod from "../../";
 
 fn main() {

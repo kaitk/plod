@@ -17,7 +17,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
+import http from "github.com/kaitk/goose-http@v0.8.4";
 
 // Reads the request's body in pieces as they arrive, up to limit bytes, with
 // u in cx.state.use. The route returns without an answer, and the

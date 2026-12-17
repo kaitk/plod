@@ -1,6 +1,6 @@
 // A string parameter's format is ascii or an error, and the router checks it.
 import std;
-import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
+import http from "github.com/kaitk/goose-http@v0.8.4";
 import plod from "../../";
 import plod.gen.gen;
 import common;

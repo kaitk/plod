@@ -3,7 +3,7 @@
 // each schema object in its subset, and refuses a schema outside it, such as
 // a oneOf of shapes, so a type standing for that schema has none.
 import std;
-import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
+import http from "github.com/kaitk/goose-http@v0.8.4";
 import plod from "../../";
 
 struct Shape { kind: u8[], radius: f64 }

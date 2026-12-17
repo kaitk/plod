@@ -1,7 +1,7 @@
 // plod::bearer: a token in any case of the scheme, none, another scheme, an
 // empty one, and one the program refuses.
 import std;
-import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
+import http from "github.com/kaitk/goose-http@v0.8.4";
 import plod from "../../";
 import expect from "../";
 import common;
