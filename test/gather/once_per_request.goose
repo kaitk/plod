@@ -4,7 +4,7 @@
 // the TIMEOUT after plod::pause. plod::later_call is true at each later call.
 // plod::timed's log line comes once for each request (once.stderr).
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.2";
+import http from "github.com/kaitk/goose-http@v0.8.3";
 import plod from "../../";
 import expect from "../";
 

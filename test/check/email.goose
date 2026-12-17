@@ -1,6 +1,6 @@
 // plod::is_email, format email's check.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.2";
+import http from "github.com/kaitk/goose-http@v0.8.3";
 import plod from "../../";
 
 fn main() {

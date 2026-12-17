@@ -5,7 +5,7 @@
 //
 //   goose docs/tutorial/11-waiting/test.goose
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.2";
+import http from "github.com/kaitk/goose-http@v0.8.3";
 import plod from "../../../";
 import db from "../db/";
 import .database;

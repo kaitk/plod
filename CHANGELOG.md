@@ -3,6 +3,19 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.27 (2026-12-17)
+
+Smaller io_uring rings, over goose-http `v0.8.3` and Goose `v2026.6`. goose-compress
+`v0.1.7`, goose-hash `v0.0.6`, and goose-tls `v0.0.10` as before. No breaking changes,
+and no change to Plod's own code.
+
+Changed:
+
+- goose-http `v0.8.3`: a worker's io_uring rings have 512 entries, where they had
+  1,024, and take 68 KiB of kernel memory instead of 132 KiB. The HttpArena entry, 64
+  workers: 57 to 51 MiB idle, and about 6 MiB less at the static-h2 and async peaks, at
+  the same rate.
+
 ## v0.5.26 (2026-12-17)
 
 Timed waits answered in smaller passes, over goose-http `v0.8.2` and Goose `v2026.6`.

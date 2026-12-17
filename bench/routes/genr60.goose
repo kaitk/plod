@@ -7,7 +7,7 @@
 //   genr60 http [port]   (WORKERS 1)
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.2";
+import http from "github.com/kaitk/goose-http@v0.8.3";
 import plod from "../../../";
 import .routes_gen;
 import .app;

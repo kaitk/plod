@@ -4,7 +4,7 @@
 // the generator writes now.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.2";
+import http from "github.com/kaitk/goose-http@v0.8.3";
 import plod from "../../";
 import expect from "../";
 import expect.gen.api_gen;
