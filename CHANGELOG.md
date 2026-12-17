@@ -3,6 +3,28 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.24 (2026-12-17)
+
+Less memory a worker, and less CPU and memory traffic for static files over h2 and TLS,
+over goose-http `v0.8.0`, goose-tls `v0.0.10`, goose-compress `v0.1.7`, and Goose
+`v2026.6`. goose-hash `v0.0.6` as before. No breaking changes, and no change to Plod's
+own code.
+
+Changed:
+
+- goose-http `v0.8.0`: the large globals of a worker grow on first use, and its
+  io_uring rings take 1,024 entries; `plod::cached_files` keeps one copy of each version
+  of a file for the process, which every worker's cache shares; h2 over TLS seals
+  straight into the buffer it sends (goose-tls `v0.0.10`), 64 KiB at a time, and sends
+  once 1 MiB is sealed or the burst is answered (`Config.h2_pass`). In the HttpArena
+  entry at 64 workers, idle memory falls from 178 to 73 MiB, and static-h2 takes 8
+  percent less CPU a request, with 26 percent less memory traffic.
+- goose-compress `v0.1.7`: level 1, the default for `plod::compressed`, is 6 to 10
+  percent faster and 2.5 to 3.8 percent smaller on 4 to 8 KB JSON bodies.
+- The HttpArena entry's `POST /json` checks the nesting limit as it writes the answer,
+  and writes strings with `http::json_string`, where it scanned the body once more
+  first: 24 percent less CPU a request.
+
 ## v0.5.23 (2026-12-16)
 
 Faster io_uring with many connections a worker below saturation, over goose-http
