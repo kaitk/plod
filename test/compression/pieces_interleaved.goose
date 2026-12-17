@@ -14,7 +14,7 @@ import common;
 // The pieces numbered ns coded alone, each flushed, then the coding's
 // trailer: an h2 or HTTP/3 body, which has no chunks.
 fn alone(ns: const i64[:]) -> u8[>..] {
-    var e = compress::encoder(compress::GZIP, 1);
+    var e = compress::encoder(compress::GZIP, 2);
     var body: u8[>..] = [];
     for n in ns {
         compress::write(e, piece(n), body);

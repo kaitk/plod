@@ -18,7 +18,7 @@ fn main() {
             };
         };
     };
-    let gz = coded(compress::GZIP, 1);
+    let gz = coded(compress::GZIP, 2);
     let head = "HTTP/1.1 200 OK\r\nServer-Timing: app;dur=";
     expect::same(out[..head.len], head);
     assert(out[head.len] >= '0' && out[head.len] <= '9');

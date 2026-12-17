@@ -394,7 +394,7 @@ let ARCHIVE = http::Compression { level: 9, zstd: false, .. };
 
 | Field | Default | Sets |
 |---|---|---|
-| `level` | 1 | gzip's and deflate's level, 1 to 9 |
+| `level` | 2 | gzip's and deflate's level, 1 to 9 |
 | `zstd_level` | 1 | zstd's level, 1 to 22 |
 | `zstd` | `true` | whether zstd is offered |
 | `min_size` | 256 | the shortest body compressed, in bytes |

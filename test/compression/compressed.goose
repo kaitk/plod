@@ -10,14 +10,14 @@ import common;
 
 fn main() {
     let t = records();
-    let gz = coded(compress::GZIP, 1);
+    let gz = coded(compress::GZIP, 2);
     assert(gz.len < t.len / 4);
     expect::same(served(expect::request("GET", "/big", GZIP)),
                  str("HTTP/1.1 200 OK\r\n", JSON_HEAD, "Content-Encoding: gzip\r\nContent-Length: ", gz.len, "\r\n\r\n", gz));
     let zs = coded(compress::ZSTD, 1);
     expect::same(served(expect::request("GET", "/big", "Accept-Encoding: gzip, deflate, br, zstd\r\n")),
                  str("HTTP/1.1 200 OK\r\n", JSON_HEAD, "Content-Encoding: zstd\r\nContent-Length: ", zs.len, "\r\n\r\n", zs));
-    let zl = coded(compress::ZLIB, 1);
+    let zl = coded(compress::ZLIB, 2);
     expect::same(served(expect::request("GET", "/big", "Accept-Encoding: deflate\r\n")),
                  str("HTTP/1.1 200 OK\r\n", JSON_HEAD, "Content-Encoding: deflate\r\nContent-Length: ", zl.len, "\r\n\r\n", zl));
     // A level of the program's.

@@ -33,7 +33,7 @@ coded GET '/v1/export?limit=1000' -H 'Accept-Encoding: identity'
 coded GET '/v1/export?limit=1000' -H 'Accept-Encoding: gzip'
 coded GET '/v1/export?limit=1000' -H 'Accept-Encoding: deflate'
 coded GET '/v1/export?limit=0' -H 'Accept-Encoding: gzip'
-# /archive's options: level 9, smaller than /v1's level 1; and gzip where
+# /archive's options: level 9, smaller than /v1's level 2; and gzip where
 # zstd is offered, since the archive doesn't offer zstd. A listing of five,
 # past the 256-byte minimum, is compressed under both.
 coded GET '/archive/events?limit=100' -H 'Accept-Encoding: gzip'

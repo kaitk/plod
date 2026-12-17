@@ -29,11 +29,11 @@ fn coded_chunks<E>(e: E&, n: i64) -> u8[>..] {
 
 fn main() {
     let get = "GET /export HTTP/1.1\r\n";
-    var gzip = compress::encoder(compress::GZIP, 1);
+    var gzip = compress::encoder(compress::GZIP, 2);
     let gz, l1 = streamed(str(get, GZIP, "\r\n"), 3);
     expect::same(gz, str(CSV_HEAD, "Content-Encoding: gzip\r\n\r\n", coded_chunks(gzip, 3)));
     expect::same(l1, "M1 M2 M3 ");
-    var zlib = compress::encoder(compress::ZLIB, 1);
+    var zlib = compress::encoder(compress::ZLIB, 2);
     let zl, l2 = streamed(str(get, "Accept-Encoding: deflate\r\n\r\n"), 3);
     expect::same(zl, str(CSV_HEAD, "Content-Encoding: deflate\r\n\r\n", coded_chunks(zlib, 3)));
     expect::same(l2, "M1 M2 M3 ");

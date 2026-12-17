@@ -48,7 +48,7 @@ fn handle(cx) {
     plod::timed(cx) {
         plod::routes(cx) { cx =>
             plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-            // goose-http's defaults: level 1, zstd offered, from 256 bytes.
+            // goose-http's defaults: level 2, zstd offered, from 256 bytes.
             plod::scope(cx, "/v1") { plod::compressed(cx) { cx => events(cx); }; };
             plod::scope(cx, "/archive") { plod::compressed(cx, ARCHIVE) { cx => events(cx); }; };
         };
