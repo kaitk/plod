@@ -2,7 +2,7 @@
 // share: the routes' waits and the case functions that resume them, which
 // log what they saw, through plod::serve_one.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.1";
+import http from "github.com/kaitk/goose-http@v0.8.2";
 import plod from "../../";
 import expect from "../";
 
