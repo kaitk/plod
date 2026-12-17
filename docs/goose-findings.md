@@ -313,6 +313,25 @@ now calls for strings. On arm64, `find_any` has no vector path and tests a byte 
 time through a table (`gs_scan_any_bytes`); there `http::json_string` still took the
 entry from 100,365 to 97,042 instructions a request (callgrind, Linux arm64).
 
+### `json::parse` finds a string's end a byte at a time
+
+Found on `35f3c0c` (v2026.6), 2026-12-17. Status: open.
+
+`json::parse` finds where each key and string ends with `scan_string`, which tests one
+byte a loop for `"`, `\` and the control bytes, and `decode_string` copies a string with
+escapes a byte at a time. In the HttpArena entry's `POST /json` round trip, on the
+profile's corpus of 2 to 24 KiB documents, `json::parse` was 34% of the server's
+samples and `decode_string` another 3%; `scan_string`'s two comparisons alone were a
+quarter of `parse`'s (perf, Ryzen 7 5800X3D, Linux 6.18). std's `find_any` with a
+`ByteSet` of those bytes scans 16 bytes at a time on x86-64, as `http::json_string`
+does on the way out.
+
+Expected: `scan_string` and `decode_string` through `find_any`, as `format_string`
+above would be.
+
+Workaround: none. The profile asks for the framework's own JSON library, which is
+Goose's, and a parser of Plod's own would be a second one to keep.
+
 ### goose build takes no C compiler flags
 
 Found and checked on `8511ae34bdc9aabf77baaab80b4d659ea87835e2`, release `v2026.3`, the
