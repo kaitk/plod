@@ -1,6 +1,6 @@
 // plod::text, plod::json, and plod::empty, byte for byte.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.0";
+import http from "github.com/kaitk/goose-http@v0.8.1";
 import plod from "../../";
 import expect from "../";
 import common;
