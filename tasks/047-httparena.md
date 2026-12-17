@@ -1605,15 +1605,17 @@ The rules (`site/content/docs/test-profiles/h3/`), the scripts, and the h3 entri
 - Nothing in goose-http task 067's "Not built" list is checked by `validate.sh` or
   exercised by h2load-h3: the h3 routes, `/baseline2` and `/static/*name`, don't wait.
 
-### Plod v0.5.24, 2026-12-17
+### Plod v0.5.25, 2026-12-17
 
 The board holds the entry from #1982 (Plod `v0.5.22`, merged 2026-12-15). The fork's
-`plod-v0.5.24` (`97df19648`) is upstream's `aa20525dd` with `frameworks/plod`
-replaced by Plod's `bench/httparena/plod` at `f38820a7` (Plod `v0.5.24`, goose-http
-`v0.8.0`, goose-tls `v0.0.10`, goose-compress `v0.1.7`, goose-postgres `v0.0.21`).
-It is pushed, and no pull request is open yet. `validate.sh plod` on that upstream
-commit, in WSL2 through the harness container (`bench/README.md`, "In WSL under Docker
-Desktop"), with `H2LOAD_H3_IMAGE=h2load-h3:local`: 200 passed, 0 failed.
+`plod-v0.5.25` (`242c15418`) is upstream's `aa20525dd` with `frameworks/plod`
+replaced by Plod's `bench/httparena/plod` at `bdff5f9a` (Plod `v0.5.25`, goose-http
+`v0.8.1`, goose-tls `v0.0.10`, goose-compress `v0.1.7`, goose-postgres `v0.0.22`).
+It is pushed, and no pull request is open yet; it replaces the fork's `plod-v0.5.24`.
+`validate.sh plod` on that upstream commit, in WSL2 through the harness container
+(`bench/README.md`, "In WSL under Docker Desktop"), with
+`H2LOAD_H3_IMAGE=h2load-h3:local`: 200 passed, 0 failed, for `v0.5.24` and again for
+`v0.5.25`.
 
 `"resilience": true` in `meta.json` runs nothing by itself: the suite runs when a pull
 request touching `frameworks/plod` gets the comment `/resilience -f plod`, and the board
