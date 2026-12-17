@@ -6,7 +6,7 @@
 //
 //   short60 http [port]   (WORKERS 1)
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 import plod from "../../";
 import compact from "../../spikes/12-compact-routes";
 

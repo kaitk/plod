@@ -4,7 +4,7 @@
 // its bytes back; then a subprotocol named in the 101, and the refusals in
 // Plod's error shape, a protocol that isn't a field value's among them.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import plod from "../../";
 import plod.websocket;

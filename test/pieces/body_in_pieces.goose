@@ -1,7 +1,7 @@
 // plod::body_in_pieces: a body that came with its head, an empty one, a
 // longer one a piece at a time, and one over the limit.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 import plod from "../../";
 import expect from "../";
 import common;

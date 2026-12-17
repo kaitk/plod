@@ -1,7 +1,7 @@
 // plod gen's errors for a $ref outside its subset: another document,
 // a missing schema, a keyword beside it, and cycles.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 import plod from "../../";
 import plod.gen.gen;
 import common;

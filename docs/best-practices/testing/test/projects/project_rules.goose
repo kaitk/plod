@@ -1,7 +1,7 @@
 // The projects' rules, called as plain functions: no server, thread, or
 // database.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 import plod from "../../../../../";
 import app from "../../";
 

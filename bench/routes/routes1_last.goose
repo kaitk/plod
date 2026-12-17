@@ -5,7 +5,7 @@
 //
 //   routes1_last http [port]   (WORKERS 1)
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 
 fn handle(req: const http::Request&, out: http::Reply) {
     var r = http::router(req);

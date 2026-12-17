@@ -1,7 +1,7 @@
 // Query parameters: plod::query, plod::query_int, and plod::query_bool,
 // decoded, missing, and each failure's answer, and plod::require.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 import plod from "../../";
 import expect from "../";
 import common;

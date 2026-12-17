@@ -1,7 +1,7 @@
 // What the runtime's tests share: a context to call a handler with, and a
 // project that a route loads through two calls that may fail.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.3";
+import http from "github.com/kaitk/goose-http@76663c17bc2b5f081353830efe8de9e71d03965b";
 import plod from "../../";
 import expect from "../";
 
