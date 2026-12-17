@@ -1355,6 +1355,24 @@ built from the whole package with `golang:1.22-alpine`, as before, and ran every
   ws-pong-flood 16, and dheat's 4,000 handshakes all failed: the entry offers no DHE,
   the suite's immune case.
 
+## The resilience suite on HttpArena's host, 2026-12-17
+
+[#2044](https://github.com/http-arena/HttpArena/pull/2044)'s run (Plod `v0.5.25`,
+goose-http `v0.8.1`) scored 29 of 43 on the bench host (Threadripper PRO 3995WX,
+251 GiB), at the suite's default 32,768 connections: 14 attacks OOM-killed the 4 GiB box
+within seconds. The memory is kernel socket buffers, charged to the box's cgroup, which
+a small VM's `tcp_mem` caps before the box fills (`docs/known-issues.md`, "Benchmarks").
+Most of it was refused connections lingering with full receive queues, while the attack
+client went on writing. goose-http task 081 has the measurements and the fix: a refused
+connection drops at most 64 KiB, then is reset.
+
+In WSL2 with `tcp_mem` raised, at 32,768 connections in a 4 GiB box, Plod `v0.5.27`'s
+entry with that change scored 42 of 43; at the VM's default `tcp_mem`, 43 of 43.
+slow-read still OOM-kills it on the raised `tcp_mem`: a client that reads a byte a second
+holds each socket's send buffer, about 300 KiB of `/static/vendor.js`. On the bench host
+it kills 9 of 21 other entries too. pipelining-flood survived at 4,041 MiB, close to the
+box.
+
 ## production-stack in the pull request's run, 2026-12-13
 
 Open. Part of the cause, found after the list below, though it doesn't explain all of

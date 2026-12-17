@@ -152,6 +152,27 @@ Traps met counting the routers' instructions (2026-10-13, h2load 1.70.0):
 - In WSL2 on Tiamat (kernel 6.18), `perf` counts hardware events: cycles, instructions,
   and the AMD fill events (`ls_any_fills_from_sys.*`, `l2_pf_*`), with `sudo`, since
   `perf_event_paranoid` is 2 (2026-12-17).
+- HttpArena's resilience suite passes in a small VM and OOM-kills the entry on a large
+  host, because the kernel charges socket buffers to the box's memory cgroup and
+  `net.ipv4.tcp_mem`, which caps all TCP memory, is sized from the machine's RAM: about
+  1.4 GiB in a 15 GiB WSL2 VM, about 23 GiB on HttpArena's 251 GiB host. In the VM the
+  kernel throttles the sockets before the 4 GiB box fills. To reproduce the host, raise
+  it and use Ubuntu's `tcp_rmem` (WSL's kernel defaults to a 32 MiB maximum), then put
+  both back:
+
+  ```sh
+  sysctl -w net.ipv4.tcp_mem="1500000 2000000 2500000" \
+      net.ipv4.tcp_rmem="4096 131072 6291456" net.ipv4.ip_local_port_range="1024 65535"
+  ```
+
+  2.5 M pages (about 10 GiB) is past the box but leaves the VM room for the attack
+  client's own sockets. Run all 32,768 connections (`RES_CONNS`, `RES_DECOMP_CONNS`,
+  `RES_WS_CONNS`, `RES_H2_CONNS`) in the default 4 GiB box: the host's limit is 128 KiB
+  a connection, the default receive buffer. During an attack, the box's
+  `memory.stat` (`/sys/fs/cgroup/system.slice/docker-<id>.scope/`) splits `sock` from
+  `anon`, and `ss -tmna '( sport = :8080 )'` gives each socket's `skmem` with its TCP
+  state. `ss` puts `skmem` on the line after the state (goose-http task 081,
+  2026-12-17).
 
 ### The REST benchmark on macOS
 
