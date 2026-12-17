@@ -1643,6 +1643,22 @@ shows the score from the `site/data/resilience/plod.json` that run commits
 `/benchmark -f plod`, so the board has no resilience score for Plod. The new pull
 request takes both comments.
 
+### Plod v0.5.28, 2026-12-17
+
+goose-http `v0.8.4` (`4cae4aaf`) bounds a refused connection's linger (its task 081),
+and Plod `v0.5.28` (`6cfb1e86`) moves to it; the entry builds on it at `c123fb36`.
+`validate.sh plod` at upstream's `f0225aa5`, in WSL2 through the harness container
+as above: 200 passed, 0 failed.
+
+The open pull request is [#2044](https://github.com/MDA2AV/HttpArena/pull/2044), from
+the fork's `plod-v0.5.25`, not `plod`, so `bench/httparena-submit.sh`'s check finds
+none. Its last runs were `/resilience -f plod` (04:42 UTC) and `/benchmark -f plod`
+(04:45 UTC) at `242c1541` (`v0.5.25`); the bot committed their results at 07:49 and
+08:56, and nothing was queued after. The branch took a merge of upstream's `main` at
+`f0225aa5` (`4ec4b98f`) and the entry at `c123fb36` (`1cd50394`, then `d71ef38c` for
+LF line endings), pushed as a fast-forward. The comments and the description's
+versions are left to post by hand.
+
 ## Bounding production-stack's memory
 
 Done (2026-10-23), after a review

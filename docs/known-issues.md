@@ -115,6 +115,10 @@ traps apply too.
 
 ## Benchmarks
 
+On Windows with `core.autocrlf=true`, `git archive` writes text files with CRLF, so
+`bench/httparena-submit.sh` there commits `frameworks/plod` with every line changed
+(2026-12-17). Run it with `git -c core.autocrlf=false`, or from Linux.
+
 Traps met counting the routers' instructions (2026-10-13, h2load 1.70.0):
 
 - h2load counts a 4xx response as "failed", not "succeeded", and `count.sh` exits unless
