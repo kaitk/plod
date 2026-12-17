@@ -3,6 +3,19 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.26 (2026-12-17)
+
+Timed waits answered in smaller passes, over goose-http `v0.8.2` and Goose `v2026.6`.
+goose-compress `v0.1.7`, goose-hash `v0.0.6`, and goose-tls `v0.0.10` as before. No
+breaking changes, and no change to Plod's own code.
+
+Changed:
+
+- goose-http `v0.8.2`: `serve`'s io_uring loop answers at most 64 due waits a pass. A
+  pass that answered every due wait at once bunched a worker's connections into one
+  wave a cycle; with 1,000 connections a worker on a timed route, the rate rose by half
+  and latency fell by a third.
+
 ## v0.5.25 (2026-12-17)
 
 `plod::cached_files` keeps its file watch with many workers, over goose-http `v0.8.1`
