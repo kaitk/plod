@@ -1757,6 +1757,47 @@ it scored 41 of 43 ("The resilience suite on HttpArena's host", above).
 `/benchmark -f plod --save` was requested at 06:56 UTC
 ([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7832890475)).
 
+The bot measured `009dcc077`, its own commit of the resilience results on `5a5aa7b2`,
+so the entry is the same, and reported at 08:03 UTC
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7834343863)).
+All four compliance suites passed in full, as before. Against #2044's run of
+2026-12-17 (`v0.5.25`, goose-http `v0.8.1`), the profiles that moved by more than 3%,
+with the server's CPU a request from the report's CPU and rate:
+
+| Profile | Connections | `v0.5.25` | `v0.5.30` | Change | CPU a request |
+|---|---:|---:|---:|---:|---|
+| static-h2 | 256 | 1,013,155 | 1,260,445 | +24.4% | 60.4 to 45.7 µs |
+| static-h2 | 1,024 | 1,017,543 | 1,212,933 | +19.2% | 60.7 to 49.8 µs |
+| json-h2c | 1,024 | 4,927,646 | 5,624,554 | +14.1% | 12.6 to 10.0 µs |
+| json-h2c | 4,096 | 4,658,915 | 5,267,463 | +13.1% | 13.1 to 11.5 µs |
+| async | 32,000 | 2,777,308 | 2,865,098 | +3.2% | 18.3 to 18.1 µs |
+| baseline-h2c | 256 | 14,789,223 | 15,258,031 | +3.2% | 0.95 to 1.04 µs |
+| baseline-h2 | 256 | 14,325,705 | 14,772,763 | +3.1% | 1.02 to 1.09 µs |
+| baseline-h3 | 64 | 7,242,832 | 7,464,019 | +3.1% | 4.6 to 4.1 µs |
+| json-comp | 4,096 | 1,169,582 | 1,087,939 | -7.0% | 55.1 to 59.2 µs |
+| json-comp | 16,384 | 1,131,401 | 1,063,405 | -6.0% | 55.2 to 58.8 µs |
+
+- json-comp is the one profile that dropped: gzip at level 2 (goose-http `v0.8.5`)
+  costs about 4 µs more a request. Its responses are about 3% smaller, and the score
+  scales by the square of the size ratio, about ×1.06, so its score should hold about
+  even; the report gives rates, not sizes, so that is unchecked.
+- 8gbit held at 49.4 K, at 37.9 µs a request against 40.5 µs.
+- latency-1m held its rate, but its p99.9 rose from 269 µs to 3,505 µs, with p99 at
+  168 µs against 160 µs; latency-10k didn't change. One run each, not looked into.
+- The rest are within 3%: static-tls -1.5%, fortunes -1.2%, gateway-64 -1.3% and
+  -0.6%, unary-grpc -1.4% at 256 connections. Memory fell on every profile but the
+  gateways, production-stack, and connections-1m: baseline from 147 to 126 MiB, and
+  static-h2 at 1,024 connections from 533 to 238 MiB.
+
+The report's composite in the board's default view, `v0.5.25`'s run against this one:
+HTTP/1.1 6,616.5 (5th of 42) to 6,639.9 (3rd of 43); HTTP/2 3,252.1 (7th of 24) to
+3,431.7 (4th of 26); HTTP/3 1,661.1 to 1,690.8 (2nd of 16 in both); Gateway 2,988.1
+to 2,974.1 (1st); gRPC 1,943.7 to 1,940.6 (3rd); WebSocket 2,893.8 to 2,888.8 (4th);
+Database 1,904.5 to 1,896.8 (3rd). The fields grew since, and the main rows each
+was compared with were measured on another day. In the HTTP/1.1 experimental league,
+`v0.5.25`'s run put the entry 5th at 6,544, with async 52, json-comp 57, and 8gbit 58
+points below their leaders; this report doesn't give that view.
+
 ## Bounding production-stack's memory
 
 Done (2026-10-23), after a review
