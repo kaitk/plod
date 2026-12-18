@@ -1837,6 +1837,27 @@ requested at once
 Expected against `v0.5.30`'s run: echo-ws at 16,384 near 4.1 M, and json-comp near
 1.17 M.
 
+The bot reported at 16:58 UTC
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7847394724)).
+All four compliance suites passed in full. Against `v0.5.30`'s run, the profiles that
+moved by more than 2%:
+
+| Profile | Connections | `v0.5.30` | `v0.5.32` | Change |
+|---|---:|---:|---:|---:|
+| json-comp | 4,096 | 1,087,939 | 1,184,343 | +8.9% |
+| json-comp | 16,384 | 1,063,405 | 1,153,177 | +8.4% |
+| echo-ws | 16,384 | 3,813,178 | 4,113,803 | +7.9% |
+| echo-ws-pipeline | 16,384 | 57,754,748 | 61,703,731 | +6.8% |
+| gateway-h3 | 64 | 201,292 | 206,638 | +2.7% |
+
+- The rest are within 2%: fortunes +0.1% and async-db -0.6%, so their drops against
+  main's entry repeat but don't grow; baseline-h2c at 4,096 -1.9%.
+- latency-1m's p99.9 is back to 977 µs from 3,505 µs; 8gbit's from 4,210 to 1,142 µs.
+- The composite against main's entry: HTTP/1.1 6,632.9 (3rd of 43), HTTP/2 3,416.2
+  (4th of 26), HTTP/3 1,714.6 (2nd of 16), Gateway 2,988.7 (1st of 4), gRPC 1,949.9
+  (2nd of 15), WebSocket 2,933.3 (3rd of 27; main's 2,958.1 was 2nd), Database 1,891.9
+  (3rd of 19; main's 1,923.1 was 1st).
+
 ## Bounding production-stack's memory
 
 Done (2026-10-23), after a review
