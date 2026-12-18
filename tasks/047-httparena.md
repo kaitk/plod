@@ -1659,6 +1659,21 @@ none. Its last runs were `/resilience -f plod` (04:42 UTC) and `/benchmark -f pl
 LF line endings), pushed as a fast-forward. The comments and the description's
 versions are left to post by hand.
 
+### Plod v0.5.29, 2026-12-18
+
+goose-http `v0.8.5` (`0f0d1ba7`) holds a file back from a client that doesn't read
+and sends no `Server` field by default (its task 081), and Plod `v0.5.29` (`c480309d`)
+moves to it; the entry builds on it at `20bec077`. Plod's `scripts/test.sh` passed on
+`c480309d`; `validate.sh` wasn't run here, as a measurement held the other CPUs, so
+the pull request's own validation is the check.
+
+[#2044](https://github.com/http-arena/HttpArena/pull/2044) took a merge of upstream's
+`main` at `757a15ac` (`9cb58d63`) and the entry at `20bec077` (`4e5bc004`), pushed to
+`plod-v0.5.25` as a fast-forward with no run on the pull request in progress, and its
+title and description now name `v0.5.29`. No run is requested yet: `/resilience -f
+plod --save` waits for the per-worker memory budget's release (goose-http `v0.8.6`,
+Plod `v0.5.30`).
+
 ## Bounding production-stack's memory
 
 Done (2026-10-23), after a review
