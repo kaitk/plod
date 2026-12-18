@@ -1798,6 +1798,19 @@ was compared with were measured on another day. In the HTTP/1.1 experimental lea
 `v0.5.25`'s run put the entry 5th at 6,544, with async 52, json-comp 57, and 8gbit 58
 points below their leaders; this report doesn't give that view.
 
+### Plod v0.5.31, 2026-12-18
+
+goose-http `v0.8.7` (`f1a970fe`) gives each TCP listener a 32 KiB `SO_RCVBUF` under a
+memory budget, and a WebSocket a 16 KiB `TCP_NOTSENT_LOWAT`, so connections the loop
+hasn't read no longer fill the container with receive queues (its task 081: all 43
+attacks survived locally, each peak at most 2,005 MiB, where the board's run of
+`v0.8.6` had two OOM kills). Plod `v0.5.31` (`0a11ba39`) moves to it; the entry
+builds on it at `27e8a8bd`. Plod's `scripts/test.sh` passed on `0a11ba39`.
+
+#2044 took the entry at `27e8a8bd` (`f4b3dbee`, on upstream's `main` at `757a15ac` as
+before), pushed to `plod-v0.5.25` as a fast-forward at 13:14 UTC, with HttpArena's queue
+empty. Its title and description still name `v0.5.30`. `/resilience -f plod --save` is requested next.
+
 ## Bounding production-stack's memory
 
 Done (2026-10-23), after a review
