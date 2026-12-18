@@ -1,7 +1,7 @@
 // Each error plod's protobuf reader reports, with the byte it reports it
 // at, and that the first error is kept and every read after it stops.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.6";
+import http from "github.com/kaitk/goose-http@v0.8.7";
 import plod from "../../";
 import plod.protobuf;
 import expect from "../";

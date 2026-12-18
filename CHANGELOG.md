@@ -3,6 +3,22 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.31 (2026-12-18)
+
+Small receive buffers under the memory budget, over goose-http `v0.8.7` and Goose
+`v2026.6`. goose-compress `v0.1.7`, goose-hash `v0.0.6`, and goose-tls `v0.0.10` as
+before. No breaking changes, and no change to Plod's own code.
+
+Changed:
+
+- goose-http `v0.8.7`: under a memory budget, each Linux TCP listener gets a 32 KiB
+  `SO_RCVBUF`, so connections that wait for the loop to read them no longer fill a
+  container with receive queues. Receive autotuning is off then, so one upload over an
+  80 ms path tops out at about 0.4 to 0.8 MB/s. A WebSocket gets a 16 KiB
+  `TCP_NOTSENT_LOWAT`, so a client that doesn't read leaves its frames where the budget
+  charges them. HttpArena's resilience suite, the entry in a 4 GiB box at 32,768
+  connections, 20 s attacks: all 43 survive, each peak at most 2,005 MiB.
+
 ## v0.5.30 (2026-12-18)
 
 A memory budget for connections whose clients don't read, over goose-http `v0.8.6` and

@@ -11,7 +11,7 @@
 import std;
 import os;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.6";
+import http from "github.com/kaitk/goose-http@v0.8.7";
 import plod from "../../";
 
 struct Project { id: i64, name: u8[..256], deleted: bool = false }
