@@ -14,8 +14,8 @@ on arm64, which the release has no archive for.
 
 | Package | Tag | What for |
 |---|---|---|
-| [Plod](https://github.com/kaitk/plod) | `v0.5.29` | The framework, with `plod::try_reply`, `plod::bytes`, `plod::field`, `plod::cached_files`, `plod.h3`, `plod.protobuf`, and `plod.grpc` |
-| [goose-http](https://github.com/kaitk/goose-http) | `v0.8.5` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
+| [Plod](https://github.com/kaitk/plod) | `v0.5.30` | The framework, with `plod::try_reply`, `plod::bytes`, `plod::field`, `plod::cached_files`, `plod.h3`, `plod.protobuf`, and `plod.grpc` |
+| [goose-http](https://github.com/kaitk/goose-http) | `v0.8.6` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
 | [goose-compress](https://github.com/kaitk/goose-compress) | `v0.1.7` | gzip, deflate, and zstd |
 | [goose-tls](https://github.com/kaitk/goose-tls) | `v0.0.10` | A TLS 1.3 server in Goose, with QUIC's handshake and packet protection, over OpenSSL's libcrypto for the ciphers and keys |
 | [goose-hash](https://github.com/kaitk/goose-hash) | `v0.0.6` | SHA-1 for the WebSocket handshake, SHA-256 for SCRAM |
