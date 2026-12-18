@@ -3,6 +3,29 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.29 (2026-12-18)
+
+No `Server` field by default, gzip at level 2, and files held back from clients that
+don't read, over goose-http `v0.8.5` and Goose `v2026.6`. goose-compress `v0.1.7`,
+goose-hash `v0.0.6`, and goose-tls `v0.0.10` as before. No change to Plod's own code.
+
+Breaking:
+
+- goose-http `v0.8.5`: responses carry no `Server` field unless the program names one
+  in `http::Config.server`, which was `goose`. A program whose clients require the
+  field sets it in the `Config` it serves with.
+
+Changed:
+
+- goose-http `v0.8.5`: gzip and deflate compress at level 2 by default, 3 percent
+  smaller on small JSON bodies; a worker's 16 KiB read buffer gives a handler a request
+  of up to 16 KB whole, so a 10 KB upload no longer comes in pieces; h2 passes follow
+  the worker count, 256 KiB at 8 workers and 64 KiB from 32; and a file the loop sends
+  waits in the file for a client that doesn't read, which `write_ms` then closes, where
+  the kernel took it whole. With these, HttpArena's slow-read, which OOM-killed the
+  entry's 4 GiB box, passes in a VM with `tcp_mem` raised as on its host (goose-http
+  task 081).
+
 ## v0.5.28 (2026-12-17)
 
 A refused connection's linger bounded, over goose-http `v0.8.4` and Goose `v2026.6`.
