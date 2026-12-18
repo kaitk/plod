@@ -1674,6 +1674,20 @@ title and description now name `v0.5.29`. No run is requested yet: `/resilience 
 plod --save` waits for the per-worker memory budget's release (goose-http `v0.8.6`,
 Plod `v0.5.30`).
 
+### Plod v0.5.30, 2026-12-18
+
+goose-http `v0.8.6` (`f47c86c8`) budgets each worker's connections whose clients don't
+read, from the cgroup's limit (its task 081: the whole resilience suite survived
+locally, 43 of 43), and Plod `v0.5.30` (`d6a4c400`) moves to it; the entry builds on
+it at `d65293e3`. Plod's `scripts/test.sh` passed on `d6a4c400`.
+
+#2044, a draft, took the entry at `d65293e3` (`5a5aa7b2`, on upstream's `main` at
+`757a15ac` as before), pushed to `plod-v0.5.25` as a fast-forward with no run on the
+pull request in progress, and its title and description now name `v0.5.30`.
+`/resilience -f plod --save` was requested at 06:34 UTC
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7832479915));
+`/benchmark -f plod --save` waits for its report.
+
 ## Bounding production-stack's memory
 
 Done (2026-10-23), after a review
