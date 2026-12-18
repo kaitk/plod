@@ -4,7 +4,7 @@
 // its own pieces coded alone, as the exchanges' addresses, which goose-http
 // keeps apart, pick their encoders; and every encoder is back after.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.7";
+import http from "github.com/kaitk/goose-http@v0.8.8";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;
@@ -14,7 +14,7 @@ import common;
 // The pieces numbered ns coded alone, each flushed, then the coding's
 // trailer: an h2 or HTTP/3 body, which has no chunks.
 fn alone(ns: const i64[:]) -> u8[>..] {
-    var e = compress::encoder(compress::GZIP, 2);
+    var e = compress::encoder(compress::GZIP, 1);
     var body: u8[>..] = [];
     for n in ns {
         compress::write(e, piece(n), body);

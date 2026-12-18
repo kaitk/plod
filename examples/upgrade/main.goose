@@ -9,7 +9,7 @@
 //       curl -s telnet://localhost:8080
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.7";
+import http from "github.com/kaitk/goose-http@v0.8.8";
 import plod from "../../";
 
 enum Use { None, Echo }

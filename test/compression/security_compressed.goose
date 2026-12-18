@@ -1,5 +1,5 @@
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.7";
+import http from "github.com/kaitk/goose-http@v0.8.8";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;
@@ -19,6 +19,6 @@ fn main() {
     assert(find(out, "Content-Security-Policy: frame-ancestors 'none'\r\n") >= 0);
     assert(find(out, "Cache-Control: no-store\r\n") >= 0);
     assert(find(out, "Content-Encoding: gzip\r\n") >= 0);
-    expect::same(expect::body_of(out), coded(compress::GZIP, 2));
+    expect::same(expect::body_of(out), coded(compress::GZIP, 1));
     print("security headers with compression: ok");
 }

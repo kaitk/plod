@@ -3,6 +3,23 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.32 (2026-12-18)
+
+gzip at level 1 again and the io_uring loop's buffers kept from running dry, over
+goose-http `v0.8.8` and Goose `v2026.6`. goose-compress `v0.1.7`, goose-hash `v0.0.6`,
+and goose-tls `v0.0.10` as before. No breaking changes, and no change to Plod's own
+code.
+
+Changed:
+
+- goose-http `v0.8.8`: gzip and deflate compress at level 1 again, as before v0.5.29's
+  goose-http `v0.8.5`; HttpArena's board run showed level 2 losing about 1.6 percent
+  net on json-comp. A program that wants level 2 sets it in its `http::Compression`.
+- goose-http `v0.8.8`: on Linux 6.10 and later, the io_uring loop's extra enters stop
+  once the ring holds as many completions as it has provided buffers. Since goose-http
+  `v0.7.0`, at 256 connections a worker, a receive found the buffers used up about once
+  a message, which cost the board's echo-ws at 16,384 connections 7 to 8 percent.
+
 ## v0.5.31 (2026-12-18)
 
 Small receive buffers under the memory budget, over goose-http `v0.8.7` and Goose

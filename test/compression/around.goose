@@ -1,7 +1,7 @@
 // plod::timed outside fills its field in the head compressed copies, and
 // plod::cors inside adds its fields to the answer compressed.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.7";
+import http from "github.com/kaitk/goose-http@v0.8.8";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;
@@ -18,7 +18,7 @@ fn main() {
             };
         };
     };
-    let gz = coded(compress::GZIP, 2);
+    let gz = coded(compress::GZIP, 1);
     let head = "HTTP/1.1 200 OK\r\nServer-Timing: app;dur=";
     expect::same(out[..head.len], head);
     assert(out[head.len] >= '0' && out[head.len] <= '9');

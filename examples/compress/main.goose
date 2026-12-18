@@ -11,7 +11,7 @@
 //   curl -s --compressed -D - 'localhost:8080/v1/events?limit=100'
 //   curl -s --compressed -D - 'localhost:8080/v1/export?limit=1000'
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.7";
+import http from "github.com/kaitk/goose-http@v0.8.8";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;
@@ -48,7 +48,7 @@ fn handle(cx) {
     plod::timed(cx) {
         plod::routes(cx) { cx =>
             plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-            // goose-http's defaults: level 2, zstd offered, from 256 bytes.
+            // goose-http's defaults: level 1, zstd offered, from 256 bytes.
             plod::scope(cx, "/v1") { plod::compressed(cx) { cx => events(cx); }; };
             plod::scope(cx, "/archive") { plod::compressed(cx, ARCHIVE) { cx => events(cx); }; };
         };
