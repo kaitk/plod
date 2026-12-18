@@ -1692,7 +1692,7 @@ The rules (`site/content/docs/test-profiles/h3/`), the scripts, and the h3 entri
 
 ### Plod v0.5.27, 2026-12-17
 
-The board holds the entry from #1982 (Plod `v0.5.22`, merged 2026-12-15). The fork's
+The board holds the entry from #1982 (Plod `v0.5.21`, merged 2026-12-15). The fork's
 `plod-v0.5.27` (`8a54c2940`) is upstream's `aa20525dd` with `frameworks/plod`
 replaced by Plod's `bench/httparena/plod` at `33261085` (Plod `v0.5.27`, goose-http
 `v0.8.3`, goose-tls `v0.0.10`, goose-compress `v0.1.7`, goose-postgres `v0.0.24`).
@@ -1809,7 +1809,33 @@ builds on it at `27e8a8bd`. Plod's `scripts/test.sh` passed on `0a11ba39`.
 
 #2044 took the entry at `27e8a8bd` (`f4b3dbee`, on upstream's `main` at `757a15ac` as
 before), pushed to `plod-v0.5.25` as a fast-forward at 13:14 UTC, with HttpArena's queue
-empty. Its title and description still name `v0.5.30`. `/resilience -f plod --save` is requested next.
+empty, and its title and description name `v0.5.31`. `/resilience -f plod --save` was
+requested about 13:25 UTC
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7841443343)),
+and the bot reported at 15:17 UTC
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7844653570)),
+committing the results as `d943b132`: 43 of 43 survived, where `v0.5.30` scored 41.
+The highest peaks were pipelining-flood at 2,335 MiB, rapid-reset at 2,261 MiB, and
+slow-read at 2,025 MiB, of 4,096. Liveness failures of 10% or more: rapid-reset 32.3%,
+header-count-flood 20%, pipelining-flood 20%, ws-pong-flood 13.5%, json-nesting-bomb
+10.5%, and fd-exhaustion 60% (not judged).
+
+### Plod v0.5.32, 2026-12-18
+
+goose-http `v0.8.8` (`731a1ff7`) puts gzip and deflate back at level 1, which the
+board's run of `v0.5.30` favored (json-comp -7.0% above), and stops the ring's extra
+enters once its completions fill its provided buffers. Those enters cost echo-ws at
+16,384 connections about 13% more CPU a message since goose-http `v0.7.0`. Plod
+`v0.5.32` (`f943bf7f`) moves to it; the entry builds on it at `5cbf55ce`. Plod's
+`scripts/test.sh` passed on `f943bf7f`.
+
+#2044 took the entry at `5cbf55ce` (`0927d46d`, on the bot's `d943b132`), pushed to
+`plod-v0.5.25` as a fast-forward at 15:30 UTC with no run on the pull request queued,
+and its title and description now name `v0.5.32`. `/benchmark -f plod --save` was
+requested at once
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7844810314)).
+Expected against `v0.5.30`'s run: echo-ws at 16,384 near 4.1 M, and json-comp near
+1.17 M.
 
 ## Bounding production-stack's memory
 
