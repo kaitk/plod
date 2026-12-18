@@ -1373,6 +1373,73 @@ holds each socket's send buffer, about 300 KiB of `/static/vendor.js`. On the be
 it kills 9 of 21 other entries too. pipelining-flood survived at 4,041 MiB, close to the
 box.
 
+### Plod v0.5.30, 2026-12-18
+
+#2044's run at `5a5aa7b2` (Plod `v0.5.30`, goose-http `v0.8.6`), reported at 06:48 UTC
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7832748609)),
+scored 41 of 43 in the same 4 GiB, 2-CPU box, a fresh container per attack, against
+`v0.5.25`'s 29 of 43. Two attacks were OOM-killed, against 14: pipelining-flood and
+ws-pong-flood. The other twelve that `v0.5.25` lost all survived, slow-read at
+2,022 MiB, and none was `degraded`; every survivor served again at once (recovery 0 s).
+
+| Attack | Verdict | Peak memory | Liveness failed |
+|---|---|---:|---:|
+| slow-body | survived | 205 MiB | 0% |
+| slow-headers | survived | 253 MiB | 0% |
+| slow-read | survived | 2,022 MiB | 0% |
+| huge-chunk | survived | 221 MiB | 0% |
+| tiny-chunk-flood | survived | 2,388 MiB | 4.5% |
+| chunk-extension-flood | survived | 757 MiB | 0% |
+| chunk-size-overflow | survived | 233 MiB | 0% |
+| content-length-prealloc | survived | 248 MiB | 0% |
+| large-upload | survived | 3,473 MiB | 0% |
+| expect-100-continue | survived | 210 MiB | 0% |
+| keepalive-hoard | survived | 222 MiB | 0% |
+| header-bomb | survived | 3,393 MiB | 0% |
+| header-count-flood | survived | 3,633 MiB | 0% |
+| duplicate-header-merge | survived | 3,818 MiB | 0% |
+| pipelining-flood | OOM-killed | 4,096 MiB | 40% |
+| trailer-flood | survived | 200 MiB | 0% |
+| decompression-bomb | survived | 3,680 MiB | 0% |
+| decomp-codec-bypass | survived | 3,630 MiB | 0% |
+| hashdos | survived | 3,699 MiB | 0% |
+| json-nesting-bomb | survived | 4,086 MiB | 0% |
+| multipart-flood | survived | 3,175 MiB | 0% |
+| redos-headers | survived | 562 MiB | 0% |
+| qvalue-cpu-bomb | survived | 544 MiB | 0% |
+| cookie-flood | survived | 417 MiB | 0% |
+| percent-decode-quadratic | survived | 416 MiB | 0% |
+| range-bomb | survived | 436 MiB | 0% |
+| json-bignum | survived | 3,512 MiB | 0% |
+| abort-storm | survived | 69 MiB | 0% |
+| fd-exhaustion | survived | 46 MiB | 75% (not judged) |
+| continuation-flood | survived | 3,413 MiB | 0% |
+| hpack-bomb | survived | 3,371 MiB | 0% |
+| rapid-reset | survived | 2,961 MiB | 27.3% |
+| madeyoureset | survived | 151 MiB | 0% |
+| settings-flood | survived | 182 MiB | 0% |
+| ping-flood | survived | 126 MiB | 0% |
+| empty-frame-flood | survived | 113 MiB | 0% |
+| window-stall | survived | 1,323 MiB | 0% |
+| ws-giant-frame | survived | 39 MiB | 0% |
+| ws-fragment-bomb | survived | 2,417 MiB | 11.1% |
+| ws-deflate-bomb | survived | 2,444 MiB | 0% |
+| ws-pong-flood | OOM-killed | 4,096 MiB | 15% |
+| tls-handshake-flood | survived | 182 MiB | 2.5% |
+| dheat | survived | 23 MiB | 0% |
+
+- pipelining-flood offered 101.8 M requests a second from 12.5 CPUs of the attack
+  client, on all 32,768 connections; ws-pong-flood established 28,851 connections and
+  sent 59.1 M frames a second from 121 CPUs. json-nesting-bomb survived at 4,086 MiB,
+  10 MiB under the box.
+- The same build survived all 43 on Tiamat (goose-http task 081, "The budget, the
+  whole suite"), pipelining-flood at 2,881 MiB and ws-pong-flood at 145 MiB, with the
+  attack client on 14 CPUs. The bench host's client kept 12 to 121 CPUs busy, so it
+  pushes far harder than Tiamat's can: locally ws-pong-flood established only 5,000 to
+  14,000 connections in the earlier runs. That is why both OOM there and not here.
+- dheat's 4,000 handshakes all failed to connect: the entry offers no DHE, the suite's
+  immune case, as before.
+
 ## production-stack in the pull request's run, 2026-12-13
 
 Open. Part of the cause, found after the list below, though it doesn't explain all of
@@ -1686,7 +1753,9 @@ it at `d65293e3`. Plod's `scripts/test.sh` passed on `d6a4c400`.
 pull request in progress, and its title and description now name `v0.5.30`.
 `/resilience -f plod --save` was requested at 06:34 UTC
 ([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7832479915));
-`/benchmark -f plod --save` waits for its report.
+it scored 41 of 43 ("The resilience suite on HttpArena's host", above).
+`/benchmark -f plod --save` was requested at 06:56 UTC
+([comment](https://github.com/http-arena/HttpArena/pull/2044#issuecomment-7832890475)).
 
 ## Bounding production-stack's memory
 
