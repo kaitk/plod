@@ -1,6 +1,6 @@
 // plod::is_date, format date's check.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.5";
+import http from "github.com/kaitk/goose-http@v0.8.6";
 import plod from "../../";
 
 fn main() {

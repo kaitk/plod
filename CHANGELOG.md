@@ -3,6 +3,21 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.30 (2026-12-18)
+
+A memory budget for connections whose clients don't read, over goose-http `v0.8.6` and
+Goose `v2026.6`. goose-compress `v0.1.7`, goose-hash `v0.0.6`, and goose-tls `v0.0.10`
+as before. No breaking changes, and no change to Plod's own code.
+
+Changed:
+
+- goose-http `v0.8.6`: each worker budgets the connections whose clients don't take
+  their responses, 3 MiB each, out of `http::Config.memory_budget`, which defaults to
+  the container's cgroup limit; when a worker's share is full, the connection that has
+  waited longest is reset, which frees its kernel buffers at once. HttpArena's
+  resilience suite, the entry in a 4 GiB box at 32,768 connections: all 43 attacks
+  survive, at the same rate (goose-http task 081).
+
 ## v0.5.29 (2026-12-18)
 
 No `Server` field by default, gzip at level 2, and files held back from clients that
