@@ -59,6 +59,9 @@ Fixed:
   list is an error.
 - `plod gen`: a path's `head` operation answers HEAD when the path item lists `get` before
   it. The `get` took those requests, with its own security.
+- `plod gen`: a reader checks `maxItems` before it reads each element, not after the whole
+  array is built. A 1 MB body of empty objects against `maxItems: 2` took 671 MB, and
+  takes 3 MB. Regenerate to get it. The error's `at` is now the first element too many.
 - `plod gen` refuses what it wrote wrong code for, or failed on
   ([generator](docs/generator.md#72-what-it-refuses)):
   - two security schemes whose handlers have one name, as `admin-auth` and `admin_auth`

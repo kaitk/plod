@@ -1,0 +1,16 @@
+{"none":[]}: ok
+{"none":[1]}: none: maxItems at 1]}
+{"none":[true]}: none: maxItems at true]}
+{"ints":[]}: ok
+{"ints":[1,2]}: ok
+{"ints":[1,2,3,4]}: ints: maxItems at 3,4]}
+{"ints":[1,2,"x"]}: ints: maxItems at "x"]}
+{"ints":[1,"x",3]}: expected an integer at "x",3]}
+{"texts":[]}: texts: minItems at }
+{"texts":["a","b"]}: ok
+{"texts":["a","b","c"]}: texts: maxItems at "c"]}
+{"levels":["low","high"]}: ok
+{"levels":["low","high","other"]}: levels: maxItems at "other"]}
+{"rows":[{"n":1},{"n":2}]}: ok
+{"rows":[{"n":1},{"n":2},{"n":-1}]}: rows: maxItems at {"n":-1}]}
+{"open":[1,2,3,4,5,6,7,8]}: ok

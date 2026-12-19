@@ -470,9 +470,9 @@ fn read_project(r: json::Reader&, scratch: u8[>..]&) -> Project {
 fn read_project_reviewers(r: json::Reader&, scratch: u8[>..]&) -> Owner[>..] {
     var v_: Owner[>..] = [];
     json::each_element(r) {
+        if v_.len == 10 { json::fail(r, "reviewers: maxItems"); }
         v_.push(read_owner(r, scratch));
     };
-    if v_.len > 10 { json::fail(r, "reviewers: maxItems"); }
     return v_;
 }
 

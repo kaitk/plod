@@ -225,10 +225,10 @@ fn read_settings(r: json::Reader&, scratch: u8[>..]&) -> Settings {
 fn read_settings_tags(r: json::Reader&, scratch: u8[>..]&) -> u8[][>..] {
     var v_: u8[][>..] = [];
     json::each_element(r) {
+        if v_.len == 4 { json::fail(r, "tags: maxItems"); }
         let x_ = json::read_string(r, scratch);
         v_.push(x_);
     };
-    if v_.len > 4 { json::fail(r, "tags: maxItems"); }
     return v_;
 }
 

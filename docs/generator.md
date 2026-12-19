@@ -205,7 +205,8 @@ first one and where it was: `id: required`, `name: maxLength`, `tags[]: maxLengt
 `status: enum`, `unknown member`. A string with a length check must be UTF-8 (`name:
 not UTF-8`), and its length counts code points. After an error, a reader returns the
 type's empty value without building it, so a string that fails `maxLength` never
-overruns its field.
+overruns its field. An array's reader checks `maxItems` before it reads each element, so
+an array past it fails at the first element too many and isn't built.
 
 The writer writes the declared fields only, in the schema's order, each key and its
 punctuation a constant: `out.append(",\"name\":")`, and each string through

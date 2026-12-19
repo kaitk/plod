@@ -309,6 +309,10 @@ fn emit_obj(out: u8[>..]&, ns: const u8[:], o: Obj, objs, enums, fields, variant
         out.append("[>..] {\n    var v_: ");
         format_type(out, it, objs, enums);
         out.append("[>..] = [];\n    json::each_element(r) {\n");
+        // Before the element is read: an array past its limit isn't built.
+        if f.ty.max_items >= 0 {
+            format(out, "        if v_.len == ", f.ty.max_items, " { json::fail(r, \"", f.key, ": maxItems\"); }\n");
+        }
         let what = str(f.key, "[]");
         if it.kind == K_OBJ {
             format(out, "        v_.push(read_");
@@ -329,7 +333,6 @@ fn emit_obj(out: u8[>..]&, ns: const u8[:], o: Obj, objs, enums, fields, variant
         }
         out.append("    };\n");
         if f.ty.min_items > 0 { format(out, "    if v_.len < ", f.ty.min_items, " { json::fail(r, \"", f.key, ": minItems\"); }\n"); }
-        if f.ty.max_items >= 0 { format(out, "    if v_.len > ", f.ty.max_items, " { json::fail(r, \"", f.key, ": maxItems\"); }\n"); }
         out.append("    return v_;\n}\n");
     }
 
