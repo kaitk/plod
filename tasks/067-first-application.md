@@ -60,7 +60,10 @@ the benchmark machines are idle.
       instructions per request, as `routed`'s copy did. The check of Goose's C stays
       (2026-12-19)
 - [ ] Benchmarks report idle RSS and the slope per 1,000 connections, and an
-      allocation count backs any claim of no allocation per request
+      allocation count backs any claim of no allocation per request. Measured once on
+      the entry (goose-http `12782241`): about 0.5 MB in the process and 3.8 MB in the
+      kernel per 1,000 idle keep-alive connections, up to 16,000 (goose-http's
+      `bench/results/2026-12-19-entry-baselines.md`). The benchmarks don't report it yet
 - [x] goose-http's swap to std's ascii helpers (`ed5aa999`) against its parent
       (`953e3523`) on Linux, chunked and not: no cost in time (below, 2026-12-19)
 
