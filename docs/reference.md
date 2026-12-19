@@ -274,7 +274,7 @@ can have its own, and a public route none.
 | Call | Does |
 |---|---|
 | `plod::timed(cx) { ... }` | Adds `Server-Timing: app;dur=<ms>` with a 12-byte duration field padded with trailing spaces, and writes an access log line to standard error: method, target, status, bytes, milliseconds. `plod::timed(cx, false)` skips the log. |
-| `plod::cors(cx, plod::Cors { origins: "...", .. }) { ... }` | Adds the CORS fields to every answer inside, errors included, for an origin in `origins` (separated by spaces, or `*`). `*` answers `Access-Control-Allow-Origin: *` and never sends credentials, whatever `credentials` says, so a program that sends credentials lists its origins. Answers a preflight with 204 itself, and an origin not listed with 403 `origin_not_allowed`. Every answer has `Vary: Origin`, for a request without `Origin` and with `*` too, so that a cache doesn't give an answer without the fields to a request that needs them. `methods`, `headers`, `expose`, `max_age`, and `credentials` set the rest. |
+| `plod::cors(cx, plod::Cors { origins: "...", .. }) { ... }` | Adds the CORS fields to every answer inside, errors included, for an origin in `origins` (separated by spaces, or `*`). `*` answers `Access-Control-Allow-Origin: *` and never sends credentials, whatever `credentials` says, so a program that sends credentials lists its origins. Answers a preflight with 204 itself, and an origin not listed with 403 `origin_not_allowed`. Every answer has `Vary: Origin`, for a request without `Origin` and with `*` too, so that a cache doesn't give an answer without the fields to a request that needs them. `methods`, `headers`, `expose`, `max_age`, and `credentials` set the rest. Put it around `plod::routes` or in a scope: inside one route's block it never sees the preflight, an `OPTIONS` request, so browsers refuse every request that needs one. |
 | `plod::security_headers(cx, cfg) { ... }` | Adds a prepared security policy to every answer inside, errors included. HTML and API presets, configurable per scope: [Security headers](#22-security-headers). |
 | `plod::compressed(cx) { cx => ... }` | Compresses the answers inside, errors included, by the request's `Accept-Encoding`, with goose-http's gzip, deflate, and zstd. An optional module: [Compression](#21-compression). |
 | `plod::bearer(cx) { token => ... }` | Fails 401 `unauthenticated` with `WWW-Authenticate: Bearer` without a bearer token; `plod::invalid_token(cx)` refuses one. `plod::bearer_token(cx)` returns it, for a generated router's security check. |
@@ -847,6 +847,10 @@ directory's `index.html`: a directory requested without the `/`, such as
 resolve against `/static/`. The type comes from goose-http's `http::content_type_of`, and an extension it
 doesn't know gets `application/octet-stream`.
 
+`plod::files` and `plod::cached_files` follow symbolic links, also out of `dir`, so
+whoever can write in `dir` can publish any file the server can read. Don't mount a
+directory that holds uploads or other people's files.
+
 `http::Config`'s `max_body` caps `plod::body_in_pieces`'s limit as it caps `plod::body`'s. A
 piece of about 16 KB at each `MORE` keeps within `Config.max_queued`
 ([goose-http's long responses](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#long-responses)).
@@ -995,12 +999,15 @@ up to the `most` bytes `plod::ask` promised the reply from the gather budget
 ([Extractors](#3-extractors)): the echoed job, its length, and the
 value. The `resume` runs once,
 at the last piece, with the whole reply, so `plod::job` and `plod::answer` read it as
-they read one message. The wait's time limit restarts at each piece. A reply past
+they read one message. `most` limits only a reply in pieces: one that fits a single
+message is within `mail_size`, and isn't checked against it. The wait's time limit restarts at each piece. A reply past
 `most` fails the route with 502 `reply_too_large`, or cuts short
 a response already begun, and leaves the mark in `cx.state.use`, as a timeout does. A
 client that goes, or a time limit that passes, before the last piece frees what was
 collected. `plod::reply`'s pieces aren't collected: `plod::relay` sends each on as it
-comes, so the worker holds one piece at a time. Raising `mail_size` to the largest job
+comes, and the worker holds what the client hasn't taken yet, with no limit but the
+reply's length
+([A slow client](tutorial/13-limits.md#a-slow-client)). Raising `mail_size` to the largest job
 and answer avoids pieces altogether, at the cost of every slot of every worker's box.
 The request state keeps only the mark: what a `resume` needs from the request goes in
 the job, which comes back with the reply.
@@ -1088,6 +1095,13 @@ fn resume(u: Use.Echo, cx) {
 |---|---|---|
 | `plod::ws_upgrade(cx, ws, u, protocol)` | With `u` in `cx.state.use`, answers a request to open a WebSocket with 101 and `Sec-WebSocket-Accept`, as `plod::upgrade` does, `ws.limit`, 64 KiB by default, is the longest message it takes: while `ws` holds part of a message, a fragment or a frame split across reads, it's promised that many and `http::WS_SLACK` bytes of the worker's gather pool, under the budget `http::gather_budget` sets, and a message the budget can't hold closes the connection with 1013. With `protocol`, the 101 names it in `Sec-WebSocket-Protocol`; `http::field_of(cx.req, "sec-websocket-protocol")` gives those the client offered. | 426 `upgrade_required`, with `Connection: Upgrade` and `Upgrade: websocket`, or with `Sec-WebSocket-Version: 13` for another version; 400 `bad_handshake` for a method other than `GET`, a malformed `Sec-WebSocket-Key`, or a `protocol` that isn't a valid field value (`http::is_field`); 501 `not_implemented` on an HTTP/2 stream |
 | `plod::ws_read(cx, ws) { op, data => ... }` | For the case function: at `BODY`, reads the frames `cx.body` completes and runs the block with each whole message, `op` `http::WS_TEXT` or `http::WS_BINARY`, a message in fragments joined; `data` lasts until the block returns. At `CLOSED`, gives back what `ws` holds. Other kinds, such as `TIMEOUT`, are the case function's. | |
+
+A browser lets any page open a WebSocket to any server, and sends the server's cookies
+with the request, subject to their `SameSite`. A route that authenticates by cookie must
+therefore check the origin, or another site's page can open the connection as the user.
+`plod::cors` around the route does: an `Origin` it doesn't list gets 403
+`origin_not_allowed` before the upgrade, and a request without one, which no browser
+sends, passes. List the origins, since `*` lets every page in.
 
 Send with goose-http's `http::ws_send(cx.out, op, data)`, at any later call, and close
 with `http::ws_close(cx.out, ws, code, reason)`. A ping gets its pong and the client's

@@ -36,9 +36,11 @@ fn resume(u: DbJob.Tasks, cx) { plod::relay(cx, 200, "application/json"); }
 GET /v1/projects/2/tasks 200 [{"id":6,"title":"Name it","assignee":2}]
 ```
 
-The worker holds one piece at a time, however long the reply. The lane writes the
-whole reply first, so it holds all of it. Data too large to hold in full is written
-one piece at a time as the client reads it ([long responses](15-long-responses.md)).
+The worker sends each piece on as it comes, so for a client that reads as fast, it holds
+one at a time. What a slower client hasn't taken waits in the worker's memory, up to
+the whole reply ([A slow client](13-limits.md#a-slow-client)). The lane writes the whole
+reply first, so it holds all of it. Data too large to hold in full is written one piece
+at a time as the client reads it ([long responses](15-long-responses.md)).
 
 ## Two lanes in turn
 

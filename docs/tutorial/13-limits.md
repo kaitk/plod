@@ -97,10 +97,24 @@ A long job checks it between steps as well as before starting.
 
 ## A slow client
 
-A route needs nothing for a client that reads its response slowly: goose-http bounds
-it. Its loop stops reading from a connection whose responses queue up, and closes one
-that takes nothing for `Config.write_ms`
+goose-http's loop stops reading from a connection whose responses queue up, and closes
+one that takes nothing for `Config.write_ms`
 ([goose-http's limits](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#limits)).
+A route that writes its whole answer, or sends a piece at each `MORE`
+([long responses](15-long-responses.md)), needs nothing else for a client that reads
+slowly.
+
+`plod::relay` isn't bounded this way. The lane sends its pieces as fast as the worker
+takes them, whether or not the client reads, so what the client hasn't taken is held in
+the worker's memory, up to the whole reply, until the client reads it or `write_ms`
+closes the connection. A client that stopped reading a reply of 200 MB left the server
+at 734 MB. Use `plod::relay` for replies whose size the lane bounds, and send anything
+larger as a long response, a piece at each `MORE`.
+
+A response compressed as it's sent holds its encoder for as long as it's open, about
+0.5 MB for gzip and 1 MB for zstd, so clients that read slowly, or streams that stay
+open such as Server-Sent Events, cost the worker that much each
+([Compression](../reference.md#21-compression)).
 
 ## Background tasks
 

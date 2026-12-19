@@ -43,6 +43,18 @@ keeps no shared memory between workers ([architecture](../docs/architecture.md))
 - A program that doesn't use sessions pays nothing: no field in `Cx`, no code on the
   shared path. The program calls the extractor where the route needs it.
 
+- Signing in with a cookie opens a program to cross-site request forgery (CSRF), which a
+  bearer token doesn't: the browser adds the cookie to a request another site's page
+  makes. The task decides what the helper does about it, and the docs of
+  `plod::cookie_auth`, which has the same exposure today, say what a program must do:
+  - `SameSite=Lax` by default, which leaves a `GET` that changes something, and a
+    sibling subdomain's pages, unprotected.
+  - A check of `Origin`, or of `Sec-Fetch-Site`, on every method but `GET`, `HEAD`, and
+    `OPTIONS`. `plod::cors` refuses an origin it doesn't list, but only where the
+    program uses it, and it lets a request without `Origin` through.
+  - A WebSocket route needs the origin check as well
+    ([reference](../docs/reference.md#43-websocket)).
+
 ## Open questions
 
 1. Is a store interface enough, or does a program want the helper to own the SQL for a
@@ -68,6 +80,8 @@ keeps no shared memory between workers ([architecture](../docs/architecture.md))
       answered
 - [ ] Create, read, renew, and delete work against both a lane's store and a database
       table, with tests that need no socket
+- [ ] A request another site's page makes with the session's cookie is refused, and a
+      test shows it
 - [ ] A full store answers 503 with `Retry-After`, and a test shows it
 - [ ] Tier M's instructions per request on Linux are unchanged for a program that
       doesn't use sessions, and recorded for one that does
