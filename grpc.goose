@@ -126,6 +126,6 @@ inline fn grpc_status<F>(cx, code: i32, message: const u8[:] = "") {
 // request goes on to its 404 or 405.
 fn grpc_unimplemented<S, A>(cx: Cx<S, A, http::Router>&) {
     guard untaken(cx) && is_grpc(cx.req) else { return; }
-    taken(cx);
+    finish(cx);
     grpc_status(cx, GRPC_UNIMPLEMENTED, str("unknown method ", http::path_of(cx.req.target)));
 }

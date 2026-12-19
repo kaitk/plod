@@ -67,20 +67,21 @@ fn allow_origin(c: Cors, origin: const u8[:]) -> const u8[:] {
 //
 //   plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) { ... };
 inline fn cors<S, A, R, F>(cx: Cx<S, A, R>&, c: Cors) {   // a reference: the block sees the caller's cx.out
+    guard !finished(cx) else { return; }
     let origin, has_origin = http::field_of(cx.req, "origin");
     let common = cx.out.common;
     let at = cx.scratch.len;
     if has_origin {
         guard origin_in(c.origins, origin) else {
             write_error(cx.out, cx.state, 403, "origin_not_allowed", "", -1, "");
-            taken(cx);
+            finish(cx);
             return;
         }
         if cx.req.method == "OPTIONS" {
             let method, preflight = http::field_of(cx.req, "access-control-request-method");
             if preflight {
                 answer_preflight(cx.out, c, origin);
-                taken(cx);
+                finish(cx);
                 return;
             }
         }
@@ -267,6 +268,7 @@ fn has_role(roles, role: const u8[:]) -> bool {
 // value may end in (RFC 9110 §5.5). At a later call, F runs as it is.
 // Inside plod::routes, F runs in plod::scoped.
 inline fn timed<S, A, R, F>(cx: Cx<S, A, R>&, log: bool = true) {   // a reference, as cors's
+    guard !finished(cx) else { return; }
     let begun = clock_ns();
     let mark = cx.out.buf.len;
     let common = cx.out.common;
@@ -334,6 +336,7 @@ inline fn route_before_body<S, A, F>(cx: Cx<S, A, http::Router>&, method: const 
     if !cx.router.bad && may_match(cx.router.path, pattern) && on(cx, method, pattern) {
         taken(cx);
         F();
+        finish(cx);
     }
 }
 
@@ -378,7 +381,7 @@ inline fn scope<S, A, F>(cx: Cx<S, A, http::Router>&, prefix: const u8[:]) {
         F();
         // Unmarked, no route in F matched, and the path is routable: narrowed took it.
         if !cx.router.bad && unanswered(cx, mark) { otherwise(cx); }
-        taken(cx);
+        finish(cx);
     }
 }
 
@@ -401,7 +404,7 @@ inline fn scope_param<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]
             let mark = cx.out.buf.len;
             F(seg);
             if !cx.router.bad && unanswered(cx, mark) { otherwise(cx); }
-            taken(cx);
+            finish(cx);
         }
     }
 }

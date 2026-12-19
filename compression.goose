@@ -26,11 +26,11 @@ import http.compression;
 // while it holds the request (spec §5.1), so the answer is copied once. A
 // response F begins with plod::begin, under serve or serve_one, is
 // compressed as it's sent (begin_coded); plod::file's and other responses in
-// pieces go as F wrote them. Inside plod::routes, F runs in plod::scoped,
-// and the request is then taken.
+// pieces go as F wrote them. Inside plod::routes, F runs in plod::scoped.
 //
 //   plod::compressed(cx) { cx => plod::routes(cx) { cx => ... }; };
 inline fn compressed<S, A, R, F>(cx: Cx<S, A, R>&, c: http::Compression = http::Compression { .. }) {
+    guard !finished(cx) else { return; }
     var buf: u8[>..] = [];
     let o = cx.out;
     var inner = Cx<S, A, R> { req: cx.req, body: cx.body,
@@ -51,7 +51,7 @@ inline fn compressed<S, A, R, F>(cx: Cx<S, A, R>&, c: http::Compression = http::
     if x { x.mode = (x.mode & ~OFFERED) | was; }
     offered = outer;
     write_compressed(cx.out, cx.req, buf, c);
-    taken(cx);   // inner's router is a copy
+    if finished(inner) { finish(cx); }   // inner's router is a copy
 }
 
 // The options of the innermost plod::compressed this worker runs, for a

@@ -91,12 +91,33 @@ fn untaken<S, A>(cx: const Cx<S, A, http::Router>&) -> bool { !cx.router.bad }
 
 fn untaken<S, A>(cx: const Cx<S, A, NoRouter>&) -> bool { true }
 
+// The router's path once the route, scope, or middleware that took the
+// request is done with it, no path a request has there. bad alone is true
+// inside the route that took it too, where middleware still runs.
+let FINISHED = "!";
+
+// Marks the request taken, and finished with. Outside plod::routes, nothing.
+fn finish<S, A>(cx: Cx<S, A, http::Router>&) {
+    cx.router.bad = true;
+    cx.router.path = FINISHED;
+}
+
+fn finish<S, A>(cx: Cx<S, A, NoRouter>&) {}
+
+// Whether a route before has finished with the request: middleware after it
+// in plod::routes' block does nothing.
+fn finished<S, A>(cx: const Cx<S, A, http::Router>&) -> bool { cx.router.bad && cx.router.path == FINISHED }
+
+fn finished<S, A>(cx: const Cx<S, A, NoRouter>&) -> bool { false }
+
 // Runs F, inside plod::routes as a route of its own: a failure inside F is
 // answered there, and a request F leaves unanswered gets plod::routes'
 // answer there, so that both are answered inside the middleware that calls
-// scoped, with the fields it adds. The request is then taken. Middleware
-// that adds fields to answers, or answers itself, runs its block in it;
-// outside plod::routes, scoped only runs F.
+// scoped, with the fields it adds. The request is then finished with.
+// After a route that finished with it, scoped doesn't run F. Inside a route's
+// block, the route goes on after an F that neither answered nor waits.
+// Middleware that adds fields to answers, or answers itself, runs its block in
+// it; outside plod::routes, scoped only runs F.
 //
 //   inline fn branded<F>(cx) {
 //       let common = cx.out.common;
@@ -105,10 +126,12 @@ fn untaken<S, A>(cx: const Cx<S, A, NoRouter>&) -> bool { true }
 //       cx.out.common = common;
 //   }
 inline fn scoped<S, A, F>(cx: Cx<S, A, http::Router>&) {
+    guard !finished(cx) else { return; }
+    let in_route = cx.router.bad;
     let mark = cx.out.buf.len;
     routed(cx) { F(); };
     settle(cx, mark);
-    taken(cx);
+    if !in_route || cx.out.buf.len != mark || cx.out.stream.waiting { finish(cx); }
 }
 
 inline fn scoped<S, A, F>(cx: Cx<S, A, NoRouter>&) { F(); }

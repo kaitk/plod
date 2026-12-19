@@ -34,6 +34,14 @@ Changed:
   with status 1 where it ended with status 0, and stop their lanes with
   `defer plod::lane_stop(lane)` right after the open.
 
+Fixed:
+
+- `plod::timed`, `cors`, `security_headers`, `compressed`, and middleware on
+  `plod::scoped`, placed after a route in `plod::routes`, no longer answer a request the
+  route already answered. A check inside them, or a refused origin, sent a second
+  response, which a client read as the answer to its next request, or replaced the
+  answer of a route that waits ([reference](docs/reference.md#2-middleware)).
+
 ## v0.5.32 (2026-12-18)
 
 gzip at level 1 again and the io_uring loop's buffers kept from running dry, over

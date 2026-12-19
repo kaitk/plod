@@ -92,6 +92,7 @@ fn security_fields(c: const SecurityHeaders&) -> u8[>..] {
 // Inside plod::routes, F runs in plod::scoped.
 // Select one prepared policy here; nesting this middleware is unsupported.
 inline fn security_headers<S, A, R, F>(cx: Cx<S, A, R>&, cfg: const SecurityFields&) {
+    guard !finished(cx) else { return; }
     guard cx.kind == http::REQUEST else { scoped(cx) { F(); }; return; }
     let common = cx.out.common;
     let from = cx.scratch.len;

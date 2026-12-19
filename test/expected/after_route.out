@@ -1,0 +1,12 @@
+cors: 200 401 404 405 204 405 400 401 403 204 403
+timed: 200 401 404 405 204 405 400 401 200 204 400
+compressed: 200 401 404 405 204 405 400 401 200 204 400
+security: 200 401 404 405 204 405 400 401 200 204 400
+branded: 200 401 404 405 204 405 400 401 200 204 400
+both: 200 401 404 405 204 405 400 401 403 204 403
+inside a route's block: ok
+/v1/api: 1 200 OK, allowed true
+/v1/none: 1 404 Not Found, allowed true
+/api: 1 200 OK, allowed true
+/none: 1 404 Not Found, allowed true
+after a route: ok

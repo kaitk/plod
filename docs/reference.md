@@ -63,7 +63,7 @@ answers as `plod::otherwise` does: 404, 405 with `Allow`, OPTIONS, 501, and 400
 | `plod::scope(cx, "/v1") { ... }` | For a path that starts with the prefix at a segment boundary, runs the block, whose routes match the rest of the path; then answers as `routes` does if the block didn't, and takes the request |
 | `plod::scope_param(cx, "/organizations/:org") { org => ... }` | `scope` for a prefix of literal segments that ends in one parameter. The block gets that segment, non-empty and still encoded, for `plod::path_str` and `plod::path_int`; `plod::param` can't read it. Parameter scopes nest. A pattern with no parameter, or an empty name, stops the program at the first request that reaches it; the name runs to the pattern's end |
 | `plod::route(cx) { ... }` | Inside `routes`, runs the block in its route; outside, opens a route of its own |
-| `plod::scoped(cx) { ... }` | Inside `routes`, runs the block as a route of its own, answers as `routes` does if the block didn't, and takes the request; outside, runs the block. For middleware ([Middleware](#2-middleware)) |
+| `plod::scoped(cx) { ... }` | Inside `routes`, runs the block as a route of its own, answers as `routes` does if the block didn't, and takes the request; after a route that finished with the request, does nothing; outside, runs the block. For middleware ([Middleware](#2-middleware)) |
 | `plod::on(cx, method, pattern)` | Whether the request is `method` on `pattern`, for an `if` of the program's own; it doesn't take the request |
 | `plod::otherwise(cx)` | Answers as `routes` does when no route answered, before the block ends; after a route that took the request, nothing |
 | `plod::untaken(cx)` | Whether no route has taken the request yet; always true outside `routes` |
@@ -292,7 +292,12 @@ can have its own, and a public route none.
 scope included. Inside it, each runs its block in `plod::scoped`, so a failure, a 404,
 and a 405 inside it are answered there, with its fields. That also takes the request:
 inside `plod::routes`, put such middleware in a scope, or after the routes beside it.
-`bearer` and anything else that fails go inside `plod::routes`. A request has one
+Once a route has finished with the request, answered or waiting, the middleware after it
+does nothing: no fields, no log line, and no check.
+`bearer` and anything else that fails go inside `plod::routes`, in a scope or in a
+route's own block. Beside the routes, with no middleware around it, a check also runs
+after a route that took the request: after one that waits, its 401 replaces the route's
+answer. A request has one
 route: routes nested in routes don't inline, `plod::scoped`'s aside
 ([architecture](architecture.md#middleware-and-inlining)). A program's own `inline fn`
 can nest several middleware and pass its block on, so a scope has one level:
