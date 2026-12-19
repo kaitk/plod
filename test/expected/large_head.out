@@ -1,0 +1,7 @@
+a body of 5: 200 OK 5 20 yes
+  120 fields: 200 OK 5 20 yes
+  a target of 9000: 200 OK 5 9000 yes
+a body of 100000: 200 OK 100000 20 yes
+  120 fields: 200 OK 100000 20 yes
+  a target of 9000: 200 OK 100000 9000 yes
+a broken head: HTTP/1.1 500 Internal Server Error, promised 0

@@ -46,6 +46,8 @@ Fixed:
 - A route that calls `plod::ask` and then fails or answers in the same call gives back
   the bytes promised for the reply. They stayed promised until the worker ended, and
   with the budget full, every `ask` on that worker got 503.
+- A request whose body is gathered keeps the limits `http::Config` sets for its head: one
+  with more than the default fields or a longer target got an empty 500.
 
 ## v0.5.32 (2026-12-18)
 

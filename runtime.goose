@@ -444,7 +444,13 @@ fn on_later<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, m
         let before = out.buf.len;
         let gathered = k == GATHERED;
         let g = st.ex.run;
-        let head = head_of(ev.req, gathered, g);
+        let head, read = head_of(ev.req, gathered, g);
+        if !read {
+            release(st.ex);
+            http::start(o, 500);
+            http::finish(o, http::NO_TYPE, "");
+            break;
+        }
         var scratch: u8[>..] = [];
         var kept = Kept { .. };
         var none = NoRouter { .. };
@@ -686,11 +692,12 @@ fn after<S>(ev: http::Event, st: Slot<S>&, out: http::Reply, k: u8, before: i64)
 }
 
 // The head of the request H is called for: req, or for a gathered body, the
-// head parsed again from its copy in g's run.
-fn head_of(req: const http::Request&, gathered: bool, g: const http::Gather&) -> http::Request {
-    guard gathered else { return req; }
-    let r, status = http::parse(http::gathered[g.at..g.at + g.head], g.head, g.len);
-    return r;
+// head parsed again from its copy in g's run, and whether it parsed. Limits
+// of the head's own size take back what goose-http took at REQUEST.
+fn head_of(req: const http::Request&, gathered: bool, g: const http::Gather&) -> http::Request, bool {
+    guard gathered else { return req, true; }
+    let r, status = http::parse(http::gathered[g.at..g.at + g.head], g.head, g.len, g.head, g.head);
+    return r, status == 200;
 }
 
 // The most bytes of a reply plod::ask takes unless a route says otherwise:
