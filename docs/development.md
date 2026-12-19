@@ -105,14 +105,16 @@ which git ignores.
 
 `scripts/test.sh` runs every test and stops at the first step that fails:
 
-1. `test/run_tests.py`, which runs the tests under `test/<area>/` and reports every
+1. `goose format --check` over the hand-written `.goose` files, not the generated
+   `_gen.goose`. Fix what it lists with `goose format <files>`.
+2. `test/run_tests.py`, which runs the tests under `test/<area>/` and reports every
    failure among them ([below](#run-the-tests-by-area)).
-2. The generator on each schema under `test/gen/`, `examples/`, and `docs/tutorial/`,
+3. The generator on each schema under `test/gen/`, `examples/`, and `docs/tutorial/`,
    whose output must match the golden `_gen.goose` beside it byte for byte. A change to
    the generator regenerates them ([generator.md](generator.md#8-tests)).
    Then the TypeScript helper's tests, with `tsc`, or one npx or bunx fetches
    ([below](#run-the-typescript-helpers-tests)).
-3. `scripts/test-examples.sh`, which builds each example under `examples/` and each
+4. `scripts/test-examples.sh`, which builds each example under `examples/` and each
    program under `docs/tutorial/` and `docs/best-practices/`, serves it on `127.0.0.1`
    from port 18081 up, sends the requests its `requests.sh` lists with `curl`, and
    compares the answers with its `expected.txt`. A port in use there fails the run. A
@@ -123,9 +125,9 @@ which git ignores.
    the best practices' pages, which must appear as it is in a program or an example.
    `examples/device` reads its fake sysfs from `build/examples/` and takes paths of up
    to 1 KB ([known issues](known-issues.md#tests)).
-4. Each spike's `main.goose`, whose standard output must match the `expected.txt` beside
+5. Each spike's `main.goose`, whose standard output must match the `expected.txt` beside
    it ([below](#run-the-spikes)).
-5. Spike 04's `-O2` C, which must keep `main_g` as its only Goose function, and
+6. Spike 04's `-O2` C, which must keep `main_g` as its only Goose function, and
    `test/inline_route.goose`'s, whose middleware, route, and failing helpers must all be
    inlined into its handler.
 

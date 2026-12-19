@@ -1130,6 +1130,10 @@ Goose's compiler already leaves out of a release what its root doesn't import, s
 separate `test/` costs nothing and matches the convention any reader of Goose's own
 repository knows.
 
+Decided (2026-12-19): the hand-written Goose follows `goose format`, as Goose's own CI
+checks its samples and standard library; `scripts/test.sh` checks it, and leaves out the
+generator's `_gen.goose`.
+
 Decided (2026-10-16), replacing Best practices' rule that the program's types are in
 `main.goose`: an application declares `App`, `St`, `Waiting`, and its job tags in
 `app.goose`, its entry, which imports the routes; `main.goose` keeps the lanes'

@@ -45,6 +45,12 @@ step() {
     echo "== $*"
 }
 
+# The hand-written Goose is kept as goose format writes it; the generator's
+# output is not (fix with: goose format <files>).
+step "goose format --check"
+# shellcheck disable=SC2046
+"$goose" format --check $(git -C "$root" ls-files '*.goose' | grep -v '_gen\.goose$' | sed "s|^|$root/|")
+
 step "test/run_tests.py"
 "$PYTHON" "$root/test/run_tests.py"
 
