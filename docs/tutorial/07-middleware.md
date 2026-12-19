@@ -139,9 +139,9 @@ With a schema, wrap `dispatch` in middleware, as [`05-schema`](05-schema/main.go
 does with `timed`:
 
 ```rust
-    let e = plod::serve(cfg, app) { cx =>
+    http::exit_on_error(plod::serve(cfg, app) { cx =>
         plod::timed(cx) { handle(cx); };
-    };
+    });
 ```
 
 The [reference](../reference.md#2-middleware) has each middleware's options.

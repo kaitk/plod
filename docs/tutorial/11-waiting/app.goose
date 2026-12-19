@@ -47,10 +47,8 @@ fn v1(cx) {
     };
     plod::get(cx, "/projects/:id") { plod::ask(cx, cx.app.db, DbJob.Project { id: plod::param_int(cx, "id") }); };
     plod::put(cx, "/projects/:id/tasks/:task/assignee") {
-        let user, has_user = plod::header(cx, "X-User");
-        plod::require(cx, "X-User", has_user);
-        let assignee, has_assignee = plod::query_int(cx, "user");
-        plod::require(cx, "user", has_assignee);
+        let user = plod::header_req(cx, "X-User");
+        let assignee = plod::query_int_req(cx, "user");
         // Returns at once; the reply comes to resume(u: DbJob.Assign, cx).
         plod::ask(cx, cx.app.db, DbJob.Assign {
             project: plod::param_int(cx, "id"), task: plod::param_int(cx, "task"),

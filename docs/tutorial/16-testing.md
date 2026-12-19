@@ -64,13 +64,11 @@ from ([mail between threads](https://github.com/kaitk/goose-http/blob/main/docs/
     var app = App { conn: c, db: plod::lane_of<DbJob>(box, Use.Db) };
     ...
     fn answer(text: const u8[:], wakes: const plod::Wake[:] = []) -> u8[>..] {
-        return plod::serve_one(text, app, St { .. }, wakes) { cx =>
-            if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
-        };
+        return plod::serve_one(text, app, St { .. }, wakes, handle, resume);
     }
 ```
 
-The block is the one `main.goose`'s worker gives `plod::serve`. The request state,
+`handle` and `resume` are the ones `main.goose`'s worker gives `plod::serve`. The request state,
 `St { .. }`, is what `plod::ask` keeps the lane's mark in, and `wakes` holds the
 replies the [next section](#the-case-functions-given-a-reply) gives.
 A route that doesn't wait gives a complete answer, as does one that fails before it asks:

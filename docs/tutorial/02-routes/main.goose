@@ -54,8 +54,7 @@ fn v1(cx) {
     };
     plod::get(cx, "/projects/:id") { plod::json(cx, 200, find_project(cx, plod::param_int(cx, "id"))); };
     plod::get(cx, "/me") {
-        let user, has_user = plod::header(cx, "X-User");
-        plod::require(cx, "X-User", has_user);
+        let user = plod::header_req(cx, "X-User");
         let theme, has_theme = plod::cookie(cx, "theme");
         plod::text(cx, 200, str(user, " likes ", if has_theme { theme } else { "light" }));
     };
@@ -69,18 +68,9 @@ fn find_project(cx, id: i64) -> const Project& {
 }
 
 thread_fn worker(cfg: http::Config) {
-    let e = plod::serve(cfg) { cx => handle(cx) };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg) { cx => handle(cx) });
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
-    let cfg = http::Config { port: port as i32, .. };
-    http::run(cfg, worker);
+    plod::run(http::Config { .. }, worker);
 }

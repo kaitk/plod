@@ -154,7 +154,7 @@ raises it to the largest limit, as
 [page 10](10-large-bodies.md#body-limits-and-the-gather-budget) explains:
 
 ```rust
-    let cfg = http::Config { port: port as i32, workers: 1, max_body: LARGE_LIMIT, .. };
+    let cfg = http::Config { workers: 1, max_body: LARGE_LIMIT, .. };
 ```
 
 If reading stops before `END`, the case function gets `http::CLOSED` once. It then

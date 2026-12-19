@@ -163,32 +163,18 @@ thread_fn reports(box: http::Box, jobs: plod::Jobs<ReportJob>) {
 
 thread_fn worker(cfg: http::Config, app: App) {
     var a = app;
-    let e = plod::serve(cfg, a, St { .. }) { cx =>
-        if plod::resumed(cx) {
-            plod::on_reply(cx) { resume(cx.state.use, cx); };
-        } else {
-            handle(cx);
-        }
-    };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, a, St { .. }, handle, resume));
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
     // Two slots, the fewest a box has: two jobs waiting behind the one the
     // database works on fill it.
     let app = App {
         db: plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, Use.Db, database),
         reports: plod::lane_open<ReportJob>(http::LaneConfig { slots: 16, .. }, Use.Reports, reports),
     };
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, max_waiting: 1024, .. };
-    http::run(cfg, app, worker);
-    plod::lane_stop(app.db);
-    plod::lane_stop(app.reports);
+    defer plod::lane_stop(app.db);
+    defer plod::lane_stop(app.reports);
+    let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
+    plod::run(cfg, app, worker);
 }

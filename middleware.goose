@@ -382,6 +382,50 @@ inline fn scope<S, A, F>(cx: Cx<S, A, http::Router>&, prefix: const u8[:]) {
     }
 }
 
+// plod::scope for a prefix that ends in one path parameter, such as
+// "/organizations/:org": literal segments, then one ":name", last. F gets the
+// parameter's segment, still encoded, for plod::path_str and plod::path_int;
+// it isn't plod::param, which goose-http's match clears for the route in F.
+// The segment must be non-empty. A scope in F with another parameter nests.
+// Otherwise it runs and answers as plod::scope does. A pattern of another
+// shape aborts at the first request that reaches it.
+//
+//   plod::scope_param(cx, "/organizations/:org") { org =>
+//       plod::get(cx, "/entries") { list(cx, plod::path_int(cx, org, "org")); };
+//   };
+inline fn scope_param<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
+    if !cx.router.bad && may_match(cx.router.path, pattern) {
+        let seg, found = narrowed_param(cx.router, pattern);
+        if found {
+            let mark = cx.out.buf.len;
+            F(seg);
+            if !cx.router.bad && unanswered(cx, mark) { otherwise(cx); }
+            taken(cx);
+        }
+    }
+}
+
+// narrowed for scope_param's pattern: whether r's path starts with the
+// pattern's literal segments and a non-empty segment, which it returns with
+// r's path becoming what follows it. r's path is unchanged when it doesn't.
+fn narrowed_param(r: http::Router&, pattern: const u8[:]) -> const u8[:], bool {
+    var i = pattern.len;
+    while i > 0 && pattern[i - 1] != '/' { i--; }
+    assert(i > 0 && pattern.len - i > 1 && pattern[i] == ':');
+    for j in 0..i - 1 {
+        assert(!(pattern[j] == '/' && pattern[j + 1] == ':'));
+    }
+    let full = r.path;
+    guard narrowed(r, pattern[..i - 1]) else { return "", false; }
+    let path = r.path;
+    guard path.len > 1 && path[0] == '/' else { r.path = full; return "", false; }
+    var e = 1;
+    while e < path.len && path[e] != '/' { e++; }
+    guard e > 1 else { r.path = full; return "", false; }
+    r.path = path[e..];
+    return path[1..e], true;
+}
+
 // Whether r's path starts with prefix, one or more literal segments such as
 // "/v1" or "/api/v1", ending at a segment's end, as http::on compares
 // segments. If it does, r's path becomes the rest, which the routes inside

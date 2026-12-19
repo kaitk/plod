@@ -68,8 +68,7 @@ fn plod::from_request(cx, v: const ProjectCreate?) -> ProjectCreate {
 // What POST /v1/projects takes as a form, name=..., checked as read_create
 // checks the JSON.
 fn form_create(cx) -> ProjectCreate {
-    let name, has_name = plod::form(cx, "name");
-    plod::require(cx, "name", has_name);
+    let name = plod::form_req(cx, "name");
     let n = plod::code_points(name);
     if n < 1 || n > 64 { plod::fail_param(cx, "name: length"); }
     return ProjectCreate { name: name };
@@ -145,18 +144,9 @@ fn projects(cx) {
 thread_fn worker(cfg: http::Config) {
     var projects: Project[>..] = [];
     var app = App { projects: projects, token: "secret" };
-    let e = plod::serve(cfg, app) { cx => handle(cx) };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, app) { cx => handle(cx) });
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
-    let cfg = http::Config { port: port as i32, workers: 1, max_body: LOGO_LIMIT, .. };
-    http::run(cfg, worker);
+    plod::run(http::Config { workers: 1, max_body: LOGO_LIMIT, .. }, worker);
 }

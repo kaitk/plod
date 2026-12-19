@@ -16,6 +16,12 @@
 # is gen60 behind plod::routes and one hand-written route, as a program serves
 # a route its schema can't describe.
 #
+# org_chain, org_lit, and org_param serve tier B's seven routes, four under
+# /organizations/:org, as an if chain with full patterns, as a literal scope
+# whose routes narrow past the id themselves, and as plod::scope_param. The org
+# cases ask for the second organization route, GET .../acme/projects; org-404
+# for an unknown one under it.
+#
 # goose-http's bench/count.sh's load on macOS, which has no perf: one worker,
 # h2load --h1 -n N -c 256 -m 16 -t 8 with count.sh's headers, and the server's
 # instructions retired and cycles elapsed from /usr/bin/time -l, the kernel's
@@ -48,7 +54,7 @@ trap '[ -z "$tpid" ] || pkill -TERM -P "$tpid" 2>/dev/null; rm -rf "$tmp"' EXIT
 [ "$(uname -s)" = Darwin ] || { echo "bench/routes.sh: macOS only" >&2; exit 2; }
 
 mkdir -p "$bin"
-for s in routes60 routes1 routes1_last routes1_post hand60; do
+for s in routes60 routes1 routes1_last routes1_post hand60 org_chain org_lit org_param; do
     "$goose" build --standalone -o "$bin/$s" "$root/bench/routes/$s.goose" >"$tmp/build" 2>&1 ||
         { cat "$tmp/build" >&2; exit 1; }
 done
@@ -90,7 +96,13 @@ last routes1_last /v1/reports/exports/42/download 2
 query routes60 /v1/projects?page=2&archived=false&q=go 2
 query gen60 /v1/projects?page=2&archived=false&q=go 2
 query genr60 /v1/projects?page=2&archived=false&q=go 2
-query hand60 /v1/projects?page=2&archived=false&q=go 2'
+query hand60 /v1/projects?page=2&archived=false&q=go 2
+org org_chain /api/v1/organizations/acme/projects 2
+org org_lit /api/v1/organizations/acme/projects 2
+org org_param /api/v1/organizations/acme/projects 2
+org-404 org_chain /api/v1/organizations/acme/nope 4
+org-404 org_lit /api/v1/organizations/acme/nope 4
+org-404 org_param /api/v1/organizations/acme/nope 4'
 
 echo "# $(date -u +%FT%TZ), $(sysctl -n machdep.cpu.brand_string)," \
     "macOS $(sw_vers -productVersion), Darwin $(uname -r), $(h2load --version | head -1)," \

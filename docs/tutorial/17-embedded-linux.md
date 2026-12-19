@@ -17,8 +17,7 @@ small limits:
 
 ```rust
     let cfg = http::Config {
-        port: port as i32, workers: 1, max_body: api::MAX_BODY,
-        max_conns: 64, ring_entries: 256, ring_buffers: 64, ..
+        workers: 1, max_body: api::MAX_BODY, max_conns: 64, ring_entries: 256, ring_buffers: 64, ..
     };
 ```
 

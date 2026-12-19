@@ -159,7 +159,7 @@ A pause is a wait, so the worker's `http::Config` sets `mail_slots` and `max_wai
 as for [work that waits](11-waiting.md):
 
 ```rust
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, max_waiting: 1024, .. };
+    let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
 ```
 
 When the worker already holds `max_waiting` waits, goose-http gives `TIMEOUT` at once

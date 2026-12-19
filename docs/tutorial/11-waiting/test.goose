@@ -53,11 +53,9 @@ fn main() {
            "409 assignee_not_a_member");
     assert(assignee(c, 4) == 0);
 
-    // The routes, through the block main.goose's worker gives plod::serve.
+    // The routes, through the handle and resume main.goose's worker gives plod::serve.
     fn answer(text: const u8[:], wakes: const plod::Wake[:] = []) -> u8[>..] {
-        return plod::serve_one(text, app, St { .. }, wakes) { cx =>
-            if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
-        };
+        return plod::serve_one(text, app, St { .. }, wakes, handle, resume);
     }
 
     // A route that doesn't wait is answered whole, and one that waits is

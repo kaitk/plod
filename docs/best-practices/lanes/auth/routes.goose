@@ -15,10 +15,8 @@ fn routes(cx) {
 
 // Signing in. On the worker: read the form, and ask the hasher lane.
 fn sign_in(cx) {
-    let email, has_email = plod::form(cx, "email");
-    plod::require(cx, "email", has_email);
-    let password, has_password = plod::form(cx, "password");
-    plod::require(cx, "password", has_password);
+    let email = plod::form_req(cx, "email");
+    let password = plod::form_req(cx, "password");
     // Returns at once; at the reply, the worker calls resume(u: Hashes.AuthPassword, cx).
     plod::ask(cx, cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
 }

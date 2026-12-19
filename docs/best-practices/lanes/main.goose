@@ -50,24 +50,10 @@ thread_fn hasher(box: http::Box, jobs: plod::Jobs<Hashes>) {
 
 thread_fn worker(cfg: http::Config, app: App) {
     var a = app;
-    let e = plod::serve(cfg, a, St { .. }) { cx =>
-        if plod::resumed(cx) {
-            plod::on_reply(cx) { resume(cx.state.use, cx); };
-        } else {
-            handle(cx);
-        }
-    };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, a, St { .. }, handle, resume));
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
     // Each lane_open spawns its lane's threads: one writer, the database's
     // only one; one reader for reports; and two hashers, so that one sign-in
     // doesn't wait behind another's hash. Each names its jobs' enum and the
@@ -77,11 +63,11 @@ fn main() {
         reports: plod::lane_open<Reports>(http::LaneConfig { slots: REPORTS_SLOTS, .. }, Use.Report, reports),
         hasher: plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, Use.Hash, hasher),
     };
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, max_waiting: 1024, .. };
-    http::run(cfg, app, worker);
     // A flag in each box, not a message: a full box can't refuse it. Each
-    // lane_stop waits for its lane's threads.
-    plod::lane_stop(app.writer);
-    plod::lane_stop(app.reports);
-    plod::lane_stop(app.hasher);
+    // lane_stop waits for its lane's threads, once main returns.
+    defer plod::lane_stop(app.writer);
+    defer plod::lane_stop(app.reports);
+    defer plod::lane_stop(app.hasher);
+    let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
+    plod::run(cfg, app, worker);
 }

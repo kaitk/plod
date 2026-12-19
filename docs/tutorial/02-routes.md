@@ -46,8 +46,7 @@ fn v1(cx) {
     };
     plod::get(cx, "/projects/:id") { plod::json(cx, 200, find_project(cx, plod::param_int(cx, "id"))); };
     plod::get(cx, "/me") {
-        let user, has_user = plod::header(cx, "X-User");
-        plod::require(cx, "X-User", has_user);
+        let user = plod::header_req(cx, "X-User");
         let theme, has_theme = plod::cookie(cx, "theme");
         plod::text(cx, 200, str(user, " likes ", if has_theme { theme } else { "light" }));
     };
@@ -55,8 +54,10 @@ fn v1(cx) {
 ```
 
 An optional value comes with a `bool` that says whether the request has it.
-A value that doesn't parse fails the route with 400. `plod::require` fails it too when the
-value is missing. Query values are percent-decoded, with `+` decoded as a space.
+A value that doesn't parse fails the route with 400. A value the route can't do without
+comes from the `_req` form of its reader, as `plod::header_req` does above: it gives the
+value alone, and fails the route with 400 when the request lacks it. `plod::require` does
+the same for a `bool` you already hold. Query values are percent-decoded, with `+` decoded as a space.
 A repeated key gives its first value:
 
 ```text

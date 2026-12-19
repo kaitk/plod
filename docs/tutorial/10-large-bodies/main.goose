@@ -72,21 +72,12 @@ fn import_tasks(cx, project: i64) {
 thread_fn worker(cfg: http::Config) {
     var tasks: Task[>..] = [];
     var app = App { tasks: tasks };
-    let e = plod::serve(cfg, app) { cx => handle(cx) };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, app) { cx => handle(cx) });
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
-    let cfg = http::Config { port: port as i32, workers: 1, .. };
     // The most bytes each worker gathers at once: 15 imports at the limit,
     // with their heads, where the default, 64 MB, would take 255.
     http::gather_budget(16 * IMPORT_LIMIT);
-    http::run(cfg, worker);
+    plod::run(http::Config { workers: 1, .. }, worker);
 }

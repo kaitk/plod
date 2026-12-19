@@ -323,6 +323,16 @@ f /id/1?name=bun 2 bare plod
 r /authorizations 2 plod gen
 r /user/keys/id201 2 plod gen
 EOF
+    # Tier B's organization routes, on one epoll worker: an if chain with full
+    # patterns, a literal scope that narrows past the id, and plod::scope_param
+    # (bench/routes/org_*.goose). count.sh runs a name that starts with goose
+    # as `NAME http PORT`. The tier itself needs a session count.sh can't send.
+    for s in org_chain org_lit org_param; do
+        "$GOOSE" build --cc gcc --standalone -o "$gh/build/bench/goose-$s" "$root/bench/routes/$s.goose"
+    done
+    echo "== org /api/v1/organizations/acme/projects"
+    TARGET=/api/v1/organizations/acme/projects STATUS=2 \
+        "$gh/bench/count.sh" goose-org_chain goose-org_lit goose-org_param
     exit 0
 fi
 

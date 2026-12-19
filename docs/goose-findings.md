@@ -13,6 +13,33 @@ its expected work puts it.
 
 ## Bugs
 
+### A `thread_fn` can't be generic, though the grammar says it can
+
+Found on `052dc6f` (v2026.6), 2026-12-19. Status: open, not reported.
+
+`goose_spec.md`'s `fndecl` production allows `generics` after the name of a `thread_fn`,
+as of an `fn`, and §11.2 doesn't rule it out. The compiler refuses a generic one at its
+declaration and at the `thread_spawn` that names it. Expected: either the compiler takes
+it, or the grammar leaves `generics` out of `thread_fn`.
+
+    import std;
+
+    thread_fn worker<T>(x: T) { print(x); }
+
+    fn main() { thread_join(thread_spawn(worker, 1)); }
+
+    error: thread_fn worker cannot be generic
+
+An untyped parameter, which makes a function generic too, gets its own message: `thread_fn
+worker needs fully typed parameters`.
+
+Plod meets it wherever a helper would write the program's worker for it, such as a
+`plod::main` that starts the workers with the program's `handle`. The worker stays in
+the program, and `plod::run` takes it by name, as `http::run` does, which a generic `fn`
+can do.
+
+Workaround: a `thread_fn` of the program's own, with fully typed parameters.
+
 ### A case-function call missing a variant doesn't name it
 
 Found on `a6249a4`, spike 06. Status: open; unchanged on `dcc2747`

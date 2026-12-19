@@ -5,6 +5,7 @@ namespace plod;
 
 import std;
 import json;
+import os;
 import http from "github.com/kaitk/goose-http@v0.8.8";
 
 // A request's context: its head, its body, where its answer goes, the
@@ -219,6 +220,32 @@ fn serve_epoll<A, S, H>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
     };
 }
 
+// serve for a program whose routes wait (waiting.goose): H(cx) handles a
+// request, and R(cx.state.use, cx) a later call of one that asked another
+// thread, as plod::on_reply gives it. The state's use field is the mark
+// plod::ask set.
+//
+//   http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
+fn serve<A, S, H, R>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
+    return serve(cfg, app, fresh) { cx =>
+        if resumed(cx) {
+            on_reply(cx) { R(cx.state.use, cx); };
+        } else {
+            H(cx);
+        }
+    };
+}
+
+fn serve_epoll<A, S, H, R>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
+    return serve_epoll(cfg, app, fresh) { cx =>
+        if resumed(cx) {
+            on_reply(cx) { R(cx.state.use, cx); };
+        } else {
+            H(cx);
+        }
+    };
+}
+
 // serve for a program that keeps no request state.
 fn serve<A, H>(cfg: http::Config, app: A&) -> http::Error {
     return serve(cfg, app, NoState { .. }) { cx => H(cx) };
@@ -237,6 +264,44 @@ fn serve<H>(cfg: http::Config) -> http::Error {
 fn serve_epoll<H>(cfg: http::Config) -> http::Error {
     var none = NoState { .. };
     return serve_epoll(cfg, none, NoState { .. }) { cx => H(cx) };
+}
+
+// A program's main: takes the port from the first argument when there is one
+// (anything but 1 to 65535 is refused with status 2), makes SIGTERM and
+// SIGINT stop the workers, and runs W as http::run does. A program that
+// builds its Config from the environment calls http::run itself.
+//
+//   fn main() { plod::run(http::Config { .. }, worker); }
+fn run<W>(cfg: http::Config) {
+    var c = cfg;
+    listen_on(c);
+    http::exit_on_error(http::stop_on_signals());
+    http::run(c, W);
+}
+
+fn run<W>(cfg: http::Config, app) {
+    var c = cfg;
+    listen_on(c);
+    http::exit_on_error(http::stop_on_signals());
+    http::run(c, app, W);
+}
+
+// Sets cfg's port to the first argument's, or refuses it and ends the process.
+fn listen_on(cfg: http::Config&) {
+    let a = args();
+    guard a.len > 1 else { return; }
+    let port = port_of(a[1]);
+    if port == 0 {
+        write_stderr(str("port: ", a[1], " is not a port from 1 to 65535\n"));
+        exit(2);
+    }
+    cfg.port = port as i32;
+}
+
+// text as a port, or 0 for text that isn't one from 1 to 65535.
+fn port_of(text: const u8[:]) -> i64 {
+    let n, ok = parse_int(text);
+    return if ok && n >= 1 && n <= 65535 { n } else { 0 };
 }
 
 // What serve does with each of goose-http's events: H(cx) at REQUEST and at

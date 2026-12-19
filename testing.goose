@@ -31,6 +31,19 @@ fn serve_one<A, S, H>(text: const u8[:], app: A&, fresh: S,
     return serve_one(text, app, fresh, [], cfg) { cx => H(cx) };
 }
 
+// serve_one for a program whose serve takes handle and resume
+// (plod::serve(cfg, app, fresh, handle, resume)).
+fn serve_one<A, S, H, R>(text: const u8[:], app: A&, fresh: S, wakes: const Wake[:] = [],
+                         cfg: http::Config = http::Config { .. }) -> u8[>..] {
+    return serve_one(text, app, fresh, wakes, cfg) { cx =>
+        if resumed(cx) {
+            on_reply(cx) { R(cx.state.use, cx); };
+        } else {
+            H(cx);
+        }
+    };
+}
+
 // What serve_one gives a route that waits, in place of the thread it asked:
 // data with tag, a reply as a lane sends it, which plod::play gives (wake),
 // or the WAKE of a wait the route owns (plod::own_waits), or with timeout,

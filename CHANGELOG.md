@@ -3,6 +3,33 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Added:
+
+- `plod::run(cfg, worker)` and `plod::run(cfg, app, worker)`, a program's `main` in one
+  call: the port from the first argument, refused with exit status 2 unless it is from
+  1 to 65535, SIGINT and SIGTERM stopping the workers, and `http::run`
+  ([reference](docs/reference.md#1-context-and-routes)).
+- `plod::serve(cfg, app, fresh, handle, resume)`, `plod::serve_epoll` and
+  `plod::serve_one` with the same two functions, for a program whose routes wait: the
+  block that sends a later call to `resume`, given by name. The same machine code per
+  request ([reference](docs/reference.md#4-later-calls)).
+- `plod::scope_param(cx, "/organizations/:org") { org => ... }`, a scope whose prefix
+  ends in a path parameter, which its block receives
+  ([reference](docs/reference.md#1-context-and-routes)).
+- `plod::query_req`, `plod::query_int_req`, `plod::form_req`, `plod::form_int_req` and
+  `plod::header_req`: the value alone, or a 400 `name: required`, in place of a reader
+  followed by `plod::require`. The same machine code
+  ([reference](docs/reference.md#3-extractors)).
+
+Changed:
+
+- The tutorial, best-practices, and example programs end a worker with
+  `http::exit_on_error(plod::serve(...))`, so that a failed listen ends the process
+  with status 1 where it ended with status 0, and stop their lanes with
+  `defer plod::lane_stop(lane)` right after the open.
+
 ## v0.5.32 (2026-12-18)
 
 gzip at level 1 again and the io_uring loop's buffers kept from running dry, over

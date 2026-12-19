@@ -15,9 +15,8 @@ fn routes(cx) {
 }
 
 fn create(cx) {
-    let name, has = plod::form(cx, "name");
     // 400 invalid_parameter for a request without a name: the rule never runs.
-    plod::require(cx, "name", has);
+    let name = plod::form_req(cx, "name");
     let project, err = new_project(CreateInput { name: name }, cx.app.projects.len + 1);
     // The rule's refusal, such as 422 project_name_required, ends the route.
     check(err, cx);

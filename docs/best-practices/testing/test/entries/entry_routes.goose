@@ -17,9 +17,7 @@ fn main() {
     var projects: projects::Project[>..] = [];
     var a = App { projects: projects, writer: plod::lane_of<Writes>(box, Use.Write) };
     fn answer(text: const u8[:], wakes: const plod::Wake[:] = []) -> u8[>..] {
-        let out = plod::serve_one(text, a, St { .. }, wakes) { cx =>
-            if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
-        };
+        let out = plod::serve_one(text, a, St { .. }, wakes, handle, resume);
         return expect::shown(out);
     }
     fn empty_box() -> i64 { return http::mail_take(box) { key, tag, bytes => }; }

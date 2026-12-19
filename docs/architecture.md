@@ -90,7 +90,11 @@ scopes after it see the mark and don't match, and the code after it runs, a
 middleware's work after its block included. The mark is goose-http's `Router.bad`,
 which otherwise marks a path the router refuses; Plod tells the two apart by
 whether the path is routable. `plod::scope` narrows the router to a prefix for its
-block, and takes the request, so the scope owns the paths under it. When no route
+block, and takes the request, so the scope owns the paths under it.
+`plod::scope_param(cx, "/organizations/:org") { org => ... }` does so for a prefix that
+ends in one parameter and gives its block the segment, still encoded, for
+`plod::path_str` and `plod::path_int`, since goose-http clears the router's parameters
+for each route it tries. When no route
 answered, `routes` answers 404, 405, and OPTIONS across scopes from the routes it
 passed, and 501 for an unknown method; a scope answers so itself, inside the
 middleware around it. The status is goose-http's `http::unrouted`, the verdict its
@@ -197,9 +201,7 @@ fn run(u: Reports.Totals, r: Reader&, a) { plod::reply_value(a, t); }  // on the
 fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
 fn resume(u: Reports.Totals, cx) { plod::json(cx, 200, plod::answer<Totals>(cx)); }
 
-plod::serve(cfg, app, St { .. }) { cx =>
-    if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
-};
+plod::serve(cfg, app, St { .. }, handle, resume);   // calls resume for a later call
 ```
 
 `plod::ask` takes only the variants of its lane's enum, so a job sent to another lane
@@ -235,7 +237,7 @@ doesn't compile. `plod::ask` sends through
 next in turn while each is full, so the route gets 503 only when every box is full.
 `plod::try_ask` is the same ask, but returns that refusal, or the gather budget's, to
 the route, which decides what follows, as a Tina handler does with `mailbox_full`.
-`main` stops each lane with `plod::lane_stop`, which calls `http::lane_stop`, once the workers have returned: a flag in
+`main` stops each lane with `plod::lane_stop`, written as a `defer` right after the open, which calls `http::lane_stop`, once the workers have returned: a flag in
 each box, which a full box can't refuse, and each thread's `http::lane` loop returns
 once its box is stopped and empty, so the jobs queued before the stop are still done
 ([goose-http's lanes](https://github.com/kaitk/goose-http/blob/main/docs/api.md#lanes)).
@@ -280,7 +282,7 @@ apart by `cx.kind`. An exchange has one wait, so a second `plod::ask` during it 
 A body gathered for `plod::body`, a reply `plod::ask` waits for, and what a route's
 middleware keeps for a later answer are each an `http::Gather`, a run of goose-http's
 gather pool and the bytes promised it, under the budget a program sets with
-`http::gather_budget` in `main`, before `http::run`
+`http::gather_budget` in `main`, before `plod::run`
 ([goose-http's parts](https://github.com/kaitk/goose-http/blob/main/docs/api.md#parts)).
 A body is promised its head at `plod::post` and its kin, or at `plod::body`, and then
 its bytes as they arrive, at most twice what it holds and never past the limit it's

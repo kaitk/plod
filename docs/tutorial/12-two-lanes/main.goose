@@ -39,8 +39,7 @@ fn handle(cx) {
             plod::ask(cx, cx.app.db, DbJob.Tasks { project: plod::param_int(cx, "id") });
         };
         plod::post(cx, "/v1/projects/:id/members") {
-            let user, has_user = plod::query_int(cx, "user");
-            plod::require(cx, "user", has_user);
+            let user = plod::query_int_req(cx, "user");
             plod::ask(cx, cx.app.db, DbJob.AddMember { project: plod::param_int(cx, "id"), user: user });
         };
     };
@@ -110,30 +109,16 @@ thread_fn mailer(box: http::Box, jobs: plod::Jobs<MailJob>) {
 
 thread_fn worker(cfg: http::Config, lanes: App) {
     var app = lanes;
-    let e = plod::serve(cfg, app, St { .. }) { cx =>
-        if plod::resumed(cx) {
-            plod::on_reply(cx) { resume(cx.state.use, cx); };
-        } else {
-            handle(cx);
-        }
-    };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
     let app = App {
         db: plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, database),
         mailer: plod::lane_open<MailJob>(http::LaneConfig { .. }, Use.Mail, mailer),
     };
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, mail_size: 64, max_waiting: 1024, .. };
-    http::run(cfg, app, worker);
-    plod::lane_stop(app.db);
-    plod::lane_stop(app.mailer);
+    defer plod::lane_stop(app.db);
+    defer plod::lane_stop(app.mailer);
+    let cfg = http::Config { workers: 1, mail_slots: 64, mail_size: 64, max_waiting: 1024, .. };
+    plod::run(cfg, app, worker);
 }

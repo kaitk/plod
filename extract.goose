@@ -125,11 +125,27 @@ fn query(cx, name: const u8[:]) -> const u8[:], bool {
     return decoded(cx, v, true, name), true;
 }
 
+// query, for a parameter the route can't do without: the value alone, or a
+// failure, "<name>: required". The _req functions are inline fn, so that
+// the failure, as in require, leaves the route its frame.
+inline fn query_req(cx, name: const u8[:]) -> const u8[:] {
+    let v, found = query(cx, name);
+    require(cx, name, found);
+    return v;
+}
+
 // The query parameter name as an integer, and whether the query has it.
 fn query_int(cx, name: const u8[:]) -> i64, bool {
     let v, found = query(cx, name);
     guard found else { return 0, false; }
     return int_of(cx, v, name), true;
+}
+
+// query_int, for a parameter the route can't do without.
+inline fn query_int_req(cx, name: const u8[:]) -> i64 {
+    let v, found = query_int(cx, name);
+    require(cx, name, found);
+    return v;
 }
 
 // The query parameter name as true or false, and whether the query has it.
@@ -151,6 +167,14 @@ fn form<S, A, R>(cx: Cx<S, A, R>&, name: const u8[:]) -> const u8[:], bool {
     let v, found = form_of(body(cx), name);
     guard found else { return v, false; }
     return decoded(cx, v, true, name), true;
+}
+
+// form, for a field the route can't do without: the value alone, or a
+// failure, "<name>: required".
+inline fn form_req<S, A, R>(cx: Cx<S, A, R>&, name: const u8[:]) -> const u8[:] {
+    let v, found = form(cx, name);
+    require(cx, name, found);
+    return v;
 }
 
 // The value of body's first pair whose key is name, still encoded, and
@@ -175,6 +199,13 @@ fn form_int(cx, name: const u8[:]) -> i64, bool {
     let v, found = form(cx, name);
     guard found else { return 0, false; }
     return int_of(cx, v, name), true;
+}
+
+// form_int, for a field the route can't do without.
+inline fn form_int_req<S, A, R>(cx: Cx<S, A, R>&, name: const u8[:]) -> i64 {
+    let v, found = form_int(cx, name);
+    require(cx, name, found);
+    return v;
 }
 
 // The form field name as true or false, and whether the body has it.
@@ -227,6 +258,14 @@ fn file_part<S, A, R>(cx: Cx<S, A, R>&, name: const u8[:]) -> const u8[:], const
 // whether the request has it; the first, if it repeats.
 fn header(cx, name: const u8[:]) -> const u8[:], bool {
     return http::field_of(cx.req, name);
+}
+
+// header, for a field the route can't do without: the value alone, or a
+// failure, "<name>: required".
+inline fn header_req(cx, name: const u8[:]) -> const u8[:] {
+    let v, found = header(cx, name);
+    require(cx, name, found);
+    return v;
 }
 
 // The cookie name's value, compared as sent, and whether the request has

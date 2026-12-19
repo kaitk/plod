@@ -125,8 +125,8 @@ lane more threads, each with its own box, rather than make one box larger
 `main` opens each lane with `plod::lane_open`, naming its jobs' enum and its mark. It
 starts the lane's threads, each with a box of its own, with slots of 256 bytes to fit
 the largest job a route sends. It gives the workers the lanes in `App`, which a route
-reads as `cx.app.writer`. At shutdown, it stops each lane with `plod::lane_stop`, which
-waits for the lane's threads:
+reads as `cx.app.writer`. At shutdown, `defer plod::lane_stop` stops each lane once
+`plod::run` returns, and waits for the lane's threads:
 
 ```rust
     let app = App {
@@ -134,13 +134,13 @@ waits for the lane's threads:
         reports: plod::lane_open<Reports>(http::LaneConfig { slots: REPORTS_SLOTS, .. }, Use.Report, reports),
         hasher: plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, Use.Hash, hasher),
     };
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, max_waiting: 1024, .. };
-    http::run(cfg, app, worker);
     // A flag in each box, not a message: a full box can't refuse it. Each
-    // lane_stop waits for its lane's threads.
-    plod::lane_stop(app.writer);
-    plod::lane_stop(app.reports);
-    plod::lane_stop(app.hasher);
+    // lane_stop waits for its lane's threads, once main returns.
+    defer plod::lane_stop(app.writer);
+    defer plod::lane_stop(app.reports);
+    defer plod::lane_stop(app.hasher);
+    let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
+    plod::run(cfg, app, worker);
 ```
 
 </details>
@@ -188,10 +188,8 @@ while the hasher works. From [`lanes/auth/routes.goose`](lanes/auth/routes.goose
 
 ```rust
 fn sign_in(cx) {
-    let email, has_email = plod::form(cx, "email");
-    plod::require(cx, "email", has_email);
-    let password, has_password = plod::form(cx, "password");
-    plod::require(cx, "password", has_password);
+    let email = plod::form_req(cx, "email");
+    let password = plod::form_req(cx, "password");
     // Returns at once; at the reply, the worker calls resume(u: Hashes.AuthPassword, cx).
     plod::ask(cx, cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
 }

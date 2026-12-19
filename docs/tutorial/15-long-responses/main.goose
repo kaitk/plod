@@ -145,23 +145,10 @@ thread_fn worker(cfg: http::Config, files: u8[..200]) {
     tasks.push(Task { id: 2001, project: 2, title: "Name it", assignee: "grace" });
     tasks.push(Task { id: 2002, project: 2, title: "Ship it", assignee: "ada" });
     var app = App { tasks: tasks, files: files };
-    let e = plod::serve(cfg, app, St { .. }) { cx =>
-        if plod::resumed(cx) {
-            plod::on_reply(cx) { resume(cx.state.use, cx); };
-        } else {
-            handle(cx);
-        }
-    };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
     var files: u8[..200] = [];
     var dir: u8[>..] = [];
     if !env("FILES", dir) { dir.append("files"); }
@@ -170,9 +157,8 @@ fn main() {
         return;
     }
     files.append(dir);
-    http::exit_on_error(http::stop_on_signals());
     // The progress events' pauses need a timer each: max_waiting of them,
     // which goose-http keeps with a box of mail_slots.
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, max_waiting: 1024, .. };
-    http::run(cfg, files, worker);
+    let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
+    plod::run(cfg, files, worker);
 }

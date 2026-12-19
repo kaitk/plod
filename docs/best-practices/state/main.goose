@@ -14,18 +14,9 @@ import .app;
 thread_fn worker(cfg: http::Config) {
     // Each worker's own App, which its routes reach as cx.app.
     var app = App { lookups: 0 };
-    let e = plod::serve(cfg, app) { cx => handle(cx) };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, app) { cx => handle(cx) });
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
-    let cfg = http::Config { port: port as i32, workers: 1, .. };
-    http::run(cfg, worker);
+    plod::run(http::Config { workers: 1, .. }, worker);
 }

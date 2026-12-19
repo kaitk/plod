@@ -169,23 +169,10 @@ fn form_part(cx, fields: const u8[:]) {
 
 thread_fn worker(cfg: http::Config, dir: u8[..200]) {
     var app = App { dir: dir };
-    let e = plod::serve(cfg, app, St { .. }) { cx =>
-        if plod::resumed(cx) {
-            plod::on_reply(cx) { resume(cx.state.use, cx); };
-        } else {
-            handle(cx);
-        }
-    };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
     var dir: u8[>..] = [];
     if !env("ATTACHMENTS", dir) { dir.append("attachments"); }
     guard dir.len <= 200 && make_dir(dir) else {
@@ -194,8 +181,7 @@ fn main() {
     }
     var fixed: u8[..200] = [];
     fixed.append(dir);
-    http::exit_on_error(http::stop_on_signals());
     // The server's limit goes up to the largest route's.
-    let cfg = http::Config { port: port as i32, workers: 1, max_body: LARGE_LIMIT, .. };
-    http::run(cfg, fixed, worker);
+    let cfg = http::Config { workers: 1, max_body: LARGE_LIMIT, .. };
+    plod::run(cfg, fixed, worker);
 }

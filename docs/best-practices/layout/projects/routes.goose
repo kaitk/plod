@@ -24,8 +24,7 @@ fn list(cx, member: members::Member) {
 }
 
 fn create(cx, member: members::Member) {
-    let name, has = plod::form(cx, "name");
-    plod::require(cx, "name", has);
+    let name = plod::form_req(cx, "name");
     let project, err = new_project(CreateInput { name: name }, member, cx.app.projects.len + 1);
     check(err, cx);
     cx.app.projects.push(project);

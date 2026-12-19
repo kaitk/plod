@@ -21,26 +21,12 @@ let DELAY_MS: i64 = 20;
 thread_fn worker(cfg: http::Config, lane: plod::Lane<DbJob, Use>) {
     var conn = db::open(DELAY_MS);
     var app = App { conn: conn, db: lane };
-    let e = plod::serve(cfg, app, St { .. }) { cx =>
-        if plod::resumed(cx) {
-            plod::on_reply(cx) { resume(cx.state.use, cx); };
-        } else {
-            handle(cx);
-        }
-    };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
     let lane = plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, DELAY_MS, database);
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, max_waiting: 1024, .. };
-    http::run(cfg, lane, worker);
-    plod::lane_stop(lane);
+    defer plod::lane_stop(lane);
+    let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
+    plod::run(cfg, lane, worker);
 }

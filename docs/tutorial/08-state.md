@@ -29,7 +29,7 @@ struct App { projects: api::Project[>..]&, token: const u8[:] }
 thread_fn worker(cfg: http::Config) {
     var projects: api::Project[>..] = [];
     var app = app::App { projects: projects, token: "secret" };
-    let e = plod::serve(cfg, app) { cx =>
+    http::exit_on_error(plod::serve(cfg, app) { cx =>
 ```
 
 Each worker has its own `projects`, so a project created on one worker isn't there on

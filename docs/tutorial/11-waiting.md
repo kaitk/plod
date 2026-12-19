@@ -147,15 +147,16 @@ checks that every variant of `DbJob` has its `run`. `main` opens the lane with
 thread with a box of 64 slots of 256 bytes and passes it its `plod::Jobs<DbJob>` and
 `DELAY_MS`; a thread whose `jobs` names another enum doesn't compile. It gives the
 worker the lane, and stops it with `plod::lane_stop` once the worker returns, which
-waits for the thread. Waiting is off until `Config.mail_slots` and `max_waiting` are
-set ([goose-http's lanes](https://github.com/kaitk/goose-http/blob/main/docs/api.md#lanes)).
+waits for the thread: `defer` right after the open runs it when `main` ends. Waiting is
+off until `Config.mail_slots` and `max_waiting` are set
+([goose-http's lanes](https://github.com/kaitk/goose-http/blob/main/docs/api.md#lanes)).
 From [`main.goose`](11-waiting/main.goose):
 
 ```rust
     let lane = plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, DELAY_MS, database);
-    let cfg = http::Config { port: port as i32, workers: 1, mail_slots: 64, max_waiting: 1024, .. };
-    http::run(cfg, lane, worker);
-    plod::lane_stop(lane);
+    defer plod::lane_stop(lane);
+    let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
+    plod::run(cfg, lane, worker);
 ```
 
 </details>
@@ -168,10 +169,8 @@ from `main` so that a test can import them:
 
 ```rust
     plod::put(cx, "/projects/:id/tasks/:task/assignee") {
-        let user, has_user = plod::header(cx, "X-User");
-        plod::require(cx, "X-User", has_user);
-        let assignee, has_assignee = plod::query_int(cx, "user");
-        plod::require(cx, "user", has_assignee);
+        let user = plod::header_req(cx, "X-User");
+        let assignee = plod::query_int_req(cx, "user");
         // Returns at once; the reply comes to resume(u: DbJob.Assign, cx).
         plod::ask(cx, cx.app.db, DbJob.Assign {
             project: plod::param_int(cx, "id"), task: plod::param_int(cx, "task"),
@@ -196,17 +195,16 @@ struct St { use: Use = Use.None }
 When the reply arrives, the handler runs again. `plod::resumed` is true for every call
 after the request's first, so the handler calls `plod::on_reply`, which dispatches to
 the `resume` case function for the variant in `cx.state.use`. The compiler checks that
-every variant has one:
+every variant has one. `plod::serve` takes the two functions by name, `handle` for the
+request and `resume` for the later calls, and makes that choice:
 
 ```rust
-    let e = plod::serve(cfg, app, St { .. }) { cx =>
-        if plod::resumed(cx) {
-            plod::on_reply(cx) { resume(cx.state.use, cx); };
-        } else {
-            handle(cx);
-        }
-    };
+    http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 ```
+
+It is `plod::serve(cfg, app, St { .. }) { cx => ... }` with a block that calls
+`plod::on_reply(cx) { resume(cx.state.use, cx); }` when `plod::resumed(cx)` and
+`handle(cx)` otherwise, which a program that needs more around the call writes itself.
 
 The lane's reply carries its job back in front of the answer. The mark's `resume`
 reads it with `plod::job` and dispatches again, to the `resume` for that job, which

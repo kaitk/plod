@@ -65,7 +65,12 @@ enum Use { None, Db, Mail }
         db: plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, database),
         mailer: plod::lane_open<MailJob>(http::LaneConfig { .. }, Use.Mail, mailer),
     };
+    defer plod::lane_stop(app.db);
+    defer plod::lane_stop(app.mailer);
 ```
+
+Each `defer plod::lane_stop` runs when `main` returns, after `plod::run` has, and in the
+opposite order of the opens.
 
 <details>
 <summary>The routes, which ask the database first, and the marks' resumes</summary>
@@ -77,8 +82,7 @@ From [`main.goose`](12-two-lanes/main.goose):
             plod::ask(cx, cx.app.db, DbJob.Tasks { project: plod::param_int(cx, "id") });
         };
         plod::post(cx, "/v1/projects/:id/members") {
-            let user, has_user = plod::query_int(cx, "user");
-            plod::require(cx, "user", has_user);
+            let user = plod::query_int_req(cx, "user");
             plod::ask(cx, cx.app.db, DbJob.AddMember { project: plod::param_int(cx, "id"), user: user });
         };
 ```

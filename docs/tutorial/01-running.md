@@ -73,29 +73,25 @@ calls its block with a `plod::Cx`, the request context:
 
 ```rust
 thread_fn worker(cfg: http::Config) {
-    let e = plod::serve(cfg) { cx => handle(cx) };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg) { cx => handle(cx) });
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
-    let cfg = http::Config { port: port as i32, .. };
-    http::run(cfg, worker);
+    plod::run(http::Config { .. }, worker);
 }
 ```
 
-`http::run` spawns the workers, each a `worker` with its own copy of `cfg`, and
-returns once they have all returned. It starts `cfg.workers` when it's set, and
-otherwise one worker per hardware thread (per performance core on macOS); values of
-the program's for every worker go between `cfg` and `worker`. `http::stop_on_signals` makes SIGINT
-and SIGTERM stop the server rather than terminate the process. The other programs use
-the same `main`, some with `workers: 1`.
+`plod::serve` returns the error of a failed listen, and `http::exit_on_error` reports
+it and ends the process with status 1. `plod::run` is `http::run` for a `main`: it
+spawns the workers, each a `worker` with its own copy of `cfg`, and returns once they
+have all returned. It starts `cfg.workers` when it's set, and otherwise one worker per
+hardware thread (per performance core on macOS); values of the program's for every
+worker go between `cfg` and `worker`. It takes the port from the first argument when
+there is one, and refuses a value that isn't a port, from 1 to 65535, with exit
+status 2. It also calls `http::stop_on_signals`, which makes SIGINT and SIGTERM stop
+the server rather than terminate the process. The other programs use the same `main`,
+some with `workers: 1`. A program that reads its configuration from the environment
+calls `http::run` itself.
 
 When a worker starts, it gets its own copy of the globals it uses, so data `main` loads
 before spawning the workers is copied into every one. Data that every worker reads

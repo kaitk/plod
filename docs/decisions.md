@@ -416,6 +416,23 @@ goose-rest deciding among 501, 400, 204, 405, and 404 again in `rest::otherwise`
 so `no_route` and `not_found` take the verdict from its parts,
 `http::unrouted(method, path, routable, allow)`, rather than build a Router for it.
 
+Decided (2026-12-19): a scope whose prefix ends in a path parameter is
+`plod::scope_param(cx, "/organizations/:org") { org => ... }`, an `inline fn` beside
+`scope`: literal segments, then one `:name`, last. It narrows past the parameter's
+non-empty segment and gives its block the segment, still encoded, for `plod::path_str` and
+`plod::path_int`; nested parameter scopes nest, and 404, 405, and `Allow` come out as in a
+literal scope. The parameter goes to the block, not to `plod::param`, because
+goose-http's `matches` clears `r.params` for each route it tries, so a value kept there
+before the route in the block is gone. A pattern of another shape aborts at the first
+request that reaches it. On macOS, against tier B's if chain with full patterns it
+costs 890 fewer instructions per request, and the same as a literal scope whose routes
+narrow past the id themselves (`bench/routes.sh`, `org_*`); it needs no change in goose-http
+or in the generated router, which matches the whole path (task 036).
+
+Rejected: a field of `Cx` or `http::Router` that holds the scope's parameters, which
+every program would carry for the few that use them, and a change to goose-http's
+`matches` to keep them across routes.
+
 ### Compression
 
 Decided (2026-10-15): `rest::compressed` lives in `rest.compression`, a module `rest`

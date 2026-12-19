@@ -11,12 +11,31 @@ each call does, what it gives, and what it answers when it fails. The
 by reference in `cx.app`. `plod::serve(cfg, app, fresh)` also starts each request's
 `cx.state` from `fresh`. A program with no state can call `plod::serve(cfg)`.
 With request state alone, bind `var app = plod::NoState { .. };` and pass it beside
-`fresh`. goose-http's `http::gather_budget(bytes)`, called
-in `main` before `http::run`, bounds what each worker's gather pool promises at once:
+`fresh`. `plod::serve(cfg, app, fresh, handle, resume)` is the same for a program whose
+routes wait, with the handler and its `resume` case functions given by name
+([Later calls](#4-later-calls)). A worker ends with
+`http::exit_on_error(plod::serve(...))`, which reports a failed listen and ends the
+process with status 1; `plod::serve` alone returns the error. goose-http's
+`http::gather_budget(bytes)`, called
+in `main` before `plod::run`, bounds what each worker's gather pool promises at once:
 the bodies it gathers ([Extractors](#3-extractors)), the replies `plod::ask` waits for
 ([Lanes](#41-lanes)), and what the middleware keeps for an answer at a later call
 ([Middleware](#2-middleware)). `plod::serve_epoll` has
 the same forms, and the module `plod.tls` adds both with HTTPS ([HTTPS](#13-https)).
+
+**`main`.** `plod::run(cfg, worker)` and `plod::run(cfg, app, worker)` are `http::run`
+for a program's `main`: they take the port from the first argument when there is one,
+make SIGTERM and SIGINT stop the workers (`http::stop_on_signals`), and spawn the
+workers. An argument that isn't a number from 1 to 65535 is refused with a message on
+stderr and exit status 2. `worker` is the program's `thread_fn`, named as `http::run`
+names it, with `cfg` and the optional `app` as its parameters. A program that builds
+its `http::Config` from the environment calls `http::run` itself:
+
+```rust
+fn main() {
+    plod::run(http::Config { workers: 1, .. }, worker);
+}
+```
 
 The context is `plod::Cx<S, A, R>`: the request state, the worker state, and the
 router type. Its `req`, `body`, `out`, and `scratch` carry the request and response.
@@ -42,6 +61,7 @@ answers as `plod::otherwise` does: 404, 405 with `Allow`, OPTIONS, 501, and 400
 | `plod::post`, `plod::put`, `plod::patch`, `plod::delete` | The same for their method; `post`, `put`, and `patch` gather the body before the block, which runs once with it whole ([Extractors](#3-extractors)) |
 | `plod::route_before_body(cx, method, pattern) { ... }` | The same for `method`, with the block run before the body is read: for a route that reads its body in pieces or answers before it ([Extractors](#3-extractors)), and for any other method, such as OPTIONS or a method of the program's own |
 | `plod::scope(cx, "/v1") { ... }` | For a path that starts with the prefix at a segment boundary, runs the block, whose routes match the rest of the path; then answers as `routes` does if the block didn't, and takes the request |
+| `plod::scope_param(cx, "/organizations/:org") { org => ... }` | `scope` for a prefix of literal segments that ends in one parameter. The block gets that segment, non-empty and still encoded, for `plod::path_str` and `plod::path_int`; `plod::param` can't read it. Parameter scopes nest. A pattern of another shape stops the program at the first request that reaches it |
 | `plod::route(cx) { ... }` | Inside `routes`, runs the block in its route; outside, opens a route of its own |
 | `plod::scoped(cx) { ... }` | Inside `routes`, runs the block as a route of its own, answers as `routes` does if the block didn't, and takes the request; outside, runs the block. For middleware ([Middleware](#2-middleware)) |
 | `plod::on(cx, method, pattern)` | Whether the request is `method` on `pattern`, for an `if` of the program's own; it doesn't take the request |
@@ -621,6 +641,9 @@ returns. Otherwise the extractor returns the request's own bytes.
 | `plod::file_part(cx, "pic")` | a part's bytes, its filename (`""` without one), its content type (`application/octet-stream` without one), and whether it's there | `part`'s |
 | `plod::header(cx, "X-Request-Id")`, `plod::cookie(cx, "sid")` | the value, and whether it's there | |
 | `plod::int_of(cx, v, "name")`, `plod::bool_of(cx, v, "name")` | `v` as an `i64` or a `bool` | `name: integer`, `name: boolean` |
+| `plod::query_req(cx, "q")`, `plod::query_int_req(cx, "page")` | the value alone, of `query` or `query_int`, for a parameter the route can't do without | `q: required`, and the reader's |
+| `plod::form_req(cx, "name")`, `plod::form_int_req(cx, "n")` | the value alone, of `form` or `form_int` | `name: required`, and the reader's |
+| `plod::header_req(cx, "X-Request-Id")` | the value alone, of `header` | `X-Request-Id: required` |
 | `plod::require(cx, "q", found)` | | `q: required` |
 | `plod::take<T>(cx)` | a `T`, by `T`'s `from_request` overload | its own |
 | `plod::body(cx, limit)` | the body, whole, of at most `limit` bytes (1 MB by default); a larger one in pieces with `plod::body_in_pieces` ([later calls](#4-later-calls)) | 413 `payload_too_large`; 503 `unavailable` past the worker's gather budget; 500 `body_too_late` at a later call than the request's |
@@ -688,11 +711,11 @@ at the most it has held at once
 A body takes a run of its head, which grows to 16 KB and doubles as the body fills it. The gather budget, 64 MB by
 default, is the most the worker promises at once, so that the memory follows the
 configuration rather than what clients send. A program sets it with goose-http's
-`http::gather_budget`, in `main` before `http::run`, for every worker:
+`http::gather_budget`, in `main` before `plod::run`, for every worker:
 
 ```rust
 http::gather_budget(16 * 1024 * 1024);
-http::run(cfg, worker);
+plod::run(cfg, worker);
 ```
 
 A body is promised its head, and then its bytes as they arrive, at most twice what it
@@ -734,10 +757,21 @@ handler sends each later call to a `resume` case function per variant, inside
 `plod::on_reply`:
 
 ```rust
-plod::serve(cfg, app, St { .. }) { cx =>
-    if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
-};
+http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 ```
+
+That call is `plod::serve(cfg, app, fresh) { cx => ... }` with this block, which a
+program that needs more around it writes itself:
+
+```rust
+{ cx =>
+    if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
+}
+```
+
+`plod::serve_epoll` and `plod::serve_one(text, app, fresh, wakes, handle, resume)`
+([Testing](#6-testing)) take `handle` and `resume` the same way. The forms with
+HTTPS and HTTP/3 take the block.
 
 `plod::on_reply(cx) { ... }` is `plod::route` for a later call. It fails the route
 with a lane's refusal before its block runs, and leaves `cx.state.use` as the route set
@@ -879,8 +913,8 @@ fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
 fn resume(u: Reports.Totals, cx) { plod::json(cx, 200, plod::answer<Totals>(cx)); }
 
 let reports = plod::lane_open<Reports>(http::LaneConfig { threads: 2, .. }, Use.Report, reader);
-http::run(cfg, App { reports: reports }, worker);
-plod::lane_stop(reports);
+defer plod::lane_stop(reports);
+plod::run(cfg, App { reports: reports }, worker);
 ```
 
 | Call | Does | Fails with |
@@ -889,7 +923,7 @@ plod::lane_stop(reports);
 | `plod::lane_open<U>(cfg, mark, W)` | Opens a `plod::Lane<U, M>` of jobs of the enum `U`, with `mark`, through `http::lane_open`: spawns its threads, each the `thread_fn W(box: http::Box, jobs: plod::Jobs<U>)` with a box of its own. `plod::lane_open<U>(cfg, mark, a, W)` passes each `a` too: `thread_fn W(box: http::Box, jobs: plod::Jobs<U>, a: A)`. A `W` whose `jobs` names another enum than `U` doesn't compile. The `Lane` is flat, so it crosses `http::run` in worker state. | A box that fails to open ends the program. |
 | `plod::lane(box, jobs) { u, a => ... }` | A lane thread's loop: the block gets each job, a `U` of `jobs`, a `plod::Jobs<U>`, and `a`, where its reply goes, in the order they came, until the lane is stopped and its box empty; then closes the box. A job the block neither replies to nor fails refuses with 500 `no_reply`. | |
 | `plod::lane_job(jobs, bytes) { u, a => ... }` | One job of `plod::lane`, from a message's bytes: for a thread that writes its own loop, as one doing timed work between jobs does, and for a test that reads the job a route sent, with a `plod::Jobs<U> { .. }` of its own. `plod::lane_of<U>(box, mark)`, a lane of a box with no thread, and a `plod::Jobs<U>` literal passed here are for tests and hand-written loops: nothing checks their `U` against the lane's enum, as `plod::lane_open` checks a thread's. | |
-| `plod::lane_stop(lane)` | `http::lane_stop`: stops every box of `lane` and waits for its threads, each of which takes what its box holds first. A full box can't refuse the stop. | |
+| `plod::lane_stop(lane)` | `http::lane_stop`: stops every box of `lane` and waits for its threads, each of which takes what its box holds first. A full box can't refuse the stop. Written as `defer plod::lane_stop(lane);` right after the open, so that it runs when `main` returns, after the workers. | |
 | `plod::ask(cx, lane, job, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with the lane's mark in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`; 503 `unavailable` when every box is full, the lane is stopped, or the job is longer than a slot; 500 `job_too_large`, before the job is sent, when the job and its 4-byte length don't fit one message of the reply; 500 `already_waiting` |
 | `plod::try_ask(cx, lane, job, ms, most)` | `plod::ask`, except that a job it can't admit doesn't fail the route. Returns `http::SENT` once the job is sent, the route waiting as `plod::ask` leaves it, or else why not, with nothing sent or promised and `cx.state.use` as it was: `plod::NO_BUDGET` when the gather budget can't promise `most`, `http::FULL` when every box is full, `http::STALE` once the lane is stopped, or `http::TOO_LONG` for a job longer than a slot. goose-http's `TIMEOUT` at once, with no timer free, comes after the handler returns, as for `plod::ask`. | 500 `job_too_large`; 500 `already_waiting` |
 | `plod::reply_value(a, v)` | On the lane: replies `v`, a flat value, after the job, in pieces of the worker's message size, each marked as a value's, which the worker collects whole before the `resume` runs. A piece that finds the worker's box full waits for room, a millisecond at a time, until the route's wait ends. Returns false once the route has gone. | The route: 502 `reply_too_large` past the `most` its `plod::ask` gave |
@@ -1189,6 +1223,7 @@ using an instance it keeps in its request state.
 | `plod::serve_one(text, app) { cx => ... }` | The same, with the worker state by reference in `cx.app` |
 | `plod::serve_one(text, app, fresh, cfg) { cx => ... }` | The same, with `fresh` as the request state and `cfg`'s limits; `cfg` is optional. The gather budget is the one `http::gather_budget` last set |
 | `plod::serve_one(text, app, fresh, wakes, cfg) { cx => ... }` | The same, with `wakes`, a `plod::Wake` for each wait of a route that calls `plod::ask` or `plod::pause`, in order |
+| `plod::serve_one(text, app, fresh, wakes, cfg, handle, resume)` | The same, for a program whose `plod::serve` takes `handle` and `resume`; `wakes` and `cfg` are optional |
 | `plod::Wake { data, tag, timeout, early, sent }` | What a wait gets in place of the thread it asked: a reply of `data` with `tag`, as `plod::wake` gives them, or with `timeout: true`, the end of the wait, which is a `plod::pause`'s time come; with `early: true` as well, goose-http's `TIMEOUT` at once, tagged `http::NO_ROOM` for want of a timer (503 for `plod::ask` and before `plod::begin`, or the end of the response after it); on an upgraded connection, `sent` comes first, as one `http::BODY` during the wait |
 | `plod::play(lane, job) { u, a => ... }` | Runs `job`, a variant of `lane`'s enum, through the block, as `plod::lane` runs it, with no thread or mail, and returns its reply, a `plod::Played`: an answer, a refusal for a `plod::fail`, its code whole, or 500 `no_reply` for neither. `plod::still_wanted` is true. The block is the lane's own, `run(u, state, a)`, to test a use case, or a stand-in that replies what a test needs. |
 | `plod::wake(p)` | The `Wake` that gives a route what `p`, a `plod::Played`, replied |

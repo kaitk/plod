@@ -79,7 +79,7 @@ struct App { lookups: i64 }
 thread_fn worker(cfg: http::Config) {
     // Each worker's own App, which its routes reach as cx.app.
     var app = App { lookups: 0 };
-    let e = plod::serve(cfg, app) { cx => handle(cx) };
+    http::exit_on_error(plod::serve(cfg, app) { cx => handle(cx) });
 ```
 
 <details>

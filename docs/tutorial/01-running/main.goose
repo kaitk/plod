@@ -25,18 +25,9 @@ fn greeting(cx, name: const u8[:]) -> u8[>..] {
 }
 
 thread_fn worker(cfg: http::Config) {
-    let e = plod::serve(cfg) { cx => handle(cx) };
-    if e.code != 0 { http::report(e); }
+    http::exit_on_error(plod::serve(cfg) { cx => handle(cx) });
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
-    let cfg = http::Config { port: port as i32, .. };
-    http::run(cfg, worker);
+    plod::run(http::Config { port: 8080, .. }, worker);
 }

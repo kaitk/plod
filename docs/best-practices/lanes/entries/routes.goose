@@ -16,12 +16,9 @@ fn routes(cx) {
 
 // Creating an entry. On the worker: read the form, and ask the writer lane.
 fn create(cx) {
-    let project, has_project = plod::form_int(cx, "project");
-    plod::require(cx, "project", has_project);
-    let started, has_started = plod::form_int(cx, "started");
-    plod::require(cx, "started", has_started);
-    let stopped, has_stopped = plod::form_int(cx, "stopped");
-    plod::require(cx, "stopped", has_stopped);
+    let project = plod::form_int_req(cx, "project");
+    let started = plod::form_int_req(cx, "started");
+    let stopped = plod::form_int_req(cx, "stopped");
     let input = CreateInput { project: project, started: started, stopped: stopped };
     // Returns at once; at the reply, the worker calls resume(u: Writes.EntryCreate, cx).
     plod::ask(cx, cx.app.writer, Writes.EntryCreate { input: input });

@@ -100,7 +100,7 @@ the default. A route that accepts more raises `max_body` to its limit, as
 [`05-schema`](05-schema/main.goose) does for its 2 MB uploads:
 
 ```rust
-    let cfg = http::Config { port: port as i32, workers: 1, max_body: max(api::MAX_BODY, UPLOAD_LIMIT), .. };
+    plod::run(http::Config { workers: 1, max_body: max(api::MAX_BODY, UPLOAD_LIMIT), .. }, worker);
 ```
 
 `api::MAX_BODY` is the largest `x-body-limit` in the schema, or 1 MB.
@@ -127,7 +127,7 @@ bodies it gathered in the meantime.
 
 The default, 64 MB, lets a worker gather 63 bodies at the 1 MB limit at once, since each
 takes its head too. The import sets a budget of its own with goose-http's
-`http::gather_budget`, in `main` before `http::run`, for every worker:
+`http::gather_budget`, in `main` before `plod::run`, for every worker:
 
 ```rust
     // The most bytes each worker gathers at once: 15 imports at the limit,

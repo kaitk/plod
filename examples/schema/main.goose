@@ -18,22 +18,13 @@ thread_fn worker(cfg: http::Config) {
     var projects: api::Project[>..] = [];
     var live: bool[>..] = [];
     var app = app::App { projects: projects, live: live, token: "secret" };
-    let e = plod::serve(cfg, app) { cx =>
+    http::exit_on_error(plod::serve(cfg, app) { cx =>
         plod::timed(cx) {
             plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) { api::dispatch(cx); };
         };
-    };
-    if e.code != 0 { http::report(e); }
+    });
 }
 
 fn main() {
-    let a = args();
-    var port: i64 = 8080;
-    if a.len > 1 {
-        let p, ok = parse_int(a[1]);
-        if ok { port = p; }
-    }
-    http::exit_on_error(http::stop_on_signals());
-    let cfg = http::Config { port: port as i32, workers: 1, max_body: api::MAX_BODY, .. };
-    http::run(cfg, worker);
+    plod::run(http::Config { workers: 1, max_body: api::MAX_BODY, .. }, worker);
 }

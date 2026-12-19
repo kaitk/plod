@@ -42,8 +42,7 @@ From [`middleware/middleware.goose`](middleware/middleware.goose):
 // header names, or fails with 403 not_a_member. A scope's prefix can't hold
 // a parameter yet, so the organization's id comes from a header.
 inline fn resolve_organization<F>(cx, user: users::User) {
-    let value, has = plod::header(cx, "X-Organization");
-    plod::require(cx, "X-Organization", has);
+    let value = plod::header_req(cx, "X-Organization");
     let organization = plod::int_of(cx, value, "X-Organization");
     var member = false;
     for s in SESSIONS {

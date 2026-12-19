@@ -102,7 +102,7 @@ fn plod::error_body(body: u8[>..]&, st: const St&, status: i32, code: const u8[:
 
 ```rust
     var none = plod::NoState { .. };
-    let e = plod::serve(cfg, none, St { .. }) { cx => handle(cx) };
+    http::exit_on_error(plod::serve(cfg, none, St { .. }) { cx => handle(cx) });
 ```
 
 ```text
