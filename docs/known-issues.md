@@ -37,6 +37,15 @@ Traps met while writing the generator and its tests (2026-10-13):
   builds meet the newly fetched goose-http while its C is still being compiled. The
   same test passes on its own and in the next run (2026-10-24).
 
+## CI
+
+- A macOS job that GitHub cancels after 15 minutes, with no runner, no steps, and no
+  log, never started. Its annotation reads "The job was not acquired by Runner of type
+  hosted even after multiple attempts". GitHub tries for a runner at 0, 5, and 10
+  minutes, then gives up. Between 2026-12-10 and 2026-12-18 this happened to one
+  macOS job in ten, every time between 09:00 and 21:00 UTC, and to goose-http's as
+  often. Rerun it with `gh run rerun <run id> --failed`.
+
 ## Git Bash on Windows
 
 Traps met making the suite pass natively (2026-10-18). goose-http's

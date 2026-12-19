@@ -312,6 +312,15 @@ concurrency group, where a newer push cancels the older run. One group for `main
 would leave a single run pending behind the running one and cancel it when the next
 push came, so quick pushes would leave commits with no result (2026-12-10).
 
+A push that changes only Markdown gets no run, unless it touches `docs/tutorial/` or
+`docs/best-practices/`, whose pages' code blocks `scripts/test.sh` checks against
+their programs. The nightly run still covers the rest. About half of the commits to
+`main` are Markdown only, such as the records of benchmark runs, and GitHub's
+hosted macOS arm64 runners are often short in the daytime: about one macOS job in
+five between 09:00 and 21:00 UTC was cancelled after 15 minutes without a runner,
+which fails the run (2026-12-19). [Known issues](known-issues.md#ci) says what to do
+when one is.
+
 ## Benchmarks
 
 The REST benchmark runs on Linux. Its checks and the instruction counts from

@@ -4,6 +4,13 @@ name: CI
 on:
   push:
     branches: [main]
+    # Skip a push that changes only Markdown, except the tutorial's and the best
+    # practices' pages, whose code blocks scripts/test.sh checks.
+    paths:
+      - "**"
+      - "!**.md"
+      - "docs/tutorial/**"
+      - "docs/best-practices/**"
   pull_request:
   schedule:
     - cron: "37 3 * * *"
