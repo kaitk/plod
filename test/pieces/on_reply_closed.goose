@@ -2,7 +2,7 @@
 // fails, or answers before the END, leaves the variant in cx.state.use, so
 // the CLOSED that follows reaches it and not Use.None.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.8";
+import http from "github.com/kaitk/goose-http@v0.8.9";
 import plod from "../../";
 import expect from "../";
 import common;

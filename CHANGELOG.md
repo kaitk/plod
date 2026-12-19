@@ -3,7 +3,16 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.5.33 (2026-12-19)
+
+Fixes from a security audit, in Plod and in goose-http `v0.8.9`, and shorter ways to
+write a program's `main`, its resumed routes, and its required parameters. Built with
+Goose `v2026.6`; goose-compress `v0.1.7`, goose-hash `v0.0.6`, and goose-tls `v0.0.10` as
+before.
+
+To upgrade, **regenerate every `_gen.goose` file**. `plod gen` now refuses some documents
+it accepted, listed last under "Fixed": most likely, an array in a request body needs a
+`maxItems`.
 
 Added:
 
@@ -25,10 +34,13 @@ Added:
 
 Changed:
 
+- goose-http `v0.8.9`: `http::file_path` refuses a name with an escaped `/` or an empty
+  segment other than the last, so `/static//app.js`, which got the file, gets the
+  program's answer for a refused name. A response paused with `later` has `write_ms` for
+  its client to take some of it, as any other has.
 - Under gcc, a request through `plod::routes` costs 8 to 58 fewer instructions:
   `routes` passes its context to the route by reference, so a route that gcc keeps out
   of line no longer copies it (task 067).
-
 - The tutorial, best-practices, and example programs end a worker with
   `http::exit_on_error(plod::serve(...))`, so that a failed listen ends the process
   with status 1 where it ended with status 0, and stop their lanes with
@@ -36,6 +48,18 @@ Changed:
 
 Fixed:
 
+- goose-http `v0.8.9`, for a program that serves h2, h2c, or HTTP/3:
+  - HTTP/2 closes a client that stops reading a response paused with `later`, such as
+    server-sent events. It kept its connection, whose unsent output grew for as long as
+    the route wrote.
+  - A client that floods an HTTP/2 connection with resets is cut off before its answers
+    fill the memory.
+  - HTTP/2 and HTTP/3 refuse a field name that isn't a token, a control byte in a field's
+    value, and a `content-length` without a body, as HTTP/1.1 did, and answer `CONNECT`
+    with 501.
+- goose-http `v0.8.9`: on io_uring, a large HTTP/1.1 response that takes its client longer
+  than `write_ms` to read is no longer cut off, as long as the client's socket takes some
+  of it within each `write_ms`.
 - `plod::timed`, `cors`, `security_headers`, `compressed`, and middleware on
   `plod::scoped`, placed after a route in `plod::routes`, no longer answer a request the
   route already answered. A check inside them, or a refused origin, sent a second

@@ -2,7 +2,7 @@
 // limits it was let in by: Config.max_fields and max_line above their
 // defaults hold for a long body as for a short one.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.8";
+import http from "github.com/kaitk/goose-http@v0.8.9";
 import plod from "../../";
 import expect from "../";
 import common;

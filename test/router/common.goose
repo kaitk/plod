@@ -4,7 +4,7 @@
 // stands for.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.8";
+import http from "github.com/kaitk/goose-http@v0.8.9";
 import plod from "../../";
 import expect from "../";
 import expect.gen.routes_gen;

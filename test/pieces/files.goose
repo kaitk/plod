@@ -5,7 +5,7 @@
 // paths; and a cached file replaced. Writes test_files/ in the working
 // directory.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.8";
+import http from "github.com/kaitk/goose-http@v0.8.9";
 import plod from "../../";
 import expect from "../";
 import common;

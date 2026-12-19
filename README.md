@@ -110,8 +110,8 @@ a program also needs a C compiler and, on Linux, liburing:
 Save this as `hello.goose`:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.8";
-import plod from "github.com/kaitk/plod@v0.5.32";
+import http from "github.com/kaitk/goose-http@v0.8.9";
+import plod from "github.com/kaitk/plod@v0.5.33";
 
 fn handle(cx) {
     plod::routes(cx) { cx =>
