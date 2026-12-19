@@ -742,8 +742,12 @@ fn form(cx, buf: u8[>..]&) {
     answer(cx, status, buf);
 }
 
-// Tier A's routes, in Plod's own error shape, inside plod::routes.
-fn arena(cx, buf: u8[>..]&) {
+// Tier A's routes, in Plod's own error shape, inside plod::routes. The
+// buffer is declared here, not in tier_a: item_open and user_open shrink it,
+// and the checker refuses that inside a Plod block given one from outside,
+// whose arguments, such as the bearer token, may refer into it (§5.1).
+fn arena(cx) {
+    var buf: u8[>..] = [];
     plod::get(cx, "/api/items/:id") {
         let i = index_of(plod::param(cx, "id"), item_count());
         guard i >= 0 else { plod::fail(cx, 404, "item_not_found"); }
@@ -866,15 +870,14 @@ fn mw_origin() -> const u8[:] { "https://app.example" }
 // Tier M is tier A's routes behind a stack: Server-Timing without the access
 // log, CORS, and a bearer token, which isn't checked further.
 fn tier_a(cx, stack: bool) {
-    var buf: u8[>..] = [];
     if stack {
         plod::timed(cx, false) {
             plod::cors(cx, plod::Cors { origins: mw_origin(), .. }) {
-                plod::routes(cx) { cx => plod::bearer(cx) { token => arena(cx, buf); }; };
+                plod::routes(cx) { cx => plod::bearer(cx) { token => arena(cx); }; };
             };
         };
     } else {
-        plod::routes(cx) { cx => arena(cx, buf); };
+        plod::routes(cx) { cx => arena(cx); };
     }
 }
 
