@@ -429,6 +429,14 @@ costs 890 fewer instructions per request, and the same as a literal scope whose 
 narrow past the id themselves (`bench/routes.sh`, `org_*`); it needs no change in goose-http
 or in the generated router, which matches the whole path (task 036).
 
+Decided (2026-12-19, replacing "a pattern of another shape aborts" above): a
+pattern with no parameter, or an empty name, aborts at the first request that
+reaches it; the name runs to the pattern's end, so text after the parameter is part of
+it, and a route in the block shows the mistake by answering under the wrong path. gcc
+doesn't fold a loop over a literal pattern, so the full check ran on every request:
+111 instructions on Linux, where one walk over pattern and path together costs 4 more
+than the literal scope (task 067, group 3).
+
 Rejected: a field of `Cx` or `http::Router` that holds the scope's parameters, which
 every program would carry for the few that use them, and a change to goose-http's
 `matches` to keep them across routes.

@@ -387,8 +387,9 @@ inline fn scope<S, A, F>(cx: Cx<S, A, http::Router>&, prefix: const u8[:]) {
 // parameter's segment, still encoded, for plod::path_str and plod::path_int;
 // it isn't plod::param, which goose-http's match clears for the route in F.
 // The segment must be non-empty. A scope in F with another parameter nests.
-// Otherwise it runs and answers as plod::scope does. A pattern of another
-// shape aborts at the first request that reaches it.
+// Otherwise it runs and answers as plod::scope does. A pattern with no
+// parameter, or an empty name, aborts at the first request that reaches it;
+// the name runs to the pattern's end, so text after a parameter is its name.
 //
 //   plod::scope_param(cx, "/organizations/:org") { org =>
 //       plod::get(cx, "/entries") { list(cx, plod::path_int(cx, org, "org")); };
@@ -408,22 +409,33 @@ inline fn scope_param<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]
 // narrowed for scope_param's pattern: whether r's path starts with the
 // pattern's literal segments and a non-empty segment, which it returns with
 // r's path becoming what follows it. r's path is unchanged when it doesn't.
+// One walk over pattern and path together, as narrowed's, which checks only
+// what it meets on the way: gcc doesn't fold a loop over a literal pattern,
+// so any other check of its shape would run on every request.
 fn narrowed_param(r: http::Router&, pattern: const u8[:]) -> const u8[:], bool {
-    var i = pattern.len;
-    while i > 0 && pattern[i - 1] != '/' { i--; }
-    assert(i > 0 && pattern.len - i > 1 && pattern[i] == ':');
-    for j in 0..i - 1 {
-        assert(!(pattern[j] == '/' && pattern[j + 1] == ':'));
-    }
-    let full = r.path;
-    guard narrowed(r, pattern[..i - 1]) else { return "", false; }
     let path = r.path;
-    guard path.len > 1 && path[0] == '/' else { r.path = full; return "", false; }
-    var e = 1;
-    while e < path.len && path[e] != '/' { e++; }
-    guard e > 1 else { r.path = full; return "", false; }
-    r.path = path[e..];
-    return path[1..e], true;
+    var p = 0;
+    var q = 0;
+    while p < pattern.len {
+        guard q < path.len && pattern[p] == '/' && path[q] == '/' else { return "", false; }
+        p++;
+        q++;
+        var qe = q;
+        while qe < path.len && path[qe] != '/' { qe++; }
+        if p < pattern.len && pattern[p] == ':' {
+            assert(pattern.len - p > 1);
+            guard qe > q else { return "", false; }
+            r.path = path[qe..];
+            return path[q..qe], true;
+        }
+        var pe = p;
+        while pe < pattern.len && pattern[pe] != '/' { pe++; }
+        guard http::same_segment(pattern[p..pe], path[q..qe]) else { return "", false; }
+        p = pe;
+        q = qe;
+    }
+    assert(false);   // a pattern without a parameter
+    return "", false;
 }
 
 // Whether r's path starts with prefix, one or more literal segments such as
