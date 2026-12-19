@@ -57,6 +57,8 @@ Fixed:
 - `plod gen`: a query, header, or cookie parameter with a path parameter's name no longer
   replaces the path parameter's type and bounds, and a path parameter repeated in one
   list is an error.
+- `plod gen`: a path's `head` operation answers HEAD when the path item lists `get` before
+  it. The `get` took those requests, with its own security.
 
 ## v0.5.32 (2026-12-18)
 

@@ -103,12 +103,14 @@ fn emit_params(t: Tables&, o: Op) {
 
 // The statements, at level, that answer a request whose path matched r:
 // each operation in the path item's order, then OPTIONS' 204 or a 405, with
-// r's Allow. Each answer returns.
+// r's Allow. Each answer returns. A get takes HEAD where the path has no head.
 fn emit_ops(t: Tables&, r: Route, level: i64) {
     let ind = indent(level);
+    var has_head = false;
+    for o in t.ops[r.first_op..r.first_op + r.nops] { if o.method == "HEAD" { has_head = true; } }
     for j in r.nops {
         let o = t.ops[r.first_op + j];
-        if o.method == "GET" { format(t.out, ind, "if m == \"GET\" || m == \"HEAD\" {\n"); }
+        if o.method == "GET" && !has_head { format(t.out, ind, "if m == \"GET\" || m == \"HEAD\" {\n"); }
         else { format(t.out, ind, "if m == \"", o.method, "\" {\n"); }
         // By reference: an untyped parameter given plod::Cx itself copies
         // it, which gcc keeps at a call that stays one.

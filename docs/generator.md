@@ -336,7 +336,8 @@ rest byte for byte against such a chain.
    in the document's order, then a parameter; a branch that doesn't answer falls
    through to the next. A literal compares with `==`, or, in a path with `%`, as
    `http::on` compares it: an escape of an unreserved byte matches the byte.
-4. A path that matched runs its method's operation, `GET`'s for `HEAD` too. Another
+4. A path that matched runs its method's operation, `GET`'s for `HEAD` too where the
+   path has no `head`. Another
    method gets 405, and `OPTIONS` 204, each with the path's `Allow`, a constant, after
    the methods in `allow` (below).
 5. A path nothing matched is 404, or 204 for `OPTIONS *`. Where `allow` isn't empty,

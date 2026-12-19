@@ -1,0 +1,14 @@
+GET /get-head/7?id=q: 200 get_first 7 q, signed in: 200 get_first 7 q
+HEAD /get-head/7?id=q: 401 , signed in: 200 head_second 7
+  Allow: GET, HEAD
+GET /head-get: 200 get_second, signed in: 200 get_second
+HEAD /head-get: 200 head_first, signed in: 200 head_first
+  Allow: HEAD, GET
+GET /get: 401 {"error":"unauthenticated"}, signed in: 200 get_alone
+HEAD /get: 401 , signed in: 200 get_alone
+  Allow: GET, HEAD
+/get-head/0: 400 {"error":"invalid_parameter","detail":"id: minimum"}
+/get-head/101: 400 {"error":"invalid_parameter","detail":"id: maximum"}
+/get-head/x: 400 {"error":"invalid_parameter","detail":"id: integer"}
+/header/9: 200 get_header 9 h
+/header/10: 400 {"error":"invalid_parameter","detail":"id: maximum"}

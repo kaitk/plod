@@ -1,0 +1,34 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/get-head/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1, "maximum": 100}}],
+      "get": {
+        "operationId": "getFirst",
+        "parameters": [{"name": "id", "in": "query", "schema": {"type": "string"}}]
+      },
+      "head": {"operationId": "headSecond", "security": [{"admin-auth": []}]}
+    },
+    "/head-get": {
+      "head": {"operationId": "headFirst"},
+      "get": {"operationId": "getSecond"}
+    },
+    "/get": {
+      "get": {"operationId": "getAlone", "security": [{"admin-auth": []}]}
+    },
+    "/header/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "getHeader",
+        "parameters": [
+          {"name": "id", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "maximum": 9}}
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {},
+    "securitySchemes": {"admin-auth": {"type": "http", "scheme": "bearer"}}
+  }
+}
