@@ -228,7 +228,9 @@ fn serve<A, S, H>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
         let mark = on_event(ev, st, app, out) { cx => H(cx) };
         // Here, not in on_event: a function holding a call given a block
         // that stays a call isn't inlined.
-        if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; }
+        if (st.ex.mode & (LATER | ASKED)) != 0 {
+            if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; } else { settle_reply(st.ex, out, mark); }
+        }
     };
 }
 
@@ -239,7 +241,9 @@ fn serve<A, S, H>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
 fn serve_epoll<A, S, H>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
     return http::serve_epoll(cfg, Slot<S> { state: fresh }) { ev, st, out =>
         let mark = on_event(ev, st, app, out) { cx => H(cx) };
-        if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; }
+        if (st.ex.mode & (LATER | ASKED)) != 0 {
+            if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; } else { settle_reply(st.ex, out, mark); }
+        }
     };
 }
 
@@ -338,7 +342,8 @@ fn port_of(text: const u8[:]) -> i64 {
 // connection. An answer after REQUEST gets the fields its middleware kept
 // (stash_kept). Returns out.buf.len from before its call to H, or after a
 // reply past its limit, or -1 for none, for on_later, which the caller then
-// calls for a route that reads, sends, or upgrades (Exchange.mode).
+// calls for a route that reads, sends, or upgrades (Exchange.mode), and
+// settle_reply, for any other that waits for a reply.
 inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply) -> i64 {
     if ev.kind == http::WAKE && (ev.tag & (REPLY_CONT | REPLY_VALUE)) != 0 {
         if (ev.tag & REPLY_VALUE) == 0 {
@@ -384,6 +389,7 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
         if wake { o.common = kept_fields(out.common, st.ex, fields); }
         // The wait's reply, which H reads, and frees after it: H may ask again.
         var done: i64 = -1;
+        let was_open = wake && out.stream.open;
         if wake && (st.ex.mode & ASKED) != 0 {
             done = st.ex.reply;
             st.ex.mode &= ~ASKED;
@@ -399,6 +405,9 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
         if wake {
             settle_kept(st.ex, o, mark);
             if done >= 0 { free_reply(done); }
+            // An end that wrote nothing, as an upgraded connection's, ends
+            // the wait too, which the callers' length can't tell.
+            if was_open && !out.stream.open { drop_reply(st.ex); }
         } else if kept.taken {
             if stash_kept(kept, scratch, out.common, ev.req, st.ex.run) {
                 st.ex.mode |= KEPT;
@@ -429,6 +438,7 @@ fn on_later<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, m
     var o = out;
     o.common = kept_fields(out.common, st.ex, fields);
     let from = out.buf.len;
+    let was_open = out.stream.open;
     var k = if mark >= 0 { after(ev, st, o, ev.kind, mark) } else { arrived(ev, st, o) };
     while k != http::NO_EVENT {
         let before = out.buf.len;
@@ -466,11 +476,8 @@ fn on_later<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, m
             st.ex.mode |= KEPT;
         }
     }
-    // A route that stopped the wait at a later call, or ended, as with
-    // plod::end on an upgraded connection, whose wait goose-http clears only
-    // once the handler returns, gets no more of the reply it collected. A
-    // route that receives its body has no stream open, and still waits.
-    if !out.stream.waiting || (!out.stream.open && (st.ex.mode & LATER) == 0) { drop_reply(st.ex); }
+    if was_open && !out.stream.open { drop_reply(st.ex); }
+    settle_reply(st.ex, out, if mark >= 0 { mark } else { from });
     settle_kept(st.ex, o, from);
 }
 
@@ -738,6 +745,15 @@ fn drop_reply(x: Exchange&) {
     guard (x.mode & ASKED) != 0 else { return; }
     free_reply(x.reply);
     x.mode &= ~ASKED;
+}
+
+// Frees the promise of the reply x waits for, if the calls since out.buf.len
+// was mark, or -1 for none, ended its wait: goose-http cancels, once the
+// handler returns, the wait of a call that wrote, or began with a response
+// open, when no response is open after it. The callers check the second,
+// which only a later call than the request's can meet.
+fn settle_reply(x: Exchange&, out: http::Reply, mark: i64) {
+    if !out.stream.waiting || (!out.stream.open && mark >= 0 && out.buf.len > mark) { drop_reply(x); }
 }
 
 fn free_reply(i: i64) {

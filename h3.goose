@@ -34,7 +34,9 @@ fn serve<A, S, C, H>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServ
                      h3: http::H3ServerOf<Slot<S>>&) -> http::Error {
     return http::serve(cfg, Slot<S> { state: fresh }, server, h3) { ev, st, out =>
         let mark = on_event(ev, st, app, out) { cx => H(cx) };
-        if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; }
+        if (st.ex.mode & (LATER | ASKED)) != 0 {
+            if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; } else { settle_reply(st.ex, out, mark); }
+        }
     };
 }
 
@@ -43,6 +45,8 @@ fn serve_epoll<A, S, C, H>(cfg: http::Config, app: A&, fresh: S, server: http::T
                            h3: http::H3ServerOf<Slot<S>>&) -> http::Error {
     return http::serve_epoll(cfg, Slot<S> { state: fresh }, server, h3) { ev, st, out =>
         let mark = on_event(ev, st, app, out) { cx => H(cx) };
-        if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; }
+        if (st.ex.mode & (LATER | ASKED)) != 0 {
+            if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => H(cx) }; } else { settle_reply(st.ex, out, mark); }
+        }
     };
 }

@@ -229,7 +229,9 @@ fn serve_one<A, S, H>(text: const u8[:], app: A&, fresh: S, wakes: const Wake[:]
 // ev handled as serve handles it, with H inside plod::route.
 fn deliver<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply) {
     let mark = on_event(ev, st, app, out) { cx => route(cx) { H(cx); }; };
-    if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => route(cx) { H(cx); }; }; }
+    if (st.ex.mode & (LATER | ASKED)) != 0 {
+        if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => route(cx) { H(cx); }; }; } else { settle_reply(st.ex, out, mark); }
+    }
 }
 
 // serve_one for a program that keeps no request state.

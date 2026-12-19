@@ -41,6 +41,11 @@ Fixed:
   route already answered. A check inside them, or a refused origin, sent a second
   response, which a client read as the answer to its next request, or replaced the
   answer of a route that waits ([reference](docs/reference.md#2-middleware)).
+- A route whose body was gathered, such as a `plod::post` of 100 KB, gets a
+  `plod::reply_value` that comes in pieces: it got 502 `reply_too_large`.
+- A route that calls `plod::ask` and then fails or answers in the same call gives back
+  the bytes promised for the reply. They stayed promised until the worker ended, and
+  with the budget full, every `ask` on that worker got 503.
 
 ## v0.5.32 (2026-12-18)
 

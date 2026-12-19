@@ -1,0 +1,52 @@
+a reply in one: 200 OK, '1 0123456789', live 0, promised 0
+asked again, in one: 200 OK, '2 0123456789', live 0, promised 0
+a whole body, in one: 200 OK, '1 0123456789', live 0, promised 0
+a gathered body, in one: 200 OK, '1 0123456789', live 0, promised 0
+a gathered body asking again, in one: 200 OK, '2 0123456789', live 0, promised 0
+paused after the reply, in one: 200 OK, 'paused', live 0, promised 0
+an open response, in one: 200 OK, '6
+first 
+6
+again 
+4
+last
+0
+
+', live 0, promised 0
+asked, then ended, in one: 101 Switching Protocols, '', live 0, promised 0
+ended, then asked, in one: 101 Switching Protocols, '', live 0, promised 0
+asked again, then failed, in one: 101 Switching Protocols, '', live 0, promised 0
+a reply in pieces: 200 OK, '1 0123456789', live 0, promised 0
+asked again, in pieces: 200 OK, '2 0123456789', live 0, promised 0
+a whole body, in pieces: 200 OK, '1 0123456789', live 0, promised 0
+a gathered body, in pieces: 200 OK, '1 0123456789', live 0, promised 0
+a gathered body asking again, in pieces: 200 OK, '2 0123456789', live 0, promised 0
+paused after the reply, in pieces: 200 OK, 'paused', live 0, promised 0
+an open response, in pieces: 200 OK, '6
+first 
+6
+again 
+4
+last
+0
+
+', live 0, promised 0
+asked, then ended, in pieces: 101 Switching Protocols, '', live 0, promised 0
+ended, then asked, in pieces: 101 Switching Protocols, '', live 0, promised 0
+asked again, then failed, in pieces: 101 Switching Protocols, '', live 0, promised 0
+asked, then failed: 400 Bad Request, '{"error":"bad"}', live 0, promised 0
+asked twice: 500 Internal Server Error, '{"error":"already_waiting"}', live 0, promised 0
+asked, then answered: 200 OK, 'early', live 0, promised 0
+a gathered body, failed: 400 Bad Request, '{"error":"bad"}', live 0, promised 0
+timed out: 504 Gateway Timeout, '{"error":"timeout"}', live 0, promised 0
+no room: 503 Service Unavailable, '{"error":"unavailable"}', live 0, promised 0
+timed out midway: 504 Gateway Timeout, '{"error":"timeout"}', live 0, promised 0
+a gathered body, timed out: 504 Gateway Timeout, '{"error":"timeout"}', live 0, promised 0
+a client that goes: no answer, '', live 0, promised 0
+a client that goes midway: no answer, '', live 0, promised 0
+a wait the route owns: 200 OK, 'gave up', live 0, promised 0
+a wait the route owns, gone: no answer, '', live 0, promised 0
+asked during a body: 200 OK, '1 0123456789', live 0, promised 0
+asked during a body, failed: 400 Bad Request, '{"error":"bad"}', live 0, promised 0
+bytes, then end: 101 Switching Protocols, 'bytes', live 0, promised 0
+bytes, then fail: 101 Switching Protocols, 'bytes', live 0, promised 0
