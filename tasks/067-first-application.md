@@ -48,7 +48,14 @@ the benchmark machines are idle.
       extractor's call remains, at no measurable cost (2026-12-19). To check: the
       same handler's instructions per request under gcc on Linux, then either a
       guard on the object code in place of `scripts/test.sh`'s check of Goose's C, or
-      a finding for Goose if gcc keeps the layers as calls
+      a finding for Goose if gcc keeps the layers as calls. On Linux, gcc 15.2.0 at -O2
+      on a copy with a `/v3` scope (4 uses of `param_int`) inlined `routes` and
+      `attempt` but kept `routed`, copying `Cx` by value for each request. With
+      `routed(&c)` gcc inlines all three and only `param_int` stays a call, as on
+      macOS, so no Goose finding. Up to 58 fewer instructions per request (group 3's
+      Linux counts, 2026-12-19). Open: the object-code guard, which needs a C
+      compiler that `objdump` or `nm` reads, where `scripts/test.sh` also runs with
+      MSVC
 - [ ] Benchmarks report idle RSS and the slope per 1,000 connections, and an
       allocation count backs any claim of no allocation per request
 
@@ -58,13 +65,15 @@ Each helper compiles to the code it replaces: tier M's instructions per request 
 Linux, before and after, are recorded here. The shorter `rest::get`, cancelled at +26 to
 +164 instructions, is the bar.
 
-- [ ] One call for `main`: port, signals, `http::run`, and the error report that every
-      program writes after `serve`
-- [ ] Required extractors that fail the request themselves, in place of a read and a
-      `plod::require`
-- [ ] A `serve` that takes `resume`, so a program with lanes stops copying its wiring
+- [x] One call for `main`: port, signals, `http::run`, and the error report that every
+      program writes after `serve` (`900eb172`; Linux counts below, 2026-12-19)
+- [x] Required extractors that fail the request themselves, in place of a read and a
+      `plod::require` (`900eb172`; Linux counts below, 2026-12-19)
+- [x] A `serve` that takes `resume`, so a program with lanes stops copying its wiring
+      (`900eb172`; Linux counts below, 2026-12-19)
 - [ ] Lanes opened and stopped by one scope
-- [ ] Task 036, parameters in a scope's prefix (`/organizations/:id/...`)
+- [x] Task 036, parameters in a scope's prefix (`/organizations/:id/...`)
+      (`900eb172`; tuned for gcc, Linux counts below, 2026-12-19)
 
 ### Design notes (draft, 2026-12-19, for agreement before building)
 
@@ -133,6 +142,55 @@ the id itself; `bench/rest.sh count` gains a tier B case. Check the C against
 routes (056/01). Decisions: `#the-api` (2026-10-21, a scope is a block that owns its
 prefix) holds; the rejected `Router` field for the mark isn't used. Task 036's question
 1 changes to this design.
+
+### Linux counts (2026-12-19)
+
+The group 3 helpers cost no instructions per request on Linux with gcc, once
+`scope_param` was tuned. Machine: Tiamat, AMD Ryzen 7 5800X3D, WSL2 kernel
+6.18.58.1-microsoft-standard-WSL2 (Ubuntu 26.04), gcc 15.2.0, Goose v2026.6, goose-http
+v0.8.8. Counts are user instructions per request from goose-http's `bench/count.sh`
+(perf stat; one worker on CPU 0; h2load with 8 threads, 256 connections, 16 requests in
+flight, 10,000,000 requests), as root, with nothing else running. "Before" is
+`c03ca349` (v0.5.32) and "after" is `900eb172`, each with `318cb30f`'s fix so that the
+bench server compiles.
+
+- `bench/rest.sh count`, two runs of each tree: every tier A, M, F, and R line is the
+  same before and after to the 0.1, as expected with unchanged servers. Tier M
+  `/api/items/1` is 4,191.4 in both.
+- Org block, `/api/v1/organizations/acme/projects`: `org_chain` 4,208.0, `org_lit`
+  3,167.1, `org_param` 3,282.1. `scope_param` cost 115 more than the literal scope,
+  where macOS measured 5. Its pattern checks ran on every request, because gcc doesn't
+  fold a loop over a literal: the `/:` assert loop cost 75 and the scan for the last `/`
+  36. `66138c35` checks the pattern in the walk over the path instead, and drops the
+  check that the parameter is last (`docs/decisions.md`): `org_param` 3,171.1, 4 over
+  `org_lit`.
+- Tutorial 11, `serve` with `resume`: `GET /v1/projects/1` through the lane counts
+  28,042 and 28,746 before, 28,765 and 28,184 after. The count varies by ±400 with how
+  replies batch per wakeup, so it can't settle a small difference. The lane route
+  needed `DELAY_MS = 0`, and `slots`, `mail_slots`, and `max_waiting` of 4,096 for
+  count.sh's 4,096 requests in flight; the same copy was counted in both trees. The
+  in-place route, `GET /v1/in-place/projects/1`, takes the same `resumed` dispatch and
+  counts 3,045.1 in both trees, twice each. The request path's C (`ring_loop`,
+  `call_worker`) is the same; only `worker` and the new `serve` wrapper differ.
+- Tutorial 02, `_req` extractors, at -O2: the object code isn't identical. gcc
+  allocates registers differently in `plod_attempt`, into which it inlines `v1`, but
+  the instruction count is the same: 1,714. `GET /v1/me` counts 2,714.5 in both
+  trees without `X-User` (400), and 3,530.2 before and 3,529.2 after with `X-User: 1`
+  (200, a copy of count.sh that adds the header).
+- `routes` passed its context to `routed` by value. Where gcc kept `routed` out of line
+  it copied the 156-byte `Cx` for each request. `237724fc` passes `&c`, as `routes`
+  already did to its block. On the branch with `66138c35`, before and after:
+  tutorial 02 `/v1/me` 2,714.5 to 2,706.5 (400) and 3,529.2 to 3,518.2 (200),
+  `/v1/projects/1` 2,371.5 to 2,360.5; `org_lit` 3,167.1 to 3,142.1; `org_param`
+  3,171.1 to 3,147.1; tier A `/api/items/1` 3,025.3 to 3,016.3; tier M 4,191.4 to
+  4,177.4; tier F `/id/1?name=bun` 2,162.0 to 2,104.0. `org_chain` and tier R, which
+  don't call `routes`, are unchanged.
+
+`bench/rest/plod/main.goose` hadn't compiled on Linux since goose-http v0.8.4, whose
+bench app's `json_str` shrinks the buffer that tier A's routes write into. The checker
+refuses the shrink inside a Plod block given that buffer from outside, because the
+block's arguments may point into it (spec §5.1). macOS doesn't build this server.
+`318cb30f` declares the buffer in `arena`.
 
 ## 4. The port's missing pieces
 

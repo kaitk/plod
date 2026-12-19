@@ -13,17 +13,21 @@ Added:
   ([reference](docs/reference.md#1-context-and-routes)).
 - `plod::serve(cfg, app, fresh, handle, resume)`, `plod::serve_epoll` and
   `plod::serve_one` with the same two functions, for a program whose routes wait: the
-  block that sends a later call to `resume`, given by name. The same machine code per
+  block that sends a later call to `resume`, given by name. The same instructions per
   request ([reference](docs/reference.md#4-later-calls)).
 - `plod::scope_param(cx, "/organizations/:org") { org => ... }`, a scope whose prefix
   ends in a path parameter, which its block receives
   ([reference](docs/reference.md#1-context-and-routes)).
 - `plod::query_req`, `plod::query_int_req`, `plod::form_req`, `plod::form_int_req` and
   `plod::header_req`: the value alone, or a 400 `name: required`, in place of a reader
-  followed by `plod::require`. The same machine code
+  followed by `plod::require`. The same instructions per request
   ([reference](docs/reference.md#3-extractors)).
 
 Changed:
+
+- Under gcc, a request through `plod::routes` costs 8 to 58 fewer instructions:
+  `routes` passes its context to the route by reference, so a route that gcc keeps out
+  of line no longer copies it (task 067).
 
 - The tutorial, best-practices, and example programs end a worker with
   `http::exit_on_error(plod::serve(...))`, so that a failed listen ends the process
