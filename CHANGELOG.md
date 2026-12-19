@@ -72,6 +72,7 @@ Fixed:
   ([generator](docs/generator.md#72-what-it-refuses)):
   - two security schemes whose handlers have one name, as `admin-auth` and `admin_auth`
   - a path item that repeats a method
+  - a required property `x` beside a property `has_x`. An optional `x` was refused already
   - an object component that is nullable itself. One that held itself ran the generator
     out of memory. Put the null at each property that refers to it
   - an array of a request body that could take more than 256 MB, because its `maxItems` is

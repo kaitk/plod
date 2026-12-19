@@ -750,7 +750,7 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
         for f in fields[first..] { names.push(f.name); }
         for f in fields[first..] {
             let at = strs.len;
-            if !f.required { format(strs, "has_", f.name, " "); }
+            format(strs, "has_", f.name, " ");
             if f.ty.nullable { format(strs, f.name, "_null "); }
             if f.ty.kind == K_OBJ || f.ty.kind == K_ARR { format(strs, f.name, "_at "); }
             each_split(strs[at..], ' ') { if it.len > 0 { names.push(it); } };

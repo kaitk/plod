@@ -180,7 +180,8 @@ accepts a value that isn't ASCII, and only Plod refuses it.
 - An enum's variants are its values in PascalCase: `in-review` becomes `InReview`.
 - Two names that come out the same, a property name the snake_case form can't express,
   and a field named after one of the reader's own locals (`r`, `scratch`, `key`, and a
-  few ending in `_`) are errors.
+  few ending in `_`) are errors. A property `x` takes the name `has_x` too, required or
+  not, so an object can't have both `x` and `has_x`.
 
 ## 6. The code
 

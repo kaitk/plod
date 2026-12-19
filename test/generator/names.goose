@@ -23,6 +23,11 @@ fn main() {
         "#/components/schemas/A/properties: two properties make the name foo_bar");
     fails(doc("""{"A": {"type": "object", "properties": {"name": {"type": "string"}, "has_name": {"type": "boolean"}}}}"""),
         "#/components/schemas/A/properties: two properties make the name has_name");
+    // The reader has a has_ local for a required property too.
+    fails(doc("""{"A": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "has_name": {"type": "boolean"}}}}"""),
+        "#/components/schemas/A/properties: two properties make the name has_name");
+    fails(doc("""{"A": {"type": "object", "required": ["name", "has_name"], "properties": {"has_name": {"type": "boolean"}, "name": {"type": "string"}}}}"""),
+        "#/components/schemas/A/properties: two properties make the name has_name");
     fails(doc("""{"A": {"type": "object", "required": ["b"], "properties": {"a": {"type": "string"}}}}"""),
         "#/components/schemas/A/required: names b, which isn't a property");
     print("names refused: ok");
