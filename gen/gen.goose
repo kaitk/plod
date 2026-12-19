@@ -1123,7 +1123,10 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
             var order: i64[..8] = [];
             json::each(item) { m =>
                 let i = method_index(m.key);
-                if i >= 0 { order.push(i); }
+                if i >= 0 {
+                    guard !order.contains(i) else { fail(ptr1(iptr, m.key), "a repeated method"); }
+                    order.push(i);
+                }
             };
             for i in order {
                 let m = json::member(item, METHODS[i]);

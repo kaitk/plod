@@ -103,5 +103,15 @@ fn main() {
     fails(secured("admin_auth", "adminAuth"),
         "#/paths/~1b/get/security/0/adminAuth: the schemes admin_auth and adminAuth both make security_admin_auth");
     assert(generated(secured("admin_auth", "admin_auth")).len > 0);
+    // A method's key repeated, twice and more often than there are methods.
+    for n in [2, 9] {
+        var item = str("""{"/a": {""");
+        for i in n {
+            if i > 0 { item.append(", "); }
+            item.append(str(""""get": {"operationId": "g""", i, "\"}"));
+        }
+        item.append("}}");
+        fails(api(item), "#/paths/~1a/get: a repeated method");
+    }
     print("paths refused: ok");
 }

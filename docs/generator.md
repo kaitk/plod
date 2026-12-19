@@ -293,7 +293,7 @@ Each of these is an error at its JSON pointer:
 
 - A path that doesn't start with `/`; a literal segment with `%`, `{`, or `}`;
   a parameter named twice in one path; two paths that match the same requests, such as
-  `/a/{id}` and `/a/{key}`.
+  `/a/{id}` and `/a/{key}`; a path item that repeats a method.
 - An operation without `operationId`, an `operationId` that isn't a Goose identifier in
   snake_case, and two that make the same handler name.
 - A parameter `in` anything but the path, the query, a header, or a cookie; a path
