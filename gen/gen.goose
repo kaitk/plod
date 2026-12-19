@@ -198,13 +198,11 @@ fn is_one_of(s: const u8[:], set: const u8[:][:]) -> bool {
 
 fn is_upper(c: u8) -> bool { c >= 'A' && c <= 'Z' }
 fn is_lower(c: u8) -> bool { c >= 'a' && c <= 'z' }
-fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
-fn is_alnum(c: u8) -> bool { is_upper(c) || is_lower(c) || is_digit(c) }
 
 // Whether s is a Goose identifier.
 fn is_ident(s: const u8[:]) -> bool {
     guard s.len > 0 && (is_upper(s[0]) || is_lower(s[0]) || s[0] == '_') else { return false; }
-    for c in s { guard is_alnum(c) || c == '_' else { return false; } }
+    for c in s { guard ascii::is_alnum(c) || c == '_' else { return false; } }
     return true;
 }
 
@@ -214,11 +212,11 @@ fn is_ident(s: const u8[:]) -> bool {
 fn format_snake(out: u8[>..]&, s: const u8[:]) -> bool {
     for c, i in s {
         if is_upper(c) {
-            let after_lower = i > 0 && (is_lower(s[i - 1]) || is_digit(s[i - 1]));
+            let after_lower = i > 0 && (is_lower(s[i - 1]) || ascii::is_digit(s[i - 1]));
             let ends_run = i > 0 && is_upper(s[i - 1]) && i + 1 < s.len && is_lower(s[i + 1]);
             if (after_lower || ends_run) && out.len > 0 && out[out.len - 1] != '_' { out.push('_'); }
             out.push(c + ('a' - 'A'));
-        } else if is_lower(c) || is_digit(c) || c == '_' {
+        } else if is_lower(c) || ascii::is_digit(c) || c == '_' {
             out.push(c);
         } else if c == '-' || c == '.' || c == ' ' {
             if out.len > 0 && out[out.len - 1] != '_' { out.push('_'); }
@@ -236,15 +234,15 @@ fn format_snake(out: u8[>..]&, s: const u8[:]) -> bool {
 fn format_pascal(out: u8[>..]&, s: const u8[:]) {
     var i = 0;
     while i < s.len {
-        while i < s.len && !is_alnum(s[i]) { i++; }
+        while i < s.len && !ascii::is_alnum(s[i]) { i++; }
         let start = i;
         var lower = false;
-        while i < s.len && is_alnum(s[i]) { if is_lower(s[i]) { lower = true; } i++; }
+        while i < s.len && ascii::is_alnum(s[i]) { if is_lower(s[i]) { lower = true; } i++; }
         if i == start { break; }
         for k in start..i {
             let c = s[k];
             if k == start {
-                if is_digit(c) && out.len == 0 { out.push('V'); }
+                if ascii::is_digit(c) && out.len == 0 { out.push('V'); }
                 out.push(if is_lower(c) { c - ('a' - 'A') } else { c });
             } else {
                 out.push(if !lower && is_upper(c) { c + ('a' - 'A') } else { c });
@@ -294,7 +292,7 @@ fn method_index(key: const u8[:]) -> i64 {
 // dispatch.
 fn is_segment_name(s: const u8[:]) -> bool {
     guard s.len > 1 && (s[0] == 's' || s[0] == 'e') else { return false; }
-    for c in s[1..] { guard is_digit(c) else { return false; } }
+    for c in s[1..] { guard ascii::is_digit(c) else { return false; } }
     return true;
 }
 
