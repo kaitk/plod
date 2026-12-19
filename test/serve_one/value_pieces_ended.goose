@@ -75,10 +75,10 @@ fn refuse(u: Feeds.Next, a) { plod::fail(a, 409, "conflict"); }
 
 // One exchange of a worker, whose gather pool the test's thread holds.
 struct Conn {
-    req: http::Request,
-    st: plod::Slot<St> = plod::Slot<St> { state: St { .. } },
-    keep: bool = true,
-    stream: http::Stream = http::Stream { .. },
+    req:    http::Request,
+    st:     plod::Slot<St> = plod::Slot<St> { state: St { .. } },
+    keep:   bool           = true,
+    stream: http::Stream   = http::Stream { .. },
 }
 
 fn send(c: Conn&, out: u8[>..]&, app: App&, kind: u8, data: const u8[:], tag: i32, whole: bool = true) {

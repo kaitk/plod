@@ -31,51 +31,51 @@ let F_ASCII = 5;
 // for K_ENUM. A bound is the schema's number node, written into the
 // generated code as the schema writes it.
 struct Ty {
-    kind: i64,
-    ref: i64 = -1,
-    nullable: bool = false,
-    min_len: i64 = -1,
-    max_len: i64 = -1,
-    format: i64 = F_NONE,
-    int32: bool = false,
-    minimum: json::Node?,
+    kind:              i64,
+    ref:               i64  = -1,
+    nullable:          bool = false,
+    min_len:           i64  = -1,
+    max_len:           i64  = -1,
+    format:            i64  = F_NONE,
+    int32:             bool = false,
+    minimum:           json::Node?,
     exclusive_minimum: json::Node?,
-    maximum: json::Node?,
+    maximum:           json::Node?,
     exclusive_maximum: json::Node?,
-    min_items: i64 = -1,
-    max_items: i64 = -1,
+    min_items:         i64 = -1,
+    max_items:         i64 = -1,
 }
 
 // A property of an object. key is the name in the JSON, name the Goose
 // field's; item is the element's type when ty is an array.
 struct Field {
-    key: const u8[:],
-    name: const u8[:],
-    ptr: const u8[:],
+    key:      const u8[:],
+    name:     const u8[:],
+    ptr:      const u8[:],
     required: bool,
-    ty: Ty,
-    item: Ty,
+    ty:       Ty,
+    item:     Ty,
 }
 
 // An object schema, which becomes a struct. Its fields are
 // fields[first..first + count].
 struct Obj {
-    name: const u8[:],
-    ptr: const u8[:],
-    node: json::Node&,
+    name:   const u8[:],
+    ptr:    const u8[:],
+    node:   json::Node&,
     closed: bool = false,
-    first: i64 = 0,
-    count: i64 = 0,
+    first:  i64  = 0,
+    count:  i64  = 0,
 }
 
 // A string enum, which becomes a Goose enum. Its values are the elements of
 // values, and their variants variants[first..first + count].
 struct Enum {
-    name: const u8[:],
-    ptr: const u8[:],
+    name:   const u8[:],
+    ptr:    const u8[:],
     values: json::Node&,
-    first: i64 = 0,
-    count: i64 = 0,
+    first:  i64 = 0,
+    count:  i64 = 0,
 }
 
 // A member of components.schemas, for $ref. obj or en is set where it
@@ -83,8 +83,8 @@ struct Enum {
 struct Named {
     name: const u8[:],
     node: json::Node&,
-    obj: i64 = -1,
-    en: i64 = -1,
+    obj:  i64 = -1,
+    en:   i64 = -1,
 }
 
 // A segment of a path template: literal text, or a parameter, {name}.
@@ -101,20 +101,20 @@ let PLACES = ["path", "query", "header", "cookie"];
 // becomes, where it is, whether it's required, and its type: an integer
 // with its bounds, a boolean, or a string with its lengths in code points.
 struct Param {
-    name: const u8[:],
-    local: const u8[:],
-    at: i64 = P_PATH,
-    required: bool = true,
-    int: bool,
-    boolean: bool = false,
-    int32: bool = false,
+    name:        const u8[:],
+    local:       const u8[:],
+    at:          i64  = P_PATH,
+    required:    bool = true,
+    int:         bool,
+    boolean:     bool = false,
+    int32:       bool = false,
     has_minimum: bool = false,
-    minimum: i64 = 0,
+    minimum:     i64  = 0,
     has_maximum: bool = false,
-    maximum: i64 = 0,
-    min_len: i64 = -1,
-    max_len: i64 = -1,
-    ascii: bool = false,
+    maximum:     i64  = 0,
+    min_len:     i64  = -1,
+    max_len:     i64  = -1,
+    ascii:       bool = false,
 }
 
 // An operation: its method as HTTP spells it, its handler's name, the
@@ -124,15 +124,15 @@ struct Param {
 // params[first_q..first_q + count_q], which the struct named params_type
 // holds.
 struct Op {
-    method: const u8[:],
-    handler: const u8[:],
-    scheme: const u8[:],
-    body: i64 = -1,
-    body_limit: i64 = -1,
-    first: i64 = 0,
-    count: i64 = 0,
-    first_q: i64 = 0,
-    count_q: i64 = 0,
+    method:      const u8[:],
+    handler:     const u8[:],
+    scheme:      const u8[:],
+    body:        i64         = -1,
+    body_limit:  i64         = -1,
+    first:       i64         = 0,
+    count:       i64         = 0,
+    first_q:     i64         = 0,
+    count_q:     i64         = 0,
     params_type: const u8[:] = "",
 }
 
@@ -140,13 +140,13 @@ struct Op {
 // operations ops[first_op..first_op + nops] in the document's order, and the
 // Allow they make.
 struct Route {
-    template: const u8[:],
+    template:  const u8[:],
     first_seg: i64,
-    nsegs: i64,
-    first_op: i64 = 0,
-    nops: i64 = 0,
-    allow: const u8[:] = "",
-    is_static: bool = true,
+    nsegs:     i64,
+    first_op:  i64         = 0,
+    nops:      i64         = 0,
+    allow:     const u8[:] = "",
+    is_static: bool        = true,
 }
 
 // What a schema of each kind may say besides type, beyond the annotations.
@@ -300,18 +300,18 @@ fn is_segment_name(s: const u8[:]) -> bool {
 // handlers in the namespace handlers. Returns "" or the first error, as
 // "<JSON pointer>: <message>".
 fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: const u8[:], out: u8[>..]&) -> u8[] {
-    var doc: json::Node[>..] = [];
-    var decoded: u8[>..] = [];
-    var strs: u8[>..] = [];              // the names and pointers the tables point into
-    var named: Named[>..] = [];
-    var objs: Obj[>..] = [];
-    var enums: Enum[>..] = [];
-    var fields: Field[>..] = [];
+    var doc:      json::Node[>..]    = [];
+    var decoded:  u8[>..]            = [];
+    var strs:     u8[>..]            = []; // the names and pointers the tables point into
+    var named:    Named[>..]         = [];
+    var objs:     Obj[>..]           = [];
+    var enums:    Enum[>..]          = [];
+    var fields:   Field[>..]         = [];
     var variants: (const u8[:])[>..] = [];
-    var routes: Route[>..] = [];
-    var segs: Seg[>..] = [];
-    var ops: Op[>..] = [];
-    var params: Param[>..] = [];
+    var routes:   Route[>..]         = [];
+    var segs:     Seg[>..]           = [];
+    var ops:      Op[>..]            = [];
+    var params:   Param[>..]         = [];
 
     // The error names the section of docs/generator.md that covers what it
     // refuses: "What it refuses" for paths, operations, and security, "Names"
@@ -431,9 +431,9 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
 
     // Fails when an integer's bounds, and int32's range, leave no value.
     fn ints_meet(ptr: const u8[:], min: json::Node?, xmin: json::Node?, max: json::Node?, xmax: json::Node?, int32: bool) {
-        var lo: i64 = 0;
+        var lo:     i64         = 0;
         var lo_key: const u8[:] = "";
-        var hi: i64 = 0;
+        var hi:     i64         = 0;
         var hi_key: const u8[:] = "";
         if int32 {
             lo = -2147483648;
@@ -465,7 +465,7 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
         var lo: f64 = 0.0;
         var lo_open = false;
         var lo_key: const u8[:] = "";
-        var hi: f64 = 0.0;
+        var hi:     f64         = 0.0;
         var hi_open = false;
         var hi_key: const u8[:] = "";
         let a, a_ok = json::as_f64(min);

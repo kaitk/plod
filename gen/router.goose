@@ -22,16 +22,16 @@ fn size(n: i64) -> u8[>..] {
 // What the router's emitters read, and where they write: dispatch to out,
 // and each operation's function to fns once, which emitted records.
 struct Tables {
-    out: u8[>..]&,
-    fns: u8[>..]&,
-    emitted: bool[>..]&,
-    ns: const u8[:],
+    out:      u8[>..]&,
+    fns:      u8[>..]&,
+    emitted:  bool[>..]&,
+    ns:       const u8[:],
     handlers: const u8[:],
-    routes: const Route[:],
-    segs: const Seg[:],
-    ops: const Op[:],
-    params: const Param[:],
-    objs: const Obj[:],
+    routes:   const Route[:],
+    segs:     const Seg[:],
+    ops:      const Op[:],
+    params:   const Param[:],
+    objs:     const Obj[:],
 }
 
 // The checks on an integer x, the parameter p, at indent, written to out:
@@ -223,7 +223,7 @@ recursive fn emit_node(t: Tables&, idx: i64[>..<]&, lo: i64, hi: i64, d: i64, le
 // Writes dispatch, which calls the handlers in the namespace handlers.
 fn emit_router(out: u8[>..]&, ns: const u8[:], handlers: const u8[:], routes: const Route[:], segs: const Seg[:],
                ops: const Op[:], params: const Param[:], objs: const Obj[:]) {
-    var fns: u8[>..] = [];
+    var fns:     u8[>..]   = [];
     var emitted: bool[>..] = [];
     for o in ops { emitted.push(false); }
     var t = Tables { out: out, fns: fns, emitted: emitted, ns: ns, handlers: handlers, routes: routes, segs: segs,

@@ -20,7 +20,7 @@ fn answer<H>(text: const u8[:]) -> u8[>..] {
     var none = plod::NoRouter { .. };
     var cx = plod::Cx<plod::NoState, plod::NoState, plod::NoRouter> { req: req, body: text[req.len..],
                                        out: http::Reply { buf: out, common: "", keep_alive: keep, minor: 1,
-                                       head: req.method == "HEAD", stream: st }, state: state, app: app,
+                                           head: req.method == "HEAD", stream: st }, state: state, app: app,
                                        scratch: scratch, router: none };
     H(cx);
     return out;

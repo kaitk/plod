@@ -37,10 +37,10 @@ import http from "github.com/kaitk/goose-http@v0.8.8";
 // holds a Refusal; REPLY_VALUE on every piece of a reply_value, which the
 // worker collects whole before it calls the handler; REPLY_MORE when more of
 // the reply follows; REPLY_CONT on every piece after the first.
-let REPLY_VALUE: i32 = 0x08000000;
+let REPLY_VALUE:   i32 = 0x08000000;
 let REPLY_REFUSED: i32 = 0x10000000;
-let REPLY_CONT: i32 = 0x20000000;
-let REPLY_MORE: i32 = 0x40000000;
+let REPLY_CONT:    i32 = 0x20000000;
+let REPLY_MORE:    i32 = 0x40000000;
 
 // A lane whose jobs are variants of the enum U, and mark, the variant of the
 // program's Use that a route waiting on it holds in cx.state.use. U is in no
@@ -156,11 +156,11 @@ fn resumed(cx) -> bool { cx.kind != http::REQUEST }
 // run replied. played, under plod::play, takes the reply in place of the
 // mail.
 struct Asked<U> {
-    reply: http::MailAddress = http::MailAddress { .. },
-    piece: i64 = 0,
-    job: U,
-    replied: bool = false,
-    played: Played? = null,
+    reply:   http::MailAddress = http::MailAddress { .. },
+    piece:   i64               = 0,
+    job:     U,
+    replied: bool    = false,
+    played:  Played? = null,
 }
 
 // A lane thread's loop over jobs of U, as http::lane's: F(u, a) for each,

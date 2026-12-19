@@ -32,12 +32,12 @@ fn handle(cx) {
 }
 
 fn v1(cx) {
-    if compact::scope(cx,"/auth") {
+    if compact::scope(cx, "/auth") {
         plod::post(cx, "/login") { ok(cx); };
         plod::post(cx, "/logout") { ok(cx); };
         plod::post(cx, "/refresh") { ok(cx); };
         plod::get(cx, "/session") { ok(cx); };
-    } else if compact::scope(cx,"/users") {
+    } else if compact::scope(cx, "/users") {
         plod::get(cx, "/me") { ok(cx); };
         plod::patch(cx, "/me") { ok(cx); };
         plod::get(cx, "/me/settings") { ok(cx); };
@@ -45,7 +45,7 @@ fn v1(cx) {
         plod::get(cx, "/:id") { plod::param_int(cx, "id"); ok(cx); };
         plod::get(cx, "/:id/avatar") { plod::param_int(cx, "id"); ok(cx); };
         plod::put(cx, "/:id/avatar") { plod::param_int(cx, "id"); ok(cx); };
-    } else if compact::scope(cx,"/orgs") {
+    } else if compact::scope(cx, "/orgs") {
         plod::get(cx, "") { ok(cx); };
         plod::post(cx, "") { ok(cx); };
         plod::get(cx, "/:org") { plod::param(cx, "org"); ok(cx); };
@@ -58,7 +58,7 @@ fn v1(cx) {
             plod::param_int(cx, "user");
             ok(cx);
         };
-    } else if compact::scope(cx,"/projects") {
+    } else if compact::scope(cx, "/projects") {
         plod::get(cx, "") {
             plod::query_int(cx, "page");
             plod::query_bool(cx, "archived");
@@ -78,7 +78,7 @@ fn v1(cx) {
             plod::param_int(cx, "user");
             ok(cx);
         };
-    } else if compact::scope(cx,"/tasks") {
+    } else if compact::scope(cx, "/tasks") {
         plod::get(cx, "") { ok(cx); };
         plod::post(cx, "") { ok(cx); };
         plod::get(cx, "/:id") { plod::param_int(cx, "id"); ok(cx); };
@@ -92,21 +92,21 @@ fn v1(cx) {
             plod::param(cx, "comment");
             ok(cx);
         };
-    } else if compact::scope(cx,"/files") {
+    } else if compact::scope(cx, "/files") {
         plod::get(cx, "") { ok(cx); };
         plod::post(cx, "") { ok(cx); };
         plod::get(cx, "/:id") { plod::param_int(cx, "id"); ok(cx); };
         plod::delete(cx, "/:id") { plod::param_int(cx, "id"); ok(cx); };
         plod::get(cx, "/:id/content") { plod::param_int(cx, "id"); ok(cx); };
         plod::put(cx, "/:id/content") { plod::param_int(cx, "id"); ok(cx); };
-    } else if compact::scope(cx,"/webhooks") {
+    } else if compact::scope(cx, "/webhooks") {
         plod::get(cx, "") { ok(cx); };
         plod::post(cx, "") { ok(cx); };
         plod::get(cx, "/:id") { plod::param_int(cx, "id"); ok(cx); };
         plod::patch(cx, "/:id") { plod::param_int(cx, "id"); ok(cx); };
         plod::delete(cx, "/:id") { plod::param_int(cx, "id"); ok(cx); };
         plod::get(cx, "/:id/deliveries") { plod::param_int(cx, "id"); ok(cx); };
-    } else if compact::scope(cx,"/reports") {
+    } else if compact::scope(cx, "/reports") {
         tenant_checked(cx) {
             plod::get(cx, "/time") { ok(cx); };
             plod::get(cx, "/time/:user") { plod::param_int(cx, "user"); ok(cx); };

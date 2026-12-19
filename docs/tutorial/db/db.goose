@@ -18,8 +18,8 @@ struct Task { id: i64 = 0, project: i64 = 0, title: u8[..64] = "", assignee: i64
 
 struct Tables {
     projects: Project[..16] = [],
-    members: Member[..64] = [],
-    tasks: Task[..256] = [],
+    members:  Member[..64]  = [],
+    tasks:    Task[..256]   = [],
 }
 
 // A connection: its tables, and what they were when the transaction began.

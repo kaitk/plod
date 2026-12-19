@@ -36,7 +36,7 @@ inline fn compressed<S, A, R, F>(cx: Cx<S, A, R>&, c: http::Compression = http::
     var inner = Cx<S, A, R> { req: cx.req, body: cx.body,
                               out: http::Reply { buf: buf, common: o.common, keep_alive: o.keep_alive, minor: o.minor,
                                                  head: o.head, stream: o.stream, fd: o.fd },
-                              state: cx.state, app: cx.app, scratch: cx.scratch, kind: cx.kind, reply: cx.reply,
+                              state:   cx.state, app: cx.app, scratch: cx.scratch, kind: cx.kind, reply: cx.reply,
                               refused: cx.refused, more: cx.more, ex: cx.ex, kept: cx.kept,
                               router: cx.router };
     let outer = offered;

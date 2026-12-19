@@ -127,7 +127,7 @@ fn main() {
     let worker, e1 = http::mail_open(16, SLOT_SIZE as i32);
     http::exit_on_error(e1);
     var projects: api::Project[>..] = [];
-    var live: bool[>..] = [];
+    var live:     bool[>..]         = [];
     projects.push(api::Project { id: 1, name: "goose", owner: "ada" });
     projects.push(api::Project { id: 2, name: "gander", owner: "ada" });
     live.push(true);

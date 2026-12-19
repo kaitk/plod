@@ -16,7 +16,7 @@ import .app;
 
 thread_fn worker(cfg: http::Config) {
     var projects: api::Project[>..] = [];
-    var live: bool[>..] = [];
+    var live:     bool[>..]         = [];
     var app = app::App { projects: projects, live: live, token: "secret" };
     http::exit_on_error(plod::serve(cfg, app) { cx =>
         plod::timed(cx) {

@@ -85,7 +85,7 @@ enum Use {
 }
 
 struct St {
-    use: Use = Use.None,
+    use:  Use = Use.None,
     next: i64 = 0,   // the export's next event
 }
 

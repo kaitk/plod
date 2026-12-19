@@ -86,7 +86,7 @@ fn bound_check(out: u8[>..]&, b: json::Node?, x: const u8[:], op: const u8[:], k
 
 // Whether a value of ty needs plod's checks.
 fn uses_plod(ty: Ty) -> bool {
-    ty.kind == K_STR &&(ty.min_len >= 0 || ty.max_len >= 0 || ty.format > 0)
+    ty.kind == K_STR && (ty.min_len >= 0 || ty.max_len >= 0 || ty.format > 0)
 }
 
 // Writes the file's head, types, readers, and writers. handlers names the

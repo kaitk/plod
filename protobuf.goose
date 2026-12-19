@@ -33,8 +33,8 @@ let PB_MAX_DEPTH = 100;
 // records what it found and where, and moves the cursor to the end of the
 // bytes, so that every read after it fails too and every loop ends.
 struct PbReader {
-    data: const u8[:], pos: i64 = 0, end: i64 = 0, wire: i64 = PB_READ,
-    error: const u8[:] = "", error_at: i64 = 0, depth: i64 = 0,
+    data:  const u8[:], pos: i64 = 0, end: i64 = 0, wire: i64 = PB_READ,
+    error: const u8[:]           = "", error_at: i64 = 0, depth: i64 = 0,
 }
 
 fn pb_reader(data: const u8[:]) -> PbReader { PbReader { data: data, end: data.len, .. } }
@@ -148,7 +148,7 @@ fn pb_take(r: PbReader&, want: i64) -> bool {
 
 // A varint at the cursor, at most 10 bytes, within r.end.
 fn pb_varint(r: PbReader&) -> u64 {
-    var v: u64 = 0;
+    var v:     u64 = 0;
     var shift: u64 = 0;
     var at = r.pos;
     loop {

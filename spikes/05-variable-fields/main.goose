@@ -30,8 +30,8 @@ fn main() {
          {"name": "a", "extra": [1, 2], "name": "swan", "id": 9}]
         """);
     var r = json::reader(body);
-    var scratch: u8[>..] = [];
-    var all: Project[>..] = [];
+    var scratch: u8[>..]      = [];
+    var all:     Project[>..] = [];
     json::each_element(r) { all.push(read_project(r, scratch)); };
     print(json::finish(r), " ", all.len);
     for p in all { print(p.id, " [", p.name, "] [", p.color, "]"); }

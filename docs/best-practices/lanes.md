@@ -130,9 +130,9 @@ reads as `cx.app.writer`. At shutdown, `defer plod::lane_stop` stops each lane o
 
 ```rust
     let app = App {
-        writer: plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, Use.Write, writer),
+        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, Use.Write, writer),
         reports: plod::lane_open<Reports>(http::LaneConfig { slots: REPORTS_SLOTS, .. }, Use.Report, reports),
-        hasher: plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, Use.Hash, hasher),
+        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, Use.Hash, hasher),
     };
     // A flag in each box, not a message: a full box can't refuse it. Each
     // lane_stop waits for its lane's threads, once main returns.
@@ -157,8 +157,8 @@ writer:
 // The writer lane, one thread: the database's one writer. It owns the entries
 // and the sessions, and runs every job that writes, one at a time.
 thread_fn writer(box: http::Box, jobs: plod::Jobs<Writes>) {
-    var all: entries::Entry[>..] = [];
-    var sessions: auth::Session[>..] = [];
+    var all:      entries::Entry[>..] = [];
+    var sessions: auth::Session[>..]  = [];
     var w = Writer { entries: all, sessions: sessions };
     // Each job in the box, in order, to its run case function, until main
     // stops the lane.

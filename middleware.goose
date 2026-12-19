@@ -31,12 +31,12 @@ fn fill_timing(out: http::Reply, mark: i64, before: i64, ms: const u8[:]) {
 // "https://app.example https://admin.example", or is "*" for any, answered
 // as "*" and never with credentials: a program that sends them lists its origins.
 struct Cors {
-    origins: const u8[:],
-    methods: const u8[:] = "GET, HEAD, POST, PUT, PATCH, DELETE",
-    headers: const u8[:] = "Authorization, Content-Type",
-    expose: const u8[:] = "",
-    max_age: i64 = 600,
-    credentials: bool = false,
+    origins:     const u8[:],
+    methods:     const u8[:] = "GET, HEAD, POST, PUT, PATCH, DELETE",
+    headers:     const u8[:] = "Authorization, Content-Type",
+    expose:      const u8[:] = "",
+    max_age:     i64         = 600,
+    credentials: bool        = false,
 }
 
 // Whether origin is one of list's, separated by spaces, or list is "*".

@@ -19,7 +19,7 @@ let WAIT_MS: i64 = 200;
     // Two slots, the fewest a box has: two jobs waiting behind the one the
     // database works on fill it.
     let app = App {
-        db: plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, Use.Db, database),
+        db:      plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, Use.Db, database),
 ```
 
 ## 504 for a late reply

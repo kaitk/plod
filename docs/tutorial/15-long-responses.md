@@ -45,11 +45,11 @@ state, beside what the other routes on this page keep:
 
 ```rust
 struct St {
-    use: Use = Use.None,
-    next: i64 = 0,                                // the export's next task
-    file: http::FileBody = http::FileBody { .. }, // what's left of a download
-    events: i64 = 0,                              // progress events sent
-    left: i64 = 0,                                // and still to send, or -1 for no end
+    use:    Use            = Use.None,
+    next:   i64            = 0,                     // the export's next task
+    file:   http::FileBody = http::FileBody { .. }, // what's left of a download
+    events: i64            = 0,                     // progress events sent
+    left:   i64            = 0,                     // and still to send, or -1 for no end
 }
 ```
 

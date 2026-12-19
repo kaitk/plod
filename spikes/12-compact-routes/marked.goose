@@ -19,7 +19,7 @@ inline fn routes<S, A, F>(cx: plod::Cx<S, A, plod::NoRouter>&) {
     let mark = cx.out.buf.len;
     var r = http::router(cx.req);
     var c = plod::Cx<S, A, http::Router> { req: cx.req, body: cx.body, out: cx.out, state: cx.state,
-                       app: cx.app, scratch: cx.scratch,
+                       app:  cx.app, scratch: cx.scratch,
                        kind: cx.kind, reply: cx.reply, refused: cx.refused, more: cx.more, ex: cx.ex,
                        kept: cx.kept, router: r };
     F(&c);
@@ -41,7 +41,7 @@ fn unanswered(cx, mark: i64) -> bool {
 inline fn route<S, A, F>(cx: plod::Cx<S, A, http::Router>&) {
     var m = Routed { router: cx.router };
     var c = plod::Cx<S, A, Routed> { req: cx.req, body: cx.body, out: cx.out, state: cx.state,
-                       app: cx.app, scratch: cx.scratch,
+                       app:  cx.app, scratch: cx.scratch,
                        kind: cx.kind, reply: cx.reply, refused: cx.refused, more: cx.more, ex: cx.ex,
                        kept: cx.kept, router: m };
     let mark = c.out.buf.len;

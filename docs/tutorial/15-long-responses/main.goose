@@ -38,11 +38,11 @@ enum Use {
 }
 
 struct St {
-    use: Use = Use.None,
-    next: i64 = 0,                                // the export's next task
-    file: http::FileBody = http::FileBody { .. }, // what's left of a download
-    events: i64 = 0,                              // progress events sent
-    left: i64 = 0,                                // and still to send, or -1 for no end
+    use:    Use            = Use.None,
+    next:   i64            = 0,                     // the export's next task
+    file:   http::FileBody = http::FileBody { .. }, // what's left of a download
+    events: i64            = 0,                     // progress events sent
+    left:   i64            = 0,                     // and still to send, or -1 for no end
 }
 
 fn handle(cx) {
@@ -150,7 +150,7 @@ thread_fn worker(cfg: http::Config, files: u8[..200]) {
 
 fn main() {
     var files: u8[..200] = [];
-    var dir: u8[>..] = [];
+    var dir:   u8[>..]   = [];
     if !env("FILES", dir) { dir.append("files"); }
     guard dir.len <= 200 else {
         write_stderr("FILES is too long\n");

@@ -23,13 +23,13 @@ struct St { use: Use = Use.None, id: i64 = 0, gen: i64 = 0 }
 // began, and its generation. failed is the last generation whose commit
 // failed.
 struct App {
-    journal: u8[..1024] = "",
+    journal: u8[..1024]  = "",
     pending: u8[..65536] = "",
-    open: bool = false,
-    gen: i64 = 0,
-    failed: i64 = -1,
-    notes: i64 = 0,
-    commits: i64 = 0,
+    open:    bool        = false,
+    gen:     i64         = 0,
+    failed:  i64         = -1,
+    notes:   i64         = 0,
+    commits: i64         = 0,
 }
 
 fn handle(cx) {

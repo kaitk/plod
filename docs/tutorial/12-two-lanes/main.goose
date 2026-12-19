@@ -114,7 +114,7 @@ thread_fn worker(cfg: http::Config, lanes: App) {
 
 fn main() {
     let app = App {
-        db: plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, database),
+        db:     plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, database),
         mailer: plod::lane_open<MailJob>(http::LaneConfig { .. }, Use.Mail, mailer),
     };
     defer plod::lane_stop(app.db);

@@ -86,8 +86,8 @@ fn main() {
     http::exit_on_error(e3);
     var asked = plod::Asked<Codes> { reply: http::address(reply_box, 1), piece: 64, job: Codes.Refuse { n: 300 } };
     plod::run_job(&asked) { u, a => run(u, a); };
-    var sent: u8[>..] = [];
-    var sent_tag: i32 = 0;
+    var sent:     u8[>..] = [];
+    var sent_tag: i32     = 0;
     let n = http::mail_take(reply_box) { key, tag, bytes =>
         sent.append(bytes);
         sent_tag = tag;

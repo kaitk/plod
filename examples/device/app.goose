@@ -15,9 +15,9 @@ import api_gen;
 // the checkout, whose path can be long.
 struct Board {
     thermal: u8[..1024] = "/sys/class/thermal/thermal_zone0",
-    led: u8[..1024] = "",
-    uptime: u8[..1024] = "/proc/uptime",
-    token: u8[..1024] = "secret",
+    led:     u8[..1024] = "",
+    uptime:  u8[..1024] = "/proc/uptime",
+    token:   u8[..1024] = "secret",
 }
 
 // The worker state, cx.app: the settings by reference, so that a change
@@ -40,11 +40,11 @@ fn get_status(cx) {
     let temp, has_temp = read_value(str(cx.app.board.thermal, "/temp"));
     let up, has_up = read_value(cx.app.board.uptime);
     plod::json(cx, 200, api::Status {
-        name: cx.app.settings.name,
-        temp_mc_null: !has_temp,
-        temp_mc: temp,
+        name:          cx.app.settings.name,
+        temp_mc_null:  !has_temp,
+        temp_mc:       temp,
         uptime_s_null: !has_up,
-        uptime_s: up,
+        uptime_s:      up,
     });
 }
 
@@ -52,7 +52,7 @@ fn get_settings(cx) { plod::json(cx, 200, cx.app.settings); }
 
 // Sets the LED's brightness, when the board names one, before keeping the
 // settings.
-fn put_settings(cx,s: bool, body: const api::Settings&) {
+fn put_settings(cx, s: bool, body: const api::Settings&) {
     if cx.app.board.led.len > 0 {
         var level: u8[..24] = [];
         format(level, body.brightness);
@@ -64,7 +64,7 @@ fn put_settings(cx,s: bool, body: const api::Settings&) {
 
 // Checks an image and answers its size and CRC-32. The example keeps no
 // image.
-fn put_firmware(cx,s: bool, body: const api::FirmwareUpload&) {
+fn put_firmware(cx, s: bool, body: const api::FirmwareUpload&) {
     var image: u8[>..] = [];
     guard base64::decode(image, body.image) else { plod::fail(cx, 400, "image_not_base64"); }
     var hex: u8[..32] = [];

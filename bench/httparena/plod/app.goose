@@ -64,10 +64,10 @@ enum Use {
 }
 
 struct St {
-    use: Use = Use.None,
-    file: http::FileBody = http::FileBody { .. },
-    ws: http::WebSocket = http::WebSocket { .. },
-    ticket: pg::Ticket = pg::Ticket { .. },
+    use:    Use             = Use.None,
+    file:   http::FileBody  = http::FileBody { .. },
+    ws:     http::WebSocket = http::WebSocket { .. },
+    ticket: pg::Ticket      = pg::Ticket { .. },
 }
 
 // The worker state: the worker's pool of Postgres connections, which ends it.
@@ -254,8 +254,8 @@ fn round_trip(cx) {
     let k, has_k = plod::query_int(cx, "k");
     guard has_k && k >= 0 else { plod::fail_param(cx, "k: a whole number from 0"); }
     let body = plod::body(cx);
-    var doc: json::Node[>..] = [];
-    var decoded: u8[>..] = [];
+    var doc:     json::Node[>..] = [];
+    var decoded: u8[>..]         = [];
     let root, why = json::parse(body, doc, decoded);
     guard root else { plod::fail(cx, 400, "invalid_json"); }
     for &n in doc {
@@ -456,7 +456,7 @@ fn fortunes(cx) {
 // fortunes.hbs, which escapes each message.
 fn resume(u: Use.Fortunes, cx) {
     var rows: FortuneRow[>..] = [];
-    var text: u8[>..] = [];
+    var text: u8[>..]         = [];
     let n = pg::query(cx.app.db, cx.state.ticket, cx.out, cx.kind, cx.reply, 5000, FORTUNES) { r =>
         let at = text.len;
         text.append(pg::text(r, 1));
@@ -615,15 +615,15 @@ fn run(u: CacheJob.Update, items: dictionary<i64, Cached<Item>>&, users: diction
         n = pg::exec(db, UPDATE_ITEM, u.name[..], u.price, u.quantity, u.id);
     };
     guard failed.len == 0 else {
-        plod::try_refuse(a,503, "database_unavailable");
+        plod::try_refuse(a, 503, "database_unavailable");
         return;
     }
     guard n == 1 else {
-        plod::try_refuse(a,404, "not_found");
+        plod::try_refuse(a, 404, "not_found");
         return;
     }
     items.remove(u.id);
-    reply_to(a,n);
+    reply_to(a, n);
 }
 
 // Replies the row cache holds for key while it holds, or else the row sql
@@ -635,7 +635,7 @@ inline fn cache_aside<F, T>(cache: dictionary<i64, Cached<T>>&, db, a, key: i64,
     if held && held.until > now {
         var c = held;
         c.hit = true;
-        reply_to(a,c);
+        reply_to(a, c);
     } else {
         var c = Cached<T> { v: default<T>(), until: now + ttl_ns };
         // A reference, which F's untyped parameter takes as one, where it
@@ -648,19 +648,19 @@ inline fn cache_aside<F, T>(cache: dictionary<i64, Cached<T>>&, db, a, key: i64,
             n = pg::query(db, sql, key) { r => fits = F(r, v); };
         };
         guard failed.len == 0 else {
-            plod::try_refuse(a,503, "database_unavailable");
+            plod::try_refuse(a, 503, "database_unavailable");
             return;
         }
         guard n == 1 else {
-            plod::try_refuse(a,404, "not_found");
+            plod::try_refuse(a, 404, "not_found");
             return;
         }
         guard fits else {
-            plod::try_refuse(a,500, "too_long");
+            plod::try_refuse(a, 500, "too_long");
             return;
         }
         cache.insert(key, c);
-        reply_to(a,c);
+        reply_to(a, c);
     }
 }
 
@@ -674,7 +674,7 @@ struct ItemUpdate { name: u8[..64], price: i64, quantity: i64 }
 
 fn read_update(r: json::Reader&, scratch: u8[>..]&) -> ItemUpdate {
     var name = r.text[..0];
-    var price: i64 = 0;
+    var price:    i64 = 0;
     var quantity: i64 = 0;
     var has = 0;
     json::each_member(r) { key =>
@@ -718,14 +718,14 @@ let STATIC_CACHE = 1 << 20;
 struct Rating { score: i64, count: i64 }
 
 struct Item {
-    id: i64,
-    name: u8[..64],
+    id:       i64,
+    name:     u8[..64],
     category: u8[..24],
-    price: i64,
+    price:    i64,
     quantity: i64,
-    active: bool,
-    tags: u8[..24][..6],
-    rating: Rating,
+    active:   bool,
+    tags:     u8[..24][..6],
+    rating:   Rating,
 }
 
 var dataset: Item[>..];
@@ -736,15 +736,15 @@ fn format(out: u8[>..]&, it: const Item&) { plod::format_fields(out, it); }
 // /json's item: the dataset's, with its total at the request's multiplier.
 // Its strings are slices of the dataset's, not copies.
 struct Priced {
-    id: i64,
-    name: const u8[:],
+    id:       i64,
+    name:     const u8[:],
     category: const u8[:],
-    price: i64,
+    price:    i64,
     quantity: i64,
-    active: bool,
-    tags: const u8[..24][:],
-    rating: Rating,
-    total: i64,
+    active:   bool,
+    tags:     const u8[..24][:],
+    rating:   Rating,
+    total:    i64,
 }
 
 fn format(out: u8[>..]&, p: const Priced&) { plod::format_fields(out, p); }
@@ -763,7 +763,7 @@ fn items(cx, count: i64) {
     var priced: Priced[>..] = [];
     for i in count {
         priced.push(Priced { id: dataset[i].id, name: dataset[i].name, category: dataset[i].category,
-                             price: dataset[i].price, quantity: dataset[i].quantity,
+                             price:  dataset[i].price, quantity: dataset[i].quantity,
                              active: dataset[i].active, tags: dataset[i].tags, rating: dataset[i].rating,
                              total: dataset[i].price * dataset[i].quantity * m });
     }

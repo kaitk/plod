@@ -52,7 +52,7 @@ fn v1(cx) {
         // Returns at once; the reply comes to resume(u: DbJob.Assign, cx).
         plod::ask(cx, cx.app.db, DbJob.Assign {
             project: plod::param_int(cx, "id"), task: plod::param_int(cx, "task"),
-            user: plod::int_of(cx, user, "X-User"), assignee: assignee,
+            user:    plod::int_of(cx, user, "X-User"), assignee: assignee,
         });
     };
 }

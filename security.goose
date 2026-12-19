@@ -5,31 +5,31 @@ import std;
 import http from "github.com/kaitk/goose-http@v0.8.8";
 
 struct SecurityHeaders {
-    nosniff: bool = true,
-    frame_options: const u8[:] = "DENY",
-    xss_protection: bool = true,
-    referrer_policy: const u8[:] = "strict-origin-when-cross-origin",
-    hsts: bool = true,
-    hsts_max_age: i64 = 31536000,
-    hsts_subdomains: bool = true,
-    hsts_preload: bool = false,
-    opener_policy: const u8[:] = "same-origin",
-    resource_policy: const u8[:] = "same-origin",
-    embedder_policy: const u8[:] = "",
+    nosniff:                 bool        = true,
+    frame_options:           const u8[:] = "DENY",
+    xss_protection:          bool        = true,
+    referrer_policy:         const u8[:] = "strict-origin-when-cross-origin",
+    hsts:                    bool        = true,
+    hsts_max_age:            i64         = 31536000,
+    hsts_subdomains:         bool        = true,
+    hsts_preload:            bool        = false,
+    opener_policy:           const u8[:] = "same-origin",
+    resource_policy:         const u8[:] = "same-origin",
+    embedder_policy:         const u8[:] = "",
     content_security_policy: const u8[:] = "",
-    report_only: bool = false,
-    permissions_policy: const u8[:] = "",
-    cross_domain_policy: const u8[:] = "none",
-    dns_prefetch_control: bool = true,
-    cache_control: const u8[:] = "",
-    no_cache: bool = false,
+    report_only:             bool        = false,
+    permissions_policy:      const u8[:] = "",
+    cross_domain_policy:     const u8[:] = "none",
+    dns_prefetch_control:    bool        = true,
+    cache_control:           const u8[:] = "",
+    no_cache:                bool        = false,
 }
 
 fn security_html() -> SecurityHeaders { SecurityHeaders { .. } }
 
 fn security_api() -> SecurityHeaders {
     SecurityHeaders { xss_protection: false, referrer_policy: "",
-                      opener_policy: "", resource_policy: "", dns_prefetch_control: false,
+                      opener_policy:           "", resource_policy: "", dns_prefetch_control: false,
                       content_security_policy: "frame-ancestors 'none'",
                       cache_control: "no-store", .. }
 }

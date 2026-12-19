@@ -24,9 +24,9 @@ fn main() {
         "08 01 08 02 ",                                    // 1: twice, the last counts
         "12 03 6f 6e 65"));                                // 2: a string after them all
     var r = plod::pb_reader(text);
-    var ints: i32[>..] = [];
+    var ints:  i32[>..] = [];
     var fixed: u32[>..] = [];
-    var zig: i32[>..] = [];
+    var zig:   i32[>..] = [];
     var one = 0;
     var two = plod::pb_none(r);
     var seen: i32[>..] = [];

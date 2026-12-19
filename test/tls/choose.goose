@@ -42,7 +42,7 @@ thread_fn epoll_worker(cfg: http::Config, ctx: tls::Context, c: Chooser) {
 
 fn unix_address(name: const u8[:]) -> u8[>..] {
     var dir: u8[>..] = [];
-    var a: u8[>..] = [];
+    var a:   u8[>..] = [];
     if env("TMPDIR", dir) && dir.len > 0 { format(a, "unix:", dir, "/", name); }
     else { format(a, "unix:", name); }
     return a;
@@ -98,7 +98,7 @@ fn client(address: const u8[:], host: const u8[:], protocols: const u8[:][:], ch
         let req = "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
         assert(tls::write(c, req) == req.len);
         flush(s, c);
-        var got: u8[>..] = [];
+        var got:   u8[>..]   = [];
         var plain: u8[16384] = [0; 16384];
         loop {
             let n = tls::read(c, plain);
@@ -128,9 +128,9 @@ fn clients(address: const u8[:], normal: const u8[:], challenge: const u8[:]) {
 }
 
 fn main() {
-    var normal: u8[>..] = [];
-    var normal_key: u8[>..] = [];
-    var challenge: u8[>..] = [];
+    var normal:        u8[>..] = [];
+    var normal_key:    u8[>..] = [];
+    var challenge:     u8[>..] = [];
     var challenge_key: u8[>..] = [];
     let failed = tls::run() {
         let k = tls::key_generate(tls::P256);

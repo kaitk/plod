@@ -17,7 +17,7 @@ fn outside(cx) {
 
 fn main() {
     var projects: api::Project[>..] = [];
-    var live: bool[>..] = [];
+    var live:     bool[>..]         = [];
     var a = app::App { projects: projects, live: live,
                        db: plod::Lane<app::DbJob, app::Use> { lane: http::Lane { .. }, mark: app::Use.Db } };
     plod::serve(http::Config { .. }, a, app::St { .. }) { cx =>

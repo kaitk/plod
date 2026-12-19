@@ -17,8 +17,8 @@ import .app;
 
 // A thread for each lane, each with its own state and its own enum.
 thread_fn writer(box: http::Box, jobs: plod::Jobs<Writes>) {
-    var all: entries::Entry[>..] = [];
-    var sessions: auth::Session[>..] = [];
+    var all:      entries::Entry[>..] = [];
+    var sessions: auth::Session[>..]  = [];
     var w = Writer { entries: all, sessions: sessions };
     plod::lane(box, jobs) { u, a => run(u, w, a); };
 }
@@ -89,9 +89,9 @@ fn main() {
     let worker, e = http::mail_open(16, 256);
     http::exit_on_error(e);
     var a = App {
-        writer: plod::lane_open<Writes>(http::LaneConfig { slots: 16, .. }, Use.Write, writer),
+        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: 16, .. }, Use.Write, writer),
         reports: plod::lane_open<Reports>(http::LaneConfig { slots: 2, .. }, Use.Report, reader),
-        hasher: plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: 16, .. }, Use.Hash, hasher),
+        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: 16, .. }, Use.Hash, hasher),
     };
     var key: u64 = 0;
     fn served(text: const u8[:]) {

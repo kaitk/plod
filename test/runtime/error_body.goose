@@ -30,7 +30,7 @@ fn shaped<H>(text: const u8[:], want: const u8[:], more: const u8[:]) {
     var app = plod::NoState { .. };
     var none = plod::NoRouter { .. };
     var cx = plod::Cx<Shaped, plod::NoState, plod::NoRouter> { req: req, body: text[req.len..], out: http::Reply {
-                 buf: out, common: "", keep_alive: keep, minor: 1, head: false, stream: st }, state: state, app: app,
+        buf: out, common: "", keep_alive: keep, minor: 1, head: false, stream: st }, state: state, app: app,
                  scratch: scratch, router: none };
     H(cx);
     expect::same(out, str(want, more));

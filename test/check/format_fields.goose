@@ -15,26 +15,26 @@ struct Owner { name: u8[], admin: bool }
 
 fn format(out: u8[>..]&, o: const Owner&) { plod::format_fields(out, o); }
 
-struct Nothing { }
+struct Nothing {}
 
 fn format(out: u8[>..]&, n: const Nothing&) { plod::format_fields(out, n); }
 
 struct Project {
-    id: i64,
-    small: i32,
-    big: u64,
-    score: f64,
-    ratio: f32,
-    public: bool,
-    name: u8[..256],
-    code: u8[4],
-    note: const u8[:],
-    status: Status,
-    owner: Owner,
-    tags: u8[..16][],
-    nums: i64[],
-    owners: Owner[],
-    empty: Nothing,
+    id:      i64,
+    small:   i32,
+    big:     u64,
+    score:   f64,
+    ratio:   f32,
+    public:  bool,
+    name:    u8[..256],
+    code:    u8[4],
+    note:    const u8[:],
+    status:  Status,
+    owner:   Owner,
+    tags:    u8[..16][],
+    nums:    i64[],
+    owners:  Owner[],
+    empty:   Nothing,
     missing: i64? = null,
     present: i64? = null,
 }
@@ -42,10 +42,10 @@ struct Project {
 fn main() {
     let seven: i64 = 7;
     let p = Project { id: 1, small: -2, big: 18446744073709551615, score: 0.1, ratio: 0.5, public: true,
-                      name: "wild \"goose\"", code: "abcd", note: "line\nbreak",
+                      name:   "wild \"goose\"", code: "abcd", note: "line\nbreak",
                       status: Status.Archived, owner: Owner { name: "kai", admin: false },
-                      tags: ["a", "b"], nums: [], owners: [Owner { name: "x", admin: true }],
-                      empty: Nothing { }, present: seven };
+                      tags:   ["a", "b"], nums: [], owners: [Owner { name: "x", admin: true }],
+                      empty: Nothing {}, present: seven };
     var out: u8[>..] = [];
     plod::format_fields(out, p);
     print(out);

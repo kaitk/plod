@@ -22,7 +22,7 @@ let WAIT_MS: i64 = 200;
 
 // A report takes STEPS steps of STEP_MS each: half a second here, minutes
 // in a real one.
-let STEPS: i64 = 10;
+let STEPS:   i64 = 10;
 let STEP_MS: i32 = 50;
 
 // Each lane's jobs. Summary's ms makes the database take that much longer,
@@ -170,7 +170,7 @@ fn main() {
     // Two slots, the fewest a box has: two jobs waiting behind the one the
     // database works on fill it.
     let app = App {
-        db: plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, Use.Db, database),
+        db:      plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, Use.Db, database),
         reports: plod::lane_open<ReportJob>(http::LaneConfig { slots: 16, .. }, Use.Reports, reports),
     };
     defer plod::lane_stop(app.db);

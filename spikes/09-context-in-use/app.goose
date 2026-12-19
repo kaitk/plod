@@ -12,10 +12,10 @@ import api_gen;
 // the output shows.
 struct App {
     projects: api::Project[>..]&,
-    live: bool[>..]&,
-    db: plod::Lane<DbJob, Use>,
-    audits: i64 = 0,
-    lookups: i64 = 0,
+    live:     bool[>..]&,
+    db:       plod::Lane<DbJob, Use>,
+    audits:   i64 = 0,
+    lookups:  i64 = 0,
 }
 
 struct User { name: u8[..16] = "", admin: bool = false }

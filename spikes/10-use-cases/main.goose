@@ -17,8 +17,8 @@ import .app;
 
 // Every lane's thread: the same loop, as every lane takes the same Use.
 thread_fn lane(box: http::Box) {
-    var all: entries::Entry[>..] = [];
-    var sessions: auth::Session[>..] = [];
+    var all:      entries::Entry[>..] = [];
+    var sessions: auth::Session[>..]  = [];
     var db = Db { entries: all, sessions: sessions };
     spike10::lane<Use>(box) { u, a => run(u, db, a); };
 }
@@ -68,9 +68,9 @@ fn main() {
     let worker, e = http::mail_open(16, 256);
     http::exit_on_error(e);
     var a = App {
-        writer: http::lane_open(http::LaneConfig { slots: 16, .. }, lane),
+        writer:  http::lane_open(http::LaneConfig { slots: 16, .. }, lane),
         reports: http::lane_open(http::LaneConfig { slots: 2, .. }, lane),
-        hasher: http::lane_open(http::LaneConfig { threads: 2, slots: 16, .. }, lane),
+        hasher:  http::lane_open(http::LaneConfig { threads: 2, slots: 16, .. }, lane),
     };
     var key: u64 = 0;
     fn served(text: const u8[:]) {

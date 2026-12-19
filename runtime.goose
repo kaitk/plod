@@ -22,15 +22,15 @@ import http from "github.com/kaitk/goose-http@v0.8.8";
 // elsewhere, so that plod::on and the calls that read a matched route take
 // only the context routes gives its block, or the program doesn't compile.
 struct Cx<S, A, R> {
-    req: const http::Request&,
-    body: const u8[:],
-    out: http::Reply,
-    state: S&,
-    app: A&,
+    req:     const http::Request&,
+    body:    const u8[:],
+    out:     http::Reply,
+    state:   S&,
+    app:     A&,
     scratch: u8[>..]&,
-    kind: u8 = 0,
-    reply: const u8[:] = "",
-    refused: bool = false,
+    kind:    u8          = 0,
+    reply:   const u8[:] = "",
+    refused: bool        = false,
     // More follows: at a WAKE, more of the reply (plod::relay); at serve's
     // REQUEST, more of the body than came with the head (plod::body).
     more: bool = false,
@@ -38,7 +38,7 @@ struct Cx<S, A, R> {
     ex: Exchange? = null,
     // What the middleware decided for an answer at a later call, under
     // serve; null elsewhere.
-    kept: Kept? = null,
+    kept:   Kept? = null,
     router: R&,
 }
 
@@ -60,7 +60,7 @@ inline fn routes<S, A, F>(cx: Cx<S, A, NoRouter>&) {
     let mark = cx.out.buf.len;
     var r = http::router(cx.req);
     var c = Cx<S, A, http::Router> { req: cx.req, body: cx.body, out: cx.out, state: cx.state,
-                       app: cx.app, scratch: cx.scratch,
+                       app:  cx.app, scratch: cx.scratch,
                        kind: cx.kind, reply: cx.reply, refused: cx.refused, more: cx.more, ex: cx.ex,
                        kept: cx.kept, router: r };
     routed(c) {
@@ -156,15 +156,15 @@ let RETRY_AFTER = "1";
 // gets its waits' TIMEOUT and CLOSED itself (plod::own_waits).
 let GATHERING: u16 = 1;
 let RECEIVING: u16 = 2;
-let SENDING: u16 = 4;
-let UPGRADED: u16 = 8;
-let LATER: u16 = 15;
-let KEPT: u16 = 16;
-let OFFERED: u16 = 32;
-let CODED: u16 = 64;
-let ASKED: u16 = 128;
-let PAUSED: u16 = 256;
-let OWNED: u16 = 512;
+let SENDING:   u16 = 4;
+let UPGRADED:  u16 = 8;
+let LATER:     u16 = 15;
+let KEPT:      u16 = 16;
+let OFFERED:   u16 = 32;
+let CODED:     u16 = 64;
+let ASKED:     u16 = 128;
+let PAUSED:    u16 = 256;
+let OWNED:     u16 = 512;
 
 // What serve keeps of a request past the handler's first call. run is a run
 // of the worker's gather pool: a body gathered for plod::body, the head
@@ -175,10 +175,10 @@ let OWNED: u16 = 512;
 // With ASKED, reply is the entry of replies that holds the reply's promise
 // and its run.
 struct Exchange {
-    mode: u16 = 0,
-    limit: i64 = 0,          // the first plod::body's or plod::body_in_pieces's limit, 0 before it
-    run: http::Gather = http::Gather { .. },
-    reply: i64 = 0,
+    mode:  u16          = 0,
+    limit: i64          = 0, // the first plod::body's or plod::body_in_pieces's limit, 0 before it
+    run:   http::Gather = http::Gather { .. },
+    reply: i64          = 0,
 }
 
 // Each worker's runs for the replies its routes wait for, found by
@@ -353,7 +353,7 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
     if ev.kind == http::REQUEST || ev.kind == http::WAKE || ev.kind == http::TIMEOUT ||
        (ev.kind == http::CLOSED && (st.ex.mode & (OWNED | LATER)) == OWNED) {
         var scratch: u8[>..] = [];
-        var fields: u8[>..] = [];
+        var fields:  u8[>..] = [];
         var kept = Kept { .. };
         let wake = ev.kind != http::REQUEST;
         mark = out.buf.len;
@@ -367,10 +367,10 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
         }
         var none = NoRouter { .. };
         var cx = Cx<S, A, NoRouter> { req: ev.req, body: if wake { "" } else { ev.data }, out: o, state: st.state,
-                                      app: app, scratch: scratch, kind: ev.kind,
-                                      reply: if wake { collected(done, ev.data, ev.tag) } else { "" },
+                                      app:     app, scratch: scratch, kind: ev.kind,
+                                      reply:   if wake { collected(done, ev.data, ev.tag) } else { "" },
                                       refused: wake && (ev.tag & REPLY_REFUSED) != 0,
-                                      more: if wake { (ev.tag & REPLY_MORE) != 0 } else { !ev.whole },
+                                      more:    if wake { (ev.tag & REPLY_MORE) != 0 } else { !ev.whole },
                                       ex: st.ex, kept: kept, router: none };
         H(cx);
         if wake {
@@ -428,7 +428,7 @@ fn on_later<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, m
         var cx = Cx<S, A, NoRouter> { req: head,
                                       body: if gathered { http::gathered[g.at + g.head..g.at + g.len] }
                                             else if k == http::BODY { ev.data } else { "" },
-                                      out: r, state: st.state, app: app, scratch: scratch,
+                                      out:  r, state: st.state, app: app, scratch: scratch,
                                       kind: if gathered { http::REQUEST } else { k }, ex: st.ex, kept: kept,
                                       router: none };
         H(cx);
@@ -456,19 +456,19 @@ fn on_later<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, m
 // fields its answers get after the status line, the innermost middleware's,
 // at from..to in cx.scratch, and timed's start and log.
 struct Kept {
-    from: i64 = 0,
-    to: i64 = 0,
+    from:  i64  = 0,
+    to:    i64  = 0,
     taken: bool = false,
     timed: bool = false,
-    log: bool = false,
-    begun: i64 = 0,
+    log:   bool = false,
+    begun: i64  = 0,
 }
 
 // A kept run's start before its fields: begun's 8 bytes, then a byte of
 // KEPT_TIMED and KEPT_LOG.
 let KEPT_HEAD = 9;
 let KEPT_TIMED: u8 = 1;
-let KEPT_LOG: u8 = 2;
+let KEPT_LOG:   u8 = 2;
 
 // Copies what k holds into g, a run of the gather pool promised its exact
 // size: begun, the flags, its fields in scratch past base, the loop's common

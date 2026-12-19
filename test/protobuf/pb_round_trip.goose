@@ -24,10 +24,10 @@ struct Inner { id: i32 = 0, name: const u8[:] = "" }
 
 // message All, a field of each type numbered as in write below.
 struct All {
-    i32v: i32 = 0, i64v: i64 = 0, u32v: u32 = 0, u64v: u64 = 0,
-    s32: i32 = 0, s64: i64 = 0, f32v: u32 = 0, f64v: u64 = 0,
-    sf32: i32 = 0, sf64: i64 = 0, fl: f32 = 0.0, db: f64 = 0.0,
-    flag: bool = false, color: Color = Color.Red,
+    i32v: i32         = 0, i64v: i64 = 0, u32v: u32 = 0, u64v: u64 = 0,
+    s32:  i32         = 0, s64: i64 = 0, f32v: u32 = 0, f64v: u64 = 0,
+    sf32: i32         = 0, sf64: i64 = 0, fl: f32 = 0.0, db: f64 = 0.0,
+    flag: bool        = false, color: Color = Color.Red,
     text: const u8[:] = "", data: const u8[:] = "", inner: Inner = Inner { .. },
 }
 
@@ -49,7 +49,7 @@ fn read_inner(r: plod::PbReader&) -> Inner {
 }
 
 root struct Lists {
-    ints: i32[>..] = [], zig: i64[>..] = [], doubles: f64[>..] = [], flags: bool[>..] = [],
+    ints:  i32[>..] = [], zig: i64[>..] = [], doubles: f64[>..] = [], flags: bool[>..] = [],
     fixed: u32[>..] = [], u64s: u64[>..] = [], words: const u8[:][>..] = [], inners: Inner[>..] = [],
 }
 
@@ -142,10 +142,10 @@ fn main() {
     trip("zero", zero, l);
 
     let low = All {
-        i32v: -2147483648, i64v: -9223372036854775807 - 1, u32v: 0, u64v: 0,
-        s32: -2147483648, s64: -9223372036854775807 - 1, f32v: 0, f64v: 0,
-        sf32: -2147483648, sf64: -9223372036854775807 - 1, fl: -1.5, db: -2.25,
-        flag: false, color: Color.Green, text: "", data: "",
+        i32v:  -2147483648, i64v: -9223372036854775807 - 1, u32v: 0, u64v: 0,
+        s32:   -2147483648, s64: -9223372036854775807 - 1, f32v: 0, f64v: 0,
+        sf32:  -2147483648, sf64: -9223372036854775807 - 1, fl: -1.5, db: -2.25,
+        flag:  false, color: Color.Green, text: "", data: "",
         inner: Inner { id: -1, name: "" },
     };
     l.ints.append([-2147483648, -1, 0]);
@@ -159,10 +159,10 @@ fn main() {
     trip("low", low, l);
 
     let high = All {
-        i32v: 2147483647, i64v: 9223372036854775807, u32v: 4294967295, u64v: 18446744073709551615,
-        s32: 2147483647, s64: 9223372036854775807, f32v: 4294967295, f64v: 18446744073709551615,
-        sf32: 2147483647, sf64: 9223372036854775807, fl: 3.5, db: 1e300,
-        flag: true, color: Color.Blue, text: "héllo, 世界", data: "\x00\xff\x80",
+        i32v:  2147483647, i64v: 9223372036854775807, u32v: 4294967295, u64v: 18446744073709551615,
+        s32:   2147483647, s64: 9223372036854775807, f32v: 4294967295, f64v: 18446744073709551615,
+        sf32:  2147483647, sf64: 9223372036854775807, fl: 3.5, db: 1e300,
+        flag:  true, color: Color.Blue, text: "héllo, 世界", data: "\x00\xff\x80",
         inner: Inner { id: 150, name: "inner" },
     };
     var h = Lists { .. };

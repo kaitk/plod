@@ -19,9 +19,9 @@ fn usage() {
 fn main() {
     let a = args();
     guard a.len >= 5 && a[1] == "gen" else { usage(); }
-    var input: const u8[:] = "";
-    var output: const u8[:] = "";
-    var ns: const u8[:] = "api";
+    var input:    const u8[:] = "";
+    var output:   const u8[:] = "";
+    var ns:       const u8[:] = "api";
     var handlers: const u8[:] = "app";
     var i = 2;
     while i < a.len {

@@ -30,17 +30,17 @@ enum Use {
 
 // The multipart form's parts this program keeps.
 let NO_PART: u8 = 0;
-let NOTE: u8 = 1;
-let FILE: u8 = 2;
+let NOTE:    u8 = 1;
+let FILE:    u8 = 2;
 
 struct St {
-    use: Use = Use.None,
-    part_path: u8[..256] = [],   // the file being written, with ".part" until it's whole
-    size: i64 = 0,
-    stored: bool = true,
-    form: http::Multipart = http::Multipart { .. },
-    part: u8 = NO_PART,
-    note: u8[..128] = [],
+    use:       Use             = Use.None,
+    part_path: u8[..256]       = [], // the file being written, with ".part" until it's whole
+    size:      i64             = 0,
+    stored:    bool            = true,
+    form:      http::Multipart = http::Multipart { .. },
+    part:      u8              = NO_PART,
+    note:      u8[..128]       = [],
 }
 
 // The worker state: where attachments go, and the next one's id.

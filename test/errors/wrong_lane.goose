@@ -16,7 +16,7 @@ struct App { writer: plod::Lane<Writes, Use>, reports: plod::Lane<Reports, Use> 
 
 fn main() {
     var a = App {
-        writer: plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write },
+        writer:  plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write },
         reports: plod::Lane<Reports, Use> { lane: http::Lane { .. }, mark: Use.Report },
     };
     print(plod::serve_one("POST / HTTP/1.1\r\n\r\n", a, St { .. }) { cx =>

@@ -72,7 +72,7 @@ fn main() {
         var app = plod::NoState { .. };
         var none = plod::NoRouter { .. };
         var cx = plod::Cx<plod::NoState, plod::NoState, plod::NoRouter> { req: req, body: "", out: http::Reply {
-                                           buf: out, common: "", keep_alive: keep, minor: 1, head: false, stream: st },
+            buf: out, common: "", keep_alive: keep, minor: 1, head: false, stream: st },
                                            state: state, app: app, scratch: scratch, router: none };
         handle(cx);
     }

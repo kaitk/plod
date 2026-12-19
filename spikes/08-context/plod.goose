@@ -6,10 +6,10 @@ import std;
 import http from "github.com/kaitk/goose-http@v0.8.8";
 
 struct Cx<S, A> {
-    req: const http::Request&,
-    out: u8[>..]&,
-    state: S&,                    // per request
-    app: A&,                      // the worker's
+    req:    const http::Request&,
+    out:    u8[>..]&,
+    state:  S&,                   // per request
+    app:    A&,                   // the worker's
     router: http::Router? = null, // set by routes
 }
 

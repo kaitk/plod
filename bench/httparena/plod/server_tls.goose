@@ -27,7 +27,7 @@ thread_fn worker(cfg: http::Config, ctx: tls::Context) {
 fn main() {
     http::exit_on_error(http::stop_on_signals());
     var cert: u8[>..] = [];
-    var key: u8[>..] = [];
+    var key:  u8[>..] = [];
     guard env("TLS_CERT", cert) && env("TLS_KEY", key) else { abort("TLS_CERT and TLS_KEY name the certificate and key"); }
     let ctx, ok = tls::server_files(cert, key, ["h3", "h2", "http/1.1"]);
     guard ok else { abort(str("TLS_CERT and TLS_KEY: ", tls::error_text())); }

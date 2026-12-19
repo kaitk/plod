@@ -13,9 +13,9 @@ fn misrouted(cx) {
 
 fn main() {
     var a = App {
-        writer: plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write },
+        writer:  plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write },
         reports: plod::Lane<Reports, Use> { lane: http::Lane { .. }, mark: Use.Report },
-        hasher: plod::Lane<Hashes, Use> { lane: http::Lane { .. }, mark: Use.Hash },
+        hasher:  plod::Lane<Hashes, Use> { lane: http::Lane { .. }, mark: Use.Hash },
     };
     print(plod::serve_one("POST / HTTP/1.1\r\n\r\n", a, St { .. }) { cx => misrouted(cx) });
 }

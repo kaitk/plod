@@ -10,13 +10,13 @@ import http;
 // A job's tag, and a reply's: whether more of it follows.
 let REPORT: i32 = 1;
 let EXPORT: i32 = 2;
-let STOP: i32 = 3;
-let MORE: i32 = 1;
-let LAST: i32 = 2;
+let STOP:   i32 = 3;
+let MORE:   i32 = 1;
+let LAST:   i32 = 2;
 
 // The worker box's slots, as Config.mail_slots and Config.mail_size give them:
 // small, so that the export takes more messages than the box has slots.
-let SLOTS: i32 = 2;
+let SLOTS:     i32 = 2;
 let SLOT_SIZE: i32 = 64;
 
 // Jobs and replies cross as to_bytes images of one-element arrays.

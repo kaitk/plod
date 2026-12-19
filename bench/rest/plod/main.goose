@@ -270,10 +270,10 @@ fn start_timer(cx, u: i64, m: Member, buf: u8[>..]&) {
     guard is_json(body) else { plod::fail(cx, 400, "not_json"); }
     var scratch: u8[>..] = [];
     var r = json::reader(body);
-    var id: u8[..36] = "";
-    var description: u8[>..] = [];
-    var ticket: u8[..18] = "";
-    var project: u8[..36] = "";
+    var id:          u8[..36] = "";
+    var description: u8[>..]  = [];
+    var ticket:      u8[..18] = "";
+    var project:     u8[..36] = "";
     var ok = json::peek(r) == '{';
     if ok {
         json::each_member(r) { key =>
@@ -442,7 +442,7 @@ enum Use {
 // {"error", "status"}, with the code each status has in the clinic's API,
 // whatever code Plod or a route gave.
 struct Heavy {
-    use: Use = Use.None,
+    use:   Use = Use.None,
     spool: i64 = -1,
 }
 
@@ -654,8 +654,8 @@ fn heavy(cx, buf: u8[>..]&, writes: bool) {
 // and 64 KB, are gathered whole by plod::body.
 
 let IMPORT_LIMIT: i64 = 16 * 1024 * 1024;
-let BATCH_LIMIT: i64 = 1024 * 1024;
-let FORM_LIMIT: i64 = 64 * 1024;
+let BATCH_LIMIT:  i64 = 1024 * 1024;
+let FORM_LIMIT:   i64 = 64 * 1024;
 
 // Leaves the route with 415 unless the request's body is of type t.
 fn typed(cx, t: const u8[:]) {
@@ -816,8 +816,8 @@ fn micro_bare(req: http::Request, body: const u8[:], out: http::Reply) {
 // POST /json: the body read into json's nodes and written back from them
 // into out; false for a body that isn't JSON.
 fn echo(body: const u8[:], out: u8[>..]&) -> bool {
-    var doc: json::Node[>..] = [];
-    var decoded: u8[>..] = [];
+    var doc:     json::Node[>..] = [];
+    var decoded: u8[>..]         = [];
     let root, err = json::parse(body, doc, decoded);
     guard root else { return false; }
     write_node(out, root);
@@ -1057,7 +1057,7 @@ fn main() {
     let security = env("SECURITY", choice) && choice == "1";
     let writes = tier == "d";
     var workers: u8[>..] = [];
-    var n: i64 = 0;
+    var n:       i64     = 0;
     if env("WORKERS", workers) {
         let w, ok = parse_int(workers);
         if ok && w > 0 { n = w; }

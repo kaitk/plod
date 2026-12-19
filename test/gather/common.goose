@@ -51,10 +51,10 @@ fn route(cx, limit: i64) {
 // send gives the route an event, as serve does for a body that didn't come
 // with its head.
 struct Conn {
-    req: http::Request,
-    st: plod::Slot<St> = plod::Slot<St> { state: St { .. } },
-    keep: bool = true,
-    stream: http::Stream = http::Stream { .. },
+    req:    http::Request,
+    st:     plod::Slot<St> = plod::Slot<St> { state: St { .. } },
+    keep:   bool           = true,
+    stream: http::Stream   = http::Stream { .. },
 }
 
 fn send(c: Conn&, out: u8[>..]&, kind: u8, data: const u8[:], limit: i64) {

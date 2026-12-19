@@ -10,7 +10,7 @@ import plod.protobuf;
 // message Node { int32 v = 1; Node child = 2; }, the one at the cursor, at
 // depth: the innermost v, and how deep it was.
 recursive fn node(r: plod::PbReader&, depth: i64) -> i64, i64 {
-    var v: i64 = 0;
+    var v:  i64 = 0;
     var at: i64 = depth;
     plod::pb_message(r) { k =>
         match k {
@@ -55,7 +55,7 @@ fn nested(levels: i64) -> u8[>..] {
 fn try(levels: i64) {
     let data = nested(levels);
     var r = plod::pb_reader(data);
-    var v: i64 = 0;
+    var v:  i64 = 0;
     var at: i64 = 0;
     plod::pb_fields(r) { n =>
         if n == 2 {

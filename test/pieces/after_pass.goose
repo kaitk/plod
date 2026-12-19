@@ -74,7 +74,7 @@ fn main() {
     var scratch: u8[>..] = [];
     var none = plod::NoRouter { .. };
     var cx = plod::Cx<St, App, plod::NoRouter> {
-        req: parsed, body: "", out: http::Reply { buf: buf, common: "", keep_alive: keep, minor: 1, head: false, stream: stream },
+        req:   parsed, body: "", out: http::Reply { buf: buf, common: "", keep_alive: keep, minor: 1, head: false, stream: stream },
         state: st, app: app, scratch: scratch, router: none,
     };
     plod::route(cx) { plod::after_pass(cx, Use.Written); };

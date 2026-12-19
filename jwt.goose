@@ -29,7 +29,7 @@ struct JwtCheck { issuer: const u8[:] = "", audience: const u8[:] = "", leeway: 
 // its own claims with json::reader.
 struct Jwt {
     iss: const u8[:] = "", sub: const u8[:] = "", aud: const u8[:] = "", jti: const u8[:] = "",
-    exp: i64 = -1, nbf: i64 = -1, iat: i64 = -1, payload: const u8[:] = "",
+    exp: i64         = -1, nbf: i64 = -1, iat: i64 = -1, payload: const u8[:] = "",
 }
 
 enum JwtError { None, Malformed, Algorithm, KeyNotFound, Signature, Expired, NotYetValid, Issuer, Audience }
@@ -237,7 +237,7 @@ inline fn jwt_cookie<F>(cx, name: const u8[:], keys: const JwtKey[:], check: Jwt
 fn base64url_decode(out: u8[>..]&, s: const u8[:]) -> const u8[:], bool {
     guard s.len % 4 != 1 else { return "", false; }
     let start = out.len;
-    var v: u32 = 0;
+    var v:    u32 = 0;
     var bits: u32 = 0;
     for c in s {
         let d = base64url_value(c);
