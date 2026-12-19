@@ -111,11 +111,9 @@ document the same way, with paths. Rust's schemars writes optional values in the
 | `"anyOf": [<schema>, {"type": "null"}]`, in either order, with annotations and `"default": null` beside it | the schema, nullable, as above; pydantic and schemars write optional values this way |
 
 A limited array takes its full capacity whatever the string's length, so a field of
-`maxLength: 200` takes 800 bytes, and 200 with one of the ASCII formats above. An array
-of objects takes that for each element, however short its JSON, so give it a `maxItems`:
-a 1 MB body of `{}` against an array without one, of objects with a string of
-`maxLength: 2000`, needs 2.7 GB, and ends the program. That
-suits a request's body, which lives for the request. A program that keeps many records
+`maxLength: 200` takes 800 bytes, and 200 with one of the ASCII formats above. That
+suits a request's body, which lives for the request, as long as its arrays have a
+`maxItems` ([tutorial](tutorial/04-json.md#give-every-array-a-maxitems)). A program that keeps many records
 of a generated type, such as in a cache, keeps their strings as ranges into one byte array
 instead ([tutorial](tutorial/08-state.md#worker-state)), or marks a string that holds
 only codes or identifiers `format: ascii`

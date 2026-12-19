@@ -228,6 +228,11 @@ into its folder, by the operations' OpenAPI `tags`, so for now keep the handlers
 one file. Each handler calls its domain's rules or asks for
 its job; the rest of the code stays in the domain.
 
+When you review a change to the schema, check that every array in a request body has a
+`maxItems`. Without one, a body within the size limit can hold enough elements to run
+the program out of memory
+([Give every array a `maxItems`](../tutorial/04-json.md#give-every-array-a-maxitems)).
+
 ---
 
 [Best practices](README.md) · Previous: [Concepts and naming](concepts.md) · Next:

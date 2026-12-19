@@ -134,12 +134,29 @@ result differs from the committed file. The [generator reference](../generator.m
 lists the supported schema keywords. A construct outside that subset is refused with
 its JSON pointer, never silently dropped.
 
+## Give every array a `maxItems`
+
+An array in a request body takes as many elements as fit in the body, and each takes its
+struct's full size, however short its JSON. When no property is required, an element can
+be `{}`, three bytes with its comma, so a 1 MB body holds 333,000 of them. If the object has a
+string of `maxLength: 2000`, which is 8,000 bytes, they need 2.7 GB. That is more than
+the 2 GB a thread's data stack has, and the program ends, for every client.
+
+Give each array in a request body the `maxItems` the route needs. The reader then stops
+at the first element too many, before it reads it, with 400 `<field>: maxItems`. Check
+that `maxItems` times the size of an element is memory one request may take. Where an
+array can't have a limit, lower the route's body limit with `x-body-limit`
+([large bodies](10-large-bodies.md)), or leave `maxLength` out of its elements' strings
+and check their length in the handler. The generator doesn't warn about an array without
+`maxItems`.
+
 ## Size a string in bytes
 
 A limited array always takes its full capacity, so without `format: ascii` a field with
 `maxLength: n` holds `4n` bytes in every value, whatever its content. A `color` of
 `maxLength: 7` would take 28 bytes to hold `#00ff00`, which is 7. In a request that
-costs nothing, because the body lives only as long as the request. It adds up where a
+costs little, because the body lives only as long as the request, unless the field is in
+an array ([below](#give-every-array-a-maxitems)). It adds up where a
 program keeps records of the type, as a cache does, and in request state, which
 every connection's slot holds ([State](08-state.md#worker-state)).
 
