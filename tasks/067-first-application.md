@@ -58,6 +58,49 @@ the benchmark machines are idle.
       MSVC
 - [ ] Benchmarks report idle RSS and the slope per 1,000 connections, and an
       allocation count backs any claim of no allocation per request
+- [x] goose-http's swap to std's ascii helpers (`ed5aa999`) against its parent
+      (`953e3523`) on Linux, chunked and not: no cost in time (below, 2026-12-19)
+
+### std's ascii helpers on Linux (2026-12-19)
+
+Machine: Tiamat, AMD Ryzen 7 5800X3D, WSL2 kernel 6.18.58.1-microsoft-standard-WSL2
+(Ubuntu 26.04), gcc 15.2.0 at -O2, Goose v2026.6, as root, with nothing else running.
+A is `953e3523`, B `ed5aa999`; the only difference is the swap. Every run alternated A
+and B, three rounds. Instruction counts were the same in every round, so the A/A spread
+is zero for them.
+
+Parser alone: goose-http's `bench/parse.sh` method (each program 10 M iterations on
+CPU 2, user instructions from perf stat, best of 3 timed runs, median over the rounds),
+on its four heads, plus three programs of the same form: a POST head with a
+Content-Length, `chunked_len` and `dechunk` on one whole chunked body, and `read_body`
+streaming the same body. The body has five chunks of 10 to 1,000 bytes with sizes in
+digits and both cases of hex letters.
+
+| Program | Instructions A | B | ns A | B |
+|---|---:|---:|---:|---:|
+| wrk | 352.4 | 353.4 | 15.20 | 15.20 |
+| wrk-noconn | 340.4 | 341.4 | 15.00 | 14.49 |
+| chrome | 4,981.5 | 4,981.5 | 234.99 | 229.65 |
+| pico | 2,837.5 | 2,865.5 | 129.47 | 130.64 |
+| httparse | 2,849.5 | 2,877.5 | 129.19 | 130.34 |
+| POST, Content-Length | 344.7 | 339.6 | 14.94 | 14.69 |
+| chunked, whole | 2,242.0 | 2,317.0 | 101.12 | 100.67 |
+| chunked, streamed | 969.0 | 1,010.0 | 46.26 | 46.17 |
+
+Whole server: goose-http's io_uring bench server, one worker on CPU 0. Plaintext GET
+with `bench/count.sh` (h2load on CPUs 4-15, 8 threads, 256 connections, 16 in flight,
+10 M requests): 874.3 user instructions a request in all six runs; cycles 246 to 254
+for A and 239 to 251 for B; 1.81 to 1.84 M req/s for A and 1.83 M for B. Chunked POST of
+the same body to `/upload` (wrk on CPUs 4-15, 8 threads, 256 connections, 15 s, perf
+stat on the server): 13,385.9 instructions a request for A and 13,449.0 for B (+0.5%);
+cycles 5,548 to 5,554 for A and 4,617 to 4,644 for B; 123,800 to 126,100 req/s for A
+and 126,900 to 127,200 for B.
+
+`ascii::hex_value` maps the byte to its value, where the local `is_hex` only tested
+ranges, so scanning a chunk size costs a few instructions more: 41 to 75 a body here.
+Time doesn't follow: no program is slower by more than 1%, and the chunked server is
+16% lower in cycles. The swap doesn't explain that drop; code layout may, and it wasn't
+looked into. The swap stays.
 
 ## 3. Shorter application code
 
