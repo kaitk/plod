@@ -40,7 +40,7 @@ the benchmark machines are idle.
       leaves exactly one segment in flight, which stalls on delayed ACKs; how the idle
       and slow-header sweep compares with a 1-byte tick per connection. A larger h2
       window is charged to the connection's budget at admission
-- [ ] Plod's route layers out of line under gcc. Goose leaves `plod::routes`, `routed`
+- [x] Plod's route layers out of line under gcc. Goose leaves `plod::routes`, `routed`
       and `attempt` as calls once a failing helper used twice or more (`param_int`, an
       app's `load`) stays a call, because that helper's `return ... from` needs the
       route's frame. In `test/inline_route.goose` a fourth `param_int` crosses it; an
@@ -53,9 +53,12 @@ the benchmark machines are idle.
       `attempt` but kept `routed`, copying `Cx` by value for each request. With
       `routed(&c)` gcc inlines all three and only `param_int` stays a call, as on
       macOS, so no Goose finding. Up to 58 fewer instructions per request (group 3's
-      Linux counts, 2026-12-19). Open: the object-code guard, which needs a C
-      compiler that `objdump` or `nm` reads, where `scripts/test.sh` also runs with
-      MSVC
+      Linux counts, 2026-12-19). No guard on the object code: it would need a C
+      compiler whose output `objdump` or `nm` reads, where `scripts/test.sh` also runs
+      with MSVC, and once gcc inlines the layers it would check nothing that
+      `bench/rest.sh count` misses, since a layer kept out of line shows there as
+      instructions per request, as `routed`'s copy did. The check of Goose's C stays
+      (2026-12-19)
 - [ ] Benchmarks report idle RSS and the slope per 1,000 connections, and an
       allocation count backs any claim of no allocation per request
 - [x] goose-http's swap to std's ascii helpers (`ed5aa999`) against its parent
