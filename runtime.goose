@@ -63,9 +63,9 @@ inline fn routes<S, A, F>(cx: Cx<S, A, NoRouter>&) {
                        app:  cx.app, scratch: cx.scratch,
                        kind: cx.kind, reply: cx.reply, refused: cx.refused, more: cx.more, ex: cx.ex,
                        kept: cx.kept, router: r };
-    routed(c) {
-        // A block, or a function's untyped parameter, given the local
-        // itself gets a copy of it, which gcc keeps where the call stays one.
+    // A block, or a function's untyped parameter, given the local itself
+    // gets a copy of it, which gcc keeps where the call stays one.
+    routed(&c) {
         F(&c);
         settle(&c, mark);
     };
