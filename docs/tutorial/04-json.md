@@ -63,6 +63,11 @@ POST /projects 415 {"error":"unsupported_media_type"}
 Specify `T` explicitly, as in `take<ProjectCreate>`: Goose can't infer it from the
 assignment target.
 
+Nothing checks the size of what a hand-written reader builds. If it reads an array, stop
+at a limit before each element, as a generated reader does for `maxItems`: at the start
+of the `json::each_element` block, `if v.len == 100 { json::fail(r, "rows: maxItems"); }`
+([why](#give-every-array-a-maxitems)).
+
 ## A reader generated from a schema
 
 Writing readers by hand gets repetitive. The generator writes the struct, reader,
@@ -140,15 +145,17 @@ An array in a request body takes as many elements as fit in the body, and each t
 struct's full size, however short its JSON. When no property is required, an element can
 be `{}`, three bytes with its comma, so a 1 MB body holds 333,000 of them. If the object has a
 string of `maxLength: 2000`, which is 8,000 bytes, they need 2.7 GB. That is more than
-the 2 GB a thread's data stack has, and the program ends, for every client.
+the 2 GB a thread's data stack has, and would end the program, for every client. The
+generator refuses an array that a body could fill with more than 256 MB. Where the
+document has operations, it checks only the bodies they name, so it misses a schema that
+only a hand-written route reads.
 
-Give each array in a request body the `maxItems` the route needs. The reader then stops
-at the first element too many, before it reads it, with 400 `<field>: maxItems`. Check
-that `maxItems` times the size of an element is memory one request may take. Where an
-array can't have a limit, lower the route's body limit with `x-body-limit`
-([large bodies](10-large-bodies.md)), or leave `maxLength` out of its elements' strings
-and check their length in the handler. The generator doesn't warn about an array without
-`maxItems`.
+Below that it accepts an array without a limit, but give each array in a request body the
+`maxItems` the route needs anyway. The reader then stops at the first element too many,
+before it reads it, with 400 `<field>: maxItems`. Check that `maxItems` times the size of
+an element is memory one request may take. Where an array can't have a limit, lower the
+route's body limit with `x-body-limit` ([large bodies](10-large-bodies.md)), or leave
+`maxLength` out of its elements' strings and check their length in the handler.
 
 ## Size a string in bytes
 

@@ -229,8 +229,9 @@ one file. Each handler calls its domain's rules or asks for
 its job; the rest of the code stays in the domain.
 
 When you review a change to the schema, check that every array in a request body has a
-`maxItems`. Without one, a body within the size limit can hold enough elements to run
-the program out of memory
+`maxItems` the route needs. The generator refuses only an array that could take more than
+256 MB, which is far more than most requests should, and can't check a reader written by
+hand, which needs its own limit
 ([Give every array a `maxItems`](../tutorial/04-json.md#give-every-array-a-maxitems)).
 
 ---

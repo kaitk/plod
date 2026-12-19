@@ -8,6 +8,7 @@ namespace gen;
 import std;
 import json;
 import .emit;
+import .memory;
 import .router;
 
 // A value's kind, in Ty.kind.
@@ -763,8 +764,10 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
 
     // Fails at the field that closes a cycle of objects holding each
     // other, inline or in arrays: a struct can't hold itself, and a
-    // recursive reader can't keep its slices (docs/generator.md).
-    fn check_cycles() {
+    // recursive reader can't keep its slices (docs/generator.md). Returns the
+    // indexes of objs, each after the objects it holds.
+    fn check_cycles() -> i64[>..] {
+        var order: i64[>..] = [];
         var state: i64[>..] = [];          // 0 unseen, 1 on the path, 2 done
         for o in objs { state.push(0); }
         var path: i64[>..<] = [];          // objects on the path
@@ -779,6 +782,7 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
                 let k = next[next.len - 1];
                 if k == objs[o].count {
                     state[o] = 2;
+                    order.push(o);
                     path.pop();
                     next.pop();
                     continue;
@@ -795,6 +799,7 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
                 }
             }
         }
+        return order;
     }
 
     // name in snake_case in strs, as a Goose local or function name, which
@@ -1215,13 +1220,15 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
     // objs grows as properties declare objects inline.
     var i = 0;
     while i < objs.len { load_obj(i); i++; }
-    check_cycles();
+    let order = check_cycles();
     let paths = json::member(root, "paths");
     if paths {
         match paths.val { Obj o => {}, _ => fail("#/paths", "must be an object") }
         load_paths(paths, json::member(root, "security"), json::member(json::member(root, "components"), "securitySchemes"));
     }
 
+    let array, why = oversized_array(order, objs, fields, ops);
+    guard array < 0 else { fail(fields[array].ptr, why); }
     emit(out, ns, if routes.len > 0 { handlers } else { "" }, source, objs, enums, fields, variants);
     if routes.len > 0 { emit_router(out, ns, handlers, routes, segs, ops, params, objs); }
     return "";

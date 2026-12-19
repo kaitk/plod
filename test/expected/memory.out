@@ -1,0 +1,10 @@
+no maxItems: #/components/schemas/Body/properties/xs: a body of 1048576 bytes can hold 349525 elements, about 2669 MB in memory, and at most 256 MB is supported; give the array a maxItems (generator.md §4)
+maxItems 100: ok
+maxItems 100000: #/components/schemas/Body/properties/xs: a body of 1048576 bytes can hold 100000 elements, about 763 MB in memory, and at most 256 MB is supported; lower maxItems (generator.md §4)
+a 16 KB limit: ok
+a 100 MB limit: #/components/schemas/Body/properties/xs: a body of 104857600 bytes can hold 34952533 elements, about 2933 MB in memory, and at most 256 MB is supported; lower maxItems (generator.md §4)
+a short string: ok
+a required string: #/components/schemas/Body/properties/xs: a body of 1048576 bytes can hold 104857 elements, about 800 MB in memory, and at most 256 MB is supported; give the array a maxItems (generator.md §4)
+100 of 100: ok
+1000 of 100: #/components/schemas/B/properties/s: a body of 1048576 bytes can hold 100000 elements, about 763 MB in memory, and at most 256 MB is supported; lower maxItems (generator.md §4)
+doubled: #/components/schemas/A/properties/xs: a body of 1048576 bytes can hold 349525 elements, about 715827200 MB in memory, and at most 256 MB is supported; give the array a maxItems (generator.md §4)

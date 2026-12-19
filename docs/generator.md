@@ -112,8 +112,7 @@ document the same way, with paths. Rust's schemars writes optional values in the
 
 A limited array takes its full capacity whatever the string's length, so a field of
 `maxLength: 200` takes 800 bytes, and 200 with one of the ASCII formats above. That
-suits a request's body, which lives for the request, as long as its arrays have a
-`maxItems` ([tutorial](tutorial/04-json.md#give-every-array-a-maxitems)). A program that keeps many records
+suits a request's body, which lives for the request. A program that keeps many records
 of a generated type, such as in a cache, keeps their strings as ranges into one byte array
 instead ([tutorial](tutorial/08-state.md#worker-state)), or marks a string that holds
 only codes or identifiers `format: ascii`
@@ -150,6 +149,12 @@ with null (above), `allOf`, `not`, `readOnly`, `writeOnly`, and OpenAPI 3.0's
   `int32`, the type's range counts as a bound), and a length a format can't have, such as
   `maxLength: 35` on a `uuid` (36 characters), a `date` (10), a `date-time` (20 or more),
   or an `email` (5 to 254). A `required` that names a property twice.
+- An array of a request body that a body within the route's limit can fill with more than
+  256 MB of elements: its `maxItems` is missing or too high for their size
+  ([tutorial](tutorial/04-json.md#give-every-array-a-maxitems)). The error gives the count
+  and the memory. The limit is the route's `x-body-limit`, or 1 MB. In a document without
+  operations, each object counts as a body of 1 MB; in one with operations, a schema that
+  no body holds isn't checked.
 - A `maxLength` above 1,048,576, or 4,194,304 with a format: its buffer would pass 4 MB.
   A struct is built in a data stack of 2 GB, and a program ends when it doesn't fit.
   Leave `maxLength` out, which makes the field a `u8[]` as long as its string, and check
