@@ -267,16 +267,17 @@ fn format_token(out: u8[>..]&, key: const u8[:]) {
     }
 }
 
-// The element of list whose "name" is name, and its index; null and -1
-// when there's none.
-fn find_name(list: json::Node?, name: const u8[:]) -> json::Node?, i64 {
+// The path parameter named name in list, parameter objects that check_param
+// has passed, and its index; null and -1 when there's none.
+fn find_path_param(list: json::Node?, name: const u8[:]) -> json::Node?, i64 {
     var found: json::Node? = null;
     guard list else { return found, -1; }
     var k = 0;
     var at = -1;
     json::each(list) { p =>
         let n, ok = json::as_string(json::member(p, "name"));
-        if ok && n == name { found .= p; at = k; }
+        let where, in_ok = json::as_string(json::member(p, "in"));
+        if ok && n == name && in_ok && where == "path" { found .= p; at = k; }
         k++;
     };
     return found, at;
@@ -927,17 +928,18 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
 
     // Adds the query, header, and cookie parameters of list, at lptr, to
     // params: those that other, the operation's own list, doesn't declare
-    // again, or all when other is null.
+    // again, or all when other is null. Fails at a parameter of any place that
+    // list repeats.
     fn add_params(list: json::Node?, lptr: const u8[:], other: json::Node?) {
         guard list else { return; }
         var k = 0;
         json::each(list) { p =>
             let pptr = ptr1(lptr, str(k));
             let where = place_of(p, pptr);
-            if where != P_PATH {
-                let given, nok = json::as_string(json::member(p, "name"));
-                guard index_at(list, given, where, pptr) == k else { fail(pptr, "a repeated parameter"); }
-                if index_at(other, given, where, pptr) < 0 { params.push(param_of(p, pptr, given, where)); }
+            let given, nok = json::as_string(json::member(p, "name"));
+            guard index_at(list, given, where, pptr) == k else { fail(pptr, "a repeated parameter"); }
+            if where != P_PATH && index_at(other, given, where, pptr) < 0 {
+                params.push(param_of(p, pptr, given, where));
             }
             k++;
         };
@@ -1000,8 +1002,8 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
         let first = params.len;
         for s in segs[route.first_seg..route.first_seg + route.nsegs] {
             if !s.param { continue; }
-            let in_own, at_own = find_name(own, s.text);
-            let in_shared, at_shared = find_name(shared, s.text);
+            let in_own, at_own = find_path_param(own, s.text);
+            let in_shared, at_shared = find_path_param(shared, s.text);
             var p = in_own;
             if !in_own { p .= in_shared; }
             guard p else { fail(optr, str("no parameter declares {", s.text, "}")); }

@@ -54,6 +54,9 @@ Fixed:
 - `plod::jwt_verify` refuses a key whose secret is empty with `KeyNotFound`, and
   `plod::jwt_sign` ends the program for one. With the secret's variable unset, anyone
   could sign a token that passed ([reference](docs/reference.md#23-jwt)).
+- `plod gen`: a query, header, or cookie parameter with a path parameter's name no longer
+  replaces the path parameter's type and bounds, and a path parameter repeated in one
+  list is an error.
 
 ## v0.5.32 (2026-12-18)
 

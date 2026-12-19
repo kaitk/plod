@@ -299,7 +299,9 @@ Each of these is an error at its JSON pointer:
 - A parameter `in` anything but the path, the query, a header, or a cookie; a path
   parameter without `required: true`, or one the template doesn't name; a template
   parameter no parameter declares; a parameter's `style`, `explode`, or `content`; a
-  `required` that isn't `true` or `false`; a parameter repeated in one list.
+  `required` that isn't `true` or `false`; a parameter, of any place, repeated in one
+  list. Parameters of one name in two places are different parameters, and an
+  operation's replaces its path item's of the same name and place.
 - A path parameter's schema other than an integer or a string, and on a string any
   keyword but `format: ascii`. For another parameter, a schema other than an integer,
   a boolean, or a string with `minLength`, `maxLength`, and `format: ascii`; this excludes

@@ -76,5 +76,21 @@ fn main() {
         "#/paths/~1a/get/security/0/t: no such scheme in components.securitySchemes");
     fails(api("""{"/a": {"get": {"operationId": "a", "security": [{"s": ["read"]}]}}}"""),
         "#/paths/~1a/get/security/0/s: scopes aren't supported");
+    // A path parameter is the one in the path: another place's of the same
+    // name neither replaces it nor repeats it, and an operation's overrides its
+    // path item's.
+    let seven = """{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "maximum": 7}}""";
+    let elsewhere = """{"name": "id", "in": "query", "schema": {"type": "string"}}""";
+    for own in [elsewhere, str(elsewhere, ", ", seven), str(seven, ", ", elsewhere)] {
+        let out = generated(api(str("""{"/a/{id}": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "maximum": 9}}], "get": {"operationId": "a", "parameters": [""", own, "]}}}")));
+        let max = if own == elsewhere { "9" } else { "7" };
+        assert(find(out, str("if id > ", max, " { plod::fail_param(cx, \"id: maximum\"); }")) >= 0);
+    }
+    fails(api(str("""{"/a/{id}": {"get": {"operationId": "a", "parameters": [""", seven, ", ", elsewhere, ", ", ID, "]}}}")),
+        "#/paths/~1a~1{id}/get/parameters/2: a repeated parameter");
+    fails(api(str("""{"/a/{id}": {"parameters": [""", ID, ", ", seven, """], "get": {"operationId": "a"}}}""")),
+        "#/paths/~1a~1{id}/parameters/1: a repeated parameter");
+    fails(api(str("""{"/a/{id}": {"get": {"operationId": "a", "parameters": [""", elsewhere, "]}}}")),
+        "#/paths/~1a~1{id}/get: no parameter declares {id}");
     print("paths refused: ok");
 }
