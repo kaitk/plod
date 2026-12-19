@@ -59,6 +59,9 @@ Fixed:
   list is an error.
 - `plod gen`: a path's `head` operation answers HEAD when the path item lists `get` before
   it. The `get` took those requests, with its own security.
+- `plod gen` refuses what it wrote wrong code for, or failed on
+  ([generator](docs/generator.md#72-what-it-refuses)):
+  - two security schemes whose handlers have one name, as `admin-auth` and `admin_auth`
 
 ## v0.5.32 (2026-12-18)
 

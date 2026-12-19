@@ -92,5 +92,16 @@ fn main() {
         "#/paths/~1a~1{id}/parameters/1: a repeated parameter");
     fails(api(str("""{"/a/{id}": {"get": {"operationId": "a", "parameters": [""", elsewhere, "]}}}")),
         "#/paths/~1a~1{id}/get: no parameter declares {id}");
+    // Two schemes whose handlers would be one function.
+    fn secured(first: const u8[:], second: const u8[:]) -> u8[>..] {
+        str("""{"openapi": "3.1.0", "paths": {"/a": {"get": {"operationId": "a", "security": [{""", "\"", first,
+            "\"", """: []}]}}, "/b": {"get": {"operationId": "b", "security": [{""", "\"", second,
+            "\"", """: []}]}}}, "components": {"schemas": {}, "securitySchemes": {"admin-auth": {}, "admin_auth": {}, "adminAuth": {}}}}""")
+    }
+    fails(secured("admin-auth", "admin_auth"),
+        "#/paths/~1b/get/security/0/admin_auth: the schemes admin-auth and admin_auth both make security_admin_auth");
+    fails(secured("admin_auth", "adminAuth"),
+        "#/paths/~1b/get/security/0/adminAuth: the schemes admin_auth and adminAuth both make security_admin_auth");
+    assert(generated(secured("admin_auth", "admin_auth")).len > 0);
     print("paths refused: ok");
 }

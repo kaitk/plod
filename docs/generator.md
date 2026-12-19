@@ -315,7 +315,9 @@ Each of these is an error at its JSON pointer:
 - A request body that isn't `required: true`, isn't `application/json`, or isn't a
   `$ref` to an object component.
 - More than one security requirement (alternatives), more than one scheme in one,
-  scopes, and a scheme `components.securitySchemes` doesn't declare.
+  scopes, and a scheme `components.securitySchemes` doesn't declare. Two schemes that
+  operations require and that make the same `security_<scheme>`, such as `admin-auth`
+  and `admin_auth`.
 - Any other key on a path item, an operation, a parameter, or a request body, such as
   `servers`, `callbacks`, or `$ref`.
 

@@ -793,9 +793,19 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
         return local;
     }
 
+    // The security schemes operations have required so far.
+    var used: (const u8[:])[>..] = [];
+
+    // Whether the scheme key's handler is named handler.
+    fn same_handler(key: const u8[:], handler: const u8[:]) -> bool {
+        var name = str("security_");
+        return format_snake(name, key) && name == handler;
+    }
+
     // The handler of the security scheme an operation requires: one
     // requirement of one scheme without scopes, as security_<scheme>, or ""
-    // for none. node is the operation's list, or the document's.
+    // for none. node is the operation's list, or the document's. Fails at a
+    // scheme whose handler has the name of another's.
     fn scheme_of(node: json::Node?, ptr: const u8[:], schemes: json::Node?) -> const u8[:] {
         guard node else { return ""; }
         let count = match node.val { Arr a => a.count, _ => -1 };
@@ -817,6 +827,12 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
                     fail(sptr, "a scheme name of letters, digits, '_', '-', '.' and spaces is supported");
                 }
                 end = strs.len;
+                for k in used {
+                    guard k == s.key || !same_handler(k, strs[start..end]) else {
+                        fail(sptr, str("the schemes ", k, " and ", s.key, " both make ", strs[start..end]));
+                    }
+                }
+                if !is_one_of(s.key, used) { used.push(s.key); }
             };
         };
         return strs[start..end];
