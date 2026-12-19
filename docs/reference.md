@@ -597,7 +597,7 @@ What `jwt_verify` checks, in order, and the `JwtError` each refusal returns:
 | The header has no `crit`: the extensions it names aren't supported | `Malformed` |
 | No member name in the header or the payload is written with an escape, as `"exp"`, which would skip its check | `Malformed` |
 | The header's `alg` is `HS256`. The verifier fixes the algorithm, so `none` and every other `alg` are refused | `Algorithm` |
-| A key: the one whose `kid` is the header's. A token without `kid` takes the only key, and is refused when there are several | `KeyNotFound` |
+| A key: the one whose `kid` is the header's. A token without `kid` takes the only key, and is refused when there are several. A key whose secret is empty, as from a variable that isn't set, is refused too | `KeyNotFound` |
 | The MAC: HMAC-SHA-256 over the header and payload as sent, compared in constant time | `Signature` |
 | `exp`: the time is before `exp` plus `check.leeway`, 60 seconds by default | `Expired` |
 | `nbf`: the time plus the leeway is `nbf` or later | `NotYetValid` |
@@ -620,7 +620,10 @@ up `t.jti` in the block and call `plod::invalid_token(cx)`.
 `jwt_sign` writes `{"alg":"HS256","typ":"JWT"}`, with the key's `kid` when it has one.
 In the payload, `iat` is the clock where the claims have none, `nbf` is `iat`, `jti` is
 16 random bytes in base64url, and `exp` is `iat + ttl` where the claims have none and
-`ttl` is positive.
+`ttl` is positive. An empty secret ends the program.
+
+RFC 7518 §3.2 requires an HS256 secret of at least 32 bytes. Plod refuses only an empty
+one, so check the length where the program reads its secret.
 
 Not supported yet: RS256, PS256, and ES256, which need public-key signatures, and
 JWKS, which publishes public keys. HS384 and HS512 need SHA-512, which goose-hash

@@ -41,10 +41,10 @@ enum JwtError { None, Malformed, Algorithm, KeyNotFound, Signature, Expired, Not
 // The algorithm is HS256 whatever the header says: any other alg, "none"
 // among them, is JwtError.Algorithm. The key is the one the header's kid
 // names; a token without kid takes the only key, and is refused when there
-// are several. A header with crit, whose extensions this doesn't know, is
-// malformed (RFC 7515 §4.1.11), and so is a member name written with an
-// escape, which the reader hands over undecoded and so would skip its
-// check. A claim that repeats counts as its last (RFC 7519 §4).
+// are several; a key with an empty secret is no key. A header with crit,
+// whose extensions this doesn't know, is malformed (RFC 7515 §4.1.11), and
+// so is a member name written with an escape, which the reader hands over
+// undecoded and so would skip its check. A claim that repeats counts as its last (RFC 7519 §4).
 fn jwt_verify<F>(token: const u8[:], keys: const JwtKey[:], check: JwtCheck = JwtCheck { .. }) -> JwtError {
     let dot = find(token, ".");
     guard dot >= 0 else { return JwtError.Malformed; }
@@ -78,7 +78,9 @@ fn jwt_verify<F>(token: const u8[:], keys: const JwtKey[:], check: JwtCheck = Jw
     } else if keys.len == 1 {
         at = 0;
     }
-    guard at >= 0 else { return JwtError.KeyNotFound; }
+    // Anyone can sign with an empty secret, as one read from a variable that
+    // isn't set.
+    guard at >= 0 && keys[at].secret.len > 0 else { return JwtError.KeyNotFound; }
     guard hash::equal(hash::hmac_sha256(keys[at].secret, token[..dot + 1 + dot2]), mac) else {
         return JwtError.Signature;
     }
@@ -144,8 +146,10 @@ fn numeric_date(r: json::Reader&, up: bool = false) -> i64, bool {
 // iat, and jti 16 random bytes where c has none, and exp iat + ttl where c
 // has none and ttl is positive; c.payload is ignored. F(p) appends the
 // program's own members to p, separated by commas, with json::format_key
-// and json's writer, and appends nothing if it has none.
+// and json's writer, and appends nothing if it has none. key's secret isn't
+// empty.
 fn jwt_sign<F>(out: u8[>..]&, key: JwtKey, c: Jwt, ttl: i64 = 0) {
+    assert(key.secret.len > 0);
     var head: u8[>..] = [];
     head.append("{\"alg\":\"HS256\",\"typ\":\"JWT\"");
     if key.kid.len > 0 {

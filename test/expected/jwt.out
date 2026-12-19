@@ -43,6 +43,8 @@ nbf 2000, at nbf - leeway - 1: not yet valid
 nbf 2000, at nbf - leeway: ok
 nbf 1000.1, no leeway, at 1000: not yet valid
 nbf 1000.1, no leeway, at 1001: ok
+an empty secret: key not found
+an empty secret, named: key not found
 iss plod, wanted plod: ok
 iss plod, wanted other: issuer
 no iss, wanted plod: issuer

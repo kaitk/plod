@@ -51,6 +51,9 @@ Fixed:
 - `plod::cors` adds `Vary: Origin` to the answer to a request without `Origin`, and to
   its 403. A shared cache could give either to a browser on an allowed origin, which
   then refused it.
+- `plod::jwt_verify` refuses a key whose secret is empty with `KeyNotFound`, and
+  `plod::jwt_sign` ends the program for one. With the secret's variable unset, anyone
+  could sign a token that passed ([reference](docs/reference.md#23-jwt)).
 
 ## v0.5.32 (2026-12-18)
 

@@ -163,6 +163,11 @@ fn main() {
     show("nbf 1000.1, no leeway, at 1000", part, [k1], plod::JwtCheck { leeway: 0, now: 1000 });
     show("nbf 1000.1, no leeway, at 1001", part, [k1], plod::JwtCheck { leeway: 0, now: 1001 });
 
+    // An empty secret, as from a variable that isn't set, signs nothing.
+    let empty = plod::JwtKey { kid: "unset", secret: "" };
+    show("an empty secret", token(HS, "{}", ""), [empty], plod::JwtCheck { now: 1 });
+    show("an empty secret, named", token("{\"alg\":\"HS256\",\"kid\":\"unset\"}", "{}", ""), [k1, empty], plod::JwtCheck { now: 1 });
+
     // Issuer and audience.
     let aud = token(HS, "{\"iss\":\"plod\",\"aud\":[\"web\",\"api\"]}", "secret");
     show("iss plod, wanted plod", aud, [k1], plod::JwtCheck { issuer: "plod", now: 1 });
