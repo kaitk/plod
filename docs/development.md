@@ -131,6 +131,9 @@ which git ignores.
    `test/inline_route.goose`'s, whose middleware, route, and failing helpers must all be
    inlined into its handler.
 
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` makes a local `git blame` skip the
+formatting commit; GitHub reads the file by itself.
+
 ### Run the tests by area
 
 The tests follow Goose's own convention ([decisions](decisions.md#tests)). Each
