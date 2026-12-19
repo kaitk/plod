@@ -200,6 +200,7 @@ fn read_owner(r: json::Reader&, scratch: u8[>..]&) -> Owner {
                 if json::peek(r) == 'n' {
                     json::skip(r);
                     display_name_null = true;
+                    display_name = no_string(r, scratch);
                 } else {
                     display_name_null = false;
                     display_name = json::read_string(r, scratch);
@@ -358,6 +359,7 @@ fn read_project(r: json::Reader&, scratch: u8[>..]&) -> Project {
                 if json::peek(r) == 'n' {
                     json::skip(r);
                     due_on_null = true;
+                    due_on = no_string(r, scratch);
                 } else {
                     due_on_null = false;
                     due_on = json::read_string(r, scratch);

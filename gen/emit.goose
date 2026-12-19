@@ -247,6 +247,7 @@ fn emit_obj(out: u8[>..]&, ns: const u8[:], o: Obj, objs, enums, fields, variant
                 format(out, body, "    json::skip(r);\n");
                 format(out, body, "    ", f.name, "_null = true;\n");
                 if f.ty.kind == K_OBJ || f.ty.kind == K_ARR { format(out, body, "    ", f.name, "_at = -1;\n"); }
+                if f.ty.kind == K_STR { format(out, body, "    ", f.name, " = no_string(r, scratch);\n"); }
                 format(out, body, "} else {\n");
                 format(out, body, "    ", f.name, "_null = false;\n");
                 read_value(out, f, enums, "                    ");

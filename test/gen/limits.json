@@ -4,6 +4,13 @@
     "schemas": {
       "Row": {"type": "object", "properties": {"n": {"type": "integer", "minimum": 0}}, "required": ["n"]},
       "Level": {"type": "string", "enum": ["low", "high"]},
+      "Texts": {
+        "type": "object",
+        "properties": {
+          "nick": {"type": ["string", "null"], "maxLength": 5},
+          "day": {"type": ["string", "null"], "format": "date"}
+        }
+      },
       "Lists": {
         "type": "object",
         "properties": {

@@ -7,6 +7,13 @@ import json;
 import http;
 import plod;
 
+// An empty string rooted as json::read_string's result is, whichever slice
+// it returns, so a reader's variable can be rebound to that result.
+fn no_string(r: json::Reader&, scratch: u8[>..]&) -> const u8[:] {
+    if r.pos < 0 { return scratch[..0]; }
+    return r.text[..0];
+}
+
 // #/components/schemas/Level
 enum Level { Low, High }
 
@@ -67,6 +74,102 @@ fn format(out: u8[>..]&, v: const Row&) {
 // media type, and 400 invalid_body for a body read_row refuses.
 fn plod::from_request(cx, v: const api::Row?) -> api::Row {
     plod::json_body(cx) { r, scratch => api::read_row(r, scratch) }
+}
+
+// #/components/schemas/Texts
+struct Texts {
+    has_nick: bool,
+    nick_null: bool,
+    nick: u8[..20],
+    has_day: bool,
+    day_null: bool,
+    day: u8[],
+}
+
+// Reads the Texts at the cursor, checks it, and builds it once. Errors
+// are sticky, as json::Reader's are: after one, it returns an empty value.
+fn read_texts(r: json::Reader&, scratch: u8[>..]&) -> Texts {
+    var nick = no_string(r, scratch);
+    var has_nick = false;
+    var nick_null = false;
+    var day = no_string(r, scratch);
+    var has_day = false;
+    var day_null = false;
+    json::each_member(r) { key =>
+        match key.len {
+            3 => if key == "day" {
+                if json::peek(r) == 'n' {
+                    json::skip(r);
+                    day_null = true;
+                    day = no_string(r, scratch);
+                } else {
+                    day_null = false;
+                    day = json::read_string(r, scratch);
+                }
+                has_day = true;
+            } else {
+                json::skip(r);
+            },
+            4 => if key == "nick" {
+                if json::peek(r) == 'n' {
+                    json::skip(r);
+                    nick_null = true;
+                    nick = no_string(r, scratch);
+                } else {
+                    nick_null = false;
+                    nick = json::read_string(r, scratch);
+                }
+                has_nick = true;
+            } else {
+                json::skip(r);
+            },
+            _ => json::skip(r),
+        }
+    };
+    if has_nick && !nick_null {
+        let n_ = plod::code_points(nick);
+        if n_ < 0 { json::fail(r, "nick: not UTF-8"); }
+        if n_ > 5 { json::fail(r, "nick: maxLength"); }
+    }
+    if has_day && !day_null && !plod::is_date(day) { json::fail(r, "day: format"); }
+    if r.error.len > 0 { return Texts { .. }; }
+    return Texts {
+        has_nick: has_nick,
+        nick_null: nick_null,
+        nick: nick,
+        has_day: has_day,
+        day_null: day_null,
+        day: day,
+    };
+}
+
+// Writes only the declared fields, each key's bytes a constant.
+fn format(out: u8[>..]&, v: const Texts&) {
+    out.push('{');
+    if v.has_nick {
+        out.append("\"nick\":");
+        if v.nick_null {
+            out.append("null");
+        } else {
+            http::json_string(out, v.nick);
+        }
+    }
+    if v.has_day {
+        if out[out.len - 1] != '{' { out.push(','); }
+        out.append("\"day\":");
+        if v.day_null {
+            out.append("null");
+        } else {
+            http::json_string(out, v.day);
+        }
+    }
+    out.push('}');
+}
+
+// The Texts a request's JSON body holds, for plod::take: 415 for another
+// media type, and 400 invalid_body for a body read_texts refuses.
+fn plod::from_request(cx, v: const api::Texts?) -> api::Texts {
+    plod::json_body(cx) { r, scratch => api::read_texts(r, scratch) }
 }
 
 // #/components/schemas/Lists

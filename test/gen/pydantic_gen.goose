@@ -62,6 +62,7 @@ fn read_owner(r: json::Reader&, scratch: u8[>..]&) -> Owner {
                 if json::peek(r) == 'n' {
                     json::skip(r);
                     email_null = true;
+                    email = no_string(r, scratch);
                 } else {
                     email_null = false;
                     email = json::read_string(r, scratch);
