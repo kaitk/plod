@@ -57,8 +57,9 @@ fn allow_origin(c: Cors, origin: const u8[:]) -> const u8[:] {
 // Runs F for a request c allows, with the CORS fields in every answer F
 // writes, errors included: they go in cx.out.common, which http::start
 // writes after each status line, for as long as F runs. A request without
-// Origin, same-origin or not from a browser, runs F as it is. An Origin c
-// doesn't list gets 403 origin_not_allowed. A preflight, OPTIONS with
+// Origin, same-origin or not from a browser, gets only Vary: Origin, so that
+// a cache doesn't give its answer to one that needs the fields. An Origin c
+// doesn't list gets 403 origin_not_allowed, with that Vary. A preflight, OPTIONS with
 // Access-Control-Request-Method, gets 204 with c's methods, headers, and max
 // age, without running F; the browser checks the request against them. A
 // route F leaves to answer at a later call keeps the fields with its
@@ -73,7 +74,9 @@ inline fn cors<S, A, R, F>(cx: Cx<S, A, R>&, c: Cors) {   // a reference: the bl
     let at = cx.scratch.len;
     if has_origin {
         guard origin_in(c.origins, origin) else {
+            cx.out.common = with_vary(cx.scratch, common);
             write_error(cx.out, cx.state, 403, "origin_not_allowed", "", -1, "");
+            cx.out.common = common;
             finish(cx);
             return;
         }
@@ -86,10 +89,12 @@ inline fn cors<S, A, R, F>(cx: Cx<S, A, R>&, c: Cors) {   // a reference: the bl
             }
         }
         cx.out.common = with_cors(cx.scratch, common, c, origin);
+    } else if cx.kind == http::REQUEST {   // a later call has no fields to read
+        cx.out.common = with_vary(cx.scratch, common);
     }
     let mark = cx.out.buf.len;
     scoped(cx) { F(); };
-    if has_origin && cx.out.buf.len == mark { keep_fields(cx, at, at + cx.out.common.len); }
+    if cx.out.buf.len == mark { keep_fields(cx, at, at + cx.out.common.len); }
     cx.out.common = common;
 }
 
@@ -141,6 +146,15 @@ fn answer_preflight(out: http::Reply, c: Cors, origin: const u8[:]) {
     }
     http::field(out, "Vary", "Origin, Access-Control-Request-Method, Access-Control-Request-Headers");
     http::finish(out, http::NO_TYPE, "");
+}
+
+// common with Vary: Origin after it, onto scratch, which the result points
+// into.
+fn with_vary(scratch: u8[>..]&, common: const u8[:]) -> const u8[:] {
+    let at = scratch.len;
+    scratch.append(common);
+    scratch.append("Vary: Origin\r\n");
+    return scratch[at..];
 }
 
 // common with the CORS fields of an allowed origin after it, onto scratch,

@@ -48,6 +48,9 @@ Fixed:
   with the budget full, every `ask` on that worker got 503.
 - A request whose body is gathered keeps the limits `http::Config` sets for its head: one
   with more than the default fields or a longer target got an empty 500.
+- `plod::cors` adds `Vary: Origin` to the answer to a request without `Origin`, and to
+  its 403. A shared cache could give either to a browser on an allowed origin, which
+  then refused it.
 
 ## v0.5.32 (2026-12-18)
 

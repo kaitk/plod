@@ -59,9 +59,9 @@ fn main() {
     let get = expect::request("GET", "/report", "Origin: https://a.example\r\n");
     let got = "Content-Type: text/plain; charset=utf-8\r\nContent-Length: 6\r\n\r\ngot 42";
     expect::same(answered_later(get, "cors"), str("HTTP/1.1 200 OK\r\nServer: t2\r\n", ALLOWED, got));
-    // Without Origin, nothing kept.
+    // Without Origin, the Vary alone.
     let plain = expect::request("GET", "/report");
-    expect::same(answered_later(plain, "cors"), str("HTTP/1.1 200 OK\r\nServer: t2\r\n", got));
+    expect::same(answered_later(plain, "cors"), str("HTTP/1.1 200 OK\r\nServer: t2\r\nVary: Origin\r\n", got));
     // Timed from the request, which came 2 ms before the reply.
     let timed = answered_later(plain, "timed");
     expect::same(expect::status_of(timed), "HTTP/1.1 200 OK");
