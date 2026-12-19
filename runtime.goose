@@ -115,7 +115,8 @@ fn finished<S, A>(cx: const Cx<S, A, NoRouter>&) -> bool { false }
 // answer there, so that both are answered inside the middleware that calls
 // scoped, with the fields it adds. The request is then finished with.
 // After a route that finished with it, scoped doesn't run F. Inside a route's
-// block, the route goes on after an F that neither answered nor waits.
+// block, the route goes on after an F that neither answered nor waits, and
+// after one whose check failed: work that a check in F guards goes in F too.
 // Middleware that adds fields to answers, or answers itself, runs its block in
 // it; outside plod::routes, scoped only runs F.
 //

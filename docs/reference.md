@@ -294,6 +294,8 @@ and a 405 inside it are answered there, with its fields. That also takes the req
 inside `plod::routes`, put such middleware in a scope, or after the routes beside it.
 Once a route has finished with the request, answered or waiting, the middleware after it
 does nothing: no fields, no log line, and no check.
+In a route's own block, middleware answers a check's 401 itself and the route goes on
+after it, so the work the check guards goes inside the middleware's block.
 `bearer` and anything else that fails go inside `plod::routes`, in a scope or in a
 route's own block. Beside the routes, with no middleware around it, a check also runs
 after a route that took the request: after one that waits, its 401 replaces the route's
