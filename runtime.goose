@@ -540,6 +540,9 @@ fn refuse_kept<S>(st: Slot<S>&, out: http::Reply, common: const u8[:]) {
     out.stream.waiting = false;
     out.stream.rearm = false;
     drop_reply(st.ex);
+    // No event comes once the wait is over: SENDING with no response open
+    // makes after give the route the CLOSED that own_waits promises.
+    if (st.ex.mode & OWNED) != 0 { st.ex.mode |= SENDING; }
     var o = out;
     o.common = common;
     write_error(o, st.state, 503, "unavailable", "", -1, "", "", RETRY_AFTER);

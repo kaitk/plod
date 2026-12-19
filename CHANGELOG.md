@@ -64,6 +64,8 @@ Fixed:
   takes 3 MB. Regenerate to get it. The error's `at` is now the first element too many.
 - A route that answers its gathered body with `plod::begin` and `plod::end` in one call
   gives the body's bytes back to the worker's gather budget.
+- A route that owns its waits (`plod::own_waits`) gets `http::CLOSED` when the worker's
+  gather budget can't keep its middleware's fields and Plod answers 503.
 - `plod gen`: a reader drops a nullable string's value when its key comes again as
   `null`. **Regenerate every `_gen.goose` file** to get it.
 - `plod gen` refuses what it wrote wrong code for, or failed on
