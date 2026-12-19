@@ -3,6 +3,22 @@
 - Write Goose the way the pinned release's `samples/` and `stdlib/` do: flat data,
   references into growing arrays, `return ... from` for errors, untyped parameters for
   generics.
+- Look in std before writing a small helper: `ascii::is_digit`, `ascii::hex_value`,
+  `trim`, and the rest of `docs/stdlib.md`. A helper std lacks has one copy per
+  repository, not one per module (2026-12-18).
+- No two `bool` parameters in a row: a caller can swap them and the compiler can't
+  tell. Take an enum, or a config struct whose fields are named at the call.
+- A parser from text to an enum returns `(E, bool)`, or an enum with an explicit
+  unknown variant, never a real variant as its fallback.
+- When a fixed-capacity array is full, refuse visibly (return an error or a flag the
+  caller checks), never skip the push silently. A silent skip turns a budget into a
+  wrong answer.
+- Undo on every exit but success with a flag and a `defer`:
+  `var done = false; defer { if !done { rollback() } }`, then `done = true` last. The
+  body runs on `return ... from` too, and may not itself start one (`goose_spec.md`
+  §6.6).
+- A wire constant (a frame type, a status code, a limit from an RFC) is a named
+  `const`, and its name or a short comment cites the RFC section.
 - When the compiler rejects something it should accept, miscompiles, or the stdlib
   lacks something, reduce it to a minimal program, record it in
   `docs/goose-findings.md`, and work around it here.

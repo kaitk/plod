@@ -184,6 +184,7 @@ stacks' shape changes with it, so the middleware page waits for the decision.
 - [ ] Later, once goose-rest has database helpers and transactions: the data-access
       page (point 7), with `queries.goose` in the lanes program; open, as goose-rest has
       no database helpers yet
-- [ ] Later, once goose-rest also has a JWT implementation: a full example application
+- [ ] Later, once goose-rest has database helpers too (`plod.jwt` gives HS256 since
+      2026-10-27): a full example application
       laid out this way, in `examples/`; open, as it would fake its data access and
       authentication

@@ -1,6 +1,7 @@
 # 061: viltrum, the closest rival on HttpArena
 
-Status: todo. Opened 2026-10-24 from the entry's first HttpArena run.
+Status: in-progress. Opened 2026-10-24 from the entry's first HttpArena run; viltrum
+runs in `bench/httparena.sh` and the REST tiers.
 
 [viltrum](https://github.com/Tuntii/viltrum) is an HTTP framework in V, an
 experimental entry on HttpArena like Plod's. It is the rival closest to Plod on every

@@ -13,3 +13,8 @@
 - A setting one rival's documented configuration has, and the others take as idiomatically
   (a release profile flag, a CPU target), goes to all of them, and each `NOTES.md` says
   where it departs from the entry it follows (2026-10-17).
+- Count instructions as well as cycles when a change shows a cost. Goose writes a program
+  as one C file, so code added anywhere moves where the hot code lands: a commit that
+  left the instruction count unchanged cost 12% in cycles on a loop that takes a byte at a
+  time (2026-10-20). Scan such loops 16 bytes at a time with std's `find_any` and a
+  `ByteSet`, in place of building with alignment flags.

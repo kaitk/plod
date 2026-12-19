@@ -52,7 +52,6 @@ Work can start at any point unless the table says otherwise.
 |---|---|
 | 020: memory | Done on Linux (2026-10-20); stays here while task 027 uses its method. |
 | 023: bodies and responses in pieces | Done (2026-10-20); three follow-ups under its "Left open": compression in pieces, `TIMEOUT` after a begun response, and precompressed files. |
-| 025: middleware fields on later answers, and 029: the gathering budget | Done; tier M's instructions per request on Linux record what each added. |
 | 040: rate gaps in the v0.1.0 session | The router's stack frame fixed; open for discussion: goose-rest's per-request overhead on tiers A and M, and a hand-written chain's frame. |
 | 036: parameters in a scope's prefix | Research; the best practices' member audience waits on it. |
 | 037: data compiled into the binary | Spike. |
@@ -60,7 +59,6 @@ Work can start at any point unless the table says otherwise.
 | 035: best practices | Built; the testing page, then data access and a full example once there are database helpers (JWT has HS256 since 2026-10-27). |
 | 027: a helper over the shared store | Deferred until a program needs it. |
 | 022: OpenAPI output | Planned for later. |
-| 043: workers started with `http::run` | Done on a pinned Goose commit; the README waits for releases. |
 | 046: rename to Plod | Released as `v0.4.0` from `kaitk/plod`; the SVG logo (task 059) remains. |
 | 059: Ari's logo as SVG | After 046's PNG logo; any time. |
 | 047: HttpArena | On the board since 2026-10-25, every profile but gRPC; the `emerging` tier is left. |
@@ -74,3 +72,7 @@ Work can start at any point unless the table says otherwise.
 | 049: ACME | Unblocked: goose-acme `v0.0.5`'s `acme.serve` (an ACME lane feeding a chooser per worker by mail) gets and renews Pebble certificates for a goose-http server without a restart. `rest.tls` with that chooser, a committed Pebble run through goose-rest, and a staging certificate remain. |
 | 013: embedded aarch64 | Waits on an x86-64 host and a board. |
 | 018: Goose releases | Waits only on a WSL run. |
+| 067: ready for the first application | Rules and housekeeping now, shorter application code next; hot paths and the port's missing pieces once the benchmarks are idle. |
+| 068: sessions | Todo; a store interface over worker state, a lane, or a table. Waits on 056/09 for the in-memory form and on 069 for the table form. |
+| 069: database integration beyond 052 | Todo; goose-sqlite's transaction block, a statement cache, and a migrator. Builds on 052. |
+| 070: rate limiting | Todo; a limiter by key on the worker or a lane, applied where a route calls it. The exact form waits on 056/09. |

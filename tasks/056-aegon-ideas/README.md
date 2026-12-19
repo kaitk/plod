@@ -1,6 +1,7 @@
 # 056: What to take from Aegon
 
-Status: todo. The verdicts below were set 2026-10-20; each subtask holds one idea.
+Status: in-progress. The verdicts below were set 2026-10-20; each subtask holds one
+idea. Subtasks 03, 04, and 06 are done, and 01 is merged (2026-12-18).
 
 [Aegon's guide](https://udaykhare09.github.io/Aegon/) (41 pages, each read in full
 2026-10-20) documents an API, middleware, a data layer, and an engine. This task records
