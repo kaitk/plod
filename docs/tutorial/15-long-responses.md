@@ -78,15 +78,17 @@ goose-http's
 [`http::serve_file`](https://github.com/kaitk/goose-http/blob/main/docs/api.md#files):
 200, 206 for a range, 304 when the client's copy is current, or 416. It fails with 404
 `file_not_found` when there is no file, and 403 `forbidden` when the program can't read
-it. `http::file_path` joins the project's folder and the name from the path, decoded,
-and refuses a name that would leave the folder:
+it. `http::file_path` joins the project's folder and the name from the path, decodes it,
+and refuses a name that would leave the folder. The name comes from `http::param`, still
+encoded: `plod::param` would decode it first, and a name with a `%` in it would fail:
 
 ```rust
 // GET /v1/projects/:id/files/*name: 200, 206 for a range, 304 for a
 // matching If-None-Match, 416, and 404 file_not_found.
 fn download(cx, project: i64) {
     var path: u8[>..] = [];
-    guard http::file_path(str(cx.app.files, "/", project), plod::param(cx, "name"), path) else {
+    // The name as sent: file_path decodes it, and plod::param would too.
+    guard http::file_path(str(cx.app.files, "/", project), http::param(cx.router, "name"), path) else {
         plod::fail(cx, 400, "bad_path");
     }
     plod::file(cx, path, cx.state.file, Use.Download);
@@ -109,6 +111,7 @@ GET /v1/projects/1/files/plans.txt 416                       Range: bytes=300000
 GET /v1/projects/1/files/plans.txt 304                       If-None-Match: its ETag
 GET /v1/projects/1/files/missing.txt 404 {"error":"file_not_found"}
 GET /v1/projects/1/files/a%5Cb 400 {"error":"bad_path"}
+GET /v1/projects/1/files/100%25.txt 200 done
 ```
 
 ## A paused response

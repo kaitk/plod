@@ -30,6 +30,7 @@ etag=$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/v1/projects/1/files/pla
 req GET /v1/projects/1/files/plans.txt -H "If-None-Match: $etag"
 req GET /v1/projects/1/files/missing.txt
 req GET '/v1/projects/1/files/a%5Cb'
+req GET '/v1/projects/1/files/100%25.txt'
 # Three progress events, 100 ms apart, then the end.
 req GET '/v1/projects/2/progress?n=3' -N
 req GET '/v1/projects/2/progress?n=0'

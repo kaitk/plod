@@ -97,7 +97,8 @@ fn tasks_csv(out: u8[>..]&, tasks: const Task[:], project: i64, from: i64, n: i6
 // matching If-None-Match, 416, and 404 file_not_found.
 fn download(cx, project: i64) {
     var path: u8[>..] = [];
-    guard http::file_path(str(cx.app.files, "/", project), plod::param(cx, "name"), path) else {
+    // The name as sent: file_path decodes it, and plod::param would too.
+    guard http::file_path(str(cx.app.files, "/", project), http::param(cx.router, "name"), path) else {
         plod::fail(cx, 400, "bad_path");
     }
     plod::file(cx, path, cx.state.file, Use.Download);
