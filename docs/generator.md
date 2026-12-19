@@ -139,6 +139,9 @@ with null (above), `allOf`, `not`, `readOnly`, `writeOnly`, and OpenAPI 3.0's
 - An object that holds itself, directly or through other objects or arrays (a
   recursive schema). A struct can't hold itself, and a recursive reader can't keep its
   slices across the call ([decisions](decisions.md#gooses-data-model-in-generated-code)).
+- An object component that is nullable itself, as `"type": ["object", "null"]` or as
+  `anyOf` with null. Make the component an object, and each property that may be null
+  an `anyOf` of its `$ref` and `{"type": "null"}`.
 - An array of arrays, a nullable array element, an object without `properties`, and
   enum values that aren't strings.
 - Bounds that leave no value, in a schema or a parameter's: `minLength` above `maxLength`, `minItems` above `maxItems`,

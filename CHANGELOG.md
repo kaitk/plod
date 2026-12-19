@@ -63,6 +63,8 @@ Fixed:
   ([generator](docs/generator.md#72-what-it-refuses)):
   - two security schemes whose handlers have one name, as `admin-auth` and `admin_auth`
   - a path item that repeats a method
+  - an object component that is nullable itself. One that held itself ran the generator
+    out of memory. Put the null at each property that refers to it
 
 ## v0.5.32 (2026-12-18)
 

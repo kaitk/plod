@@ -554,6 +554,7 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
     fn type_of(node0: json::Node&, ptr0: const u8[:], parent: const u8[:], key: const u8[:], item: bool) -> Ty {
         var node .= node0;
         var ptr = ptr0;
+        var top = ptr0;   // the component or the property that node is in
         var hops = 0;
         var any_null = false;
         loop {
@@ -570,6 +571,7 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
                 guard hops <= named.len else { fail(ptr, "a cycle of $refs"); }
                 node .= named[t].node;
                 ptr = ptr1("#/components/schemas", named[t].name);
+                top = ptr;
                 continue;
             }
             let any = json::member(node, "anyOf");
@@ -644,6 +646,14 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
             counts_meet(ptr, ty.min_len, "minLength", ty.max_len, "maxLength");
         } else if tname == "object" {
             check_keys(node, ptr, OBJECT_KEYWORDS, "an object");
+            // A component whose type is "object" has its struct by now. Read in
+            // place, any other would get one at each $ref, without end for one
+            // that holds itself.
+            if hops > 0 || key.len == 0 {
+                guard ty.nullable else { fail(tptr, "write the type as \"object\""); }
+                fail(top, str("a nullable object component isn't supported; make the component an object, and each ",
+                              "property that may be null an anyOf of its $ref and {\"type\": \"null\"}"));
+            }
             ty.kind = K_OBJ;
             ty.ref = add_obj(derived_name(parent, str(key, suffix), ptr), ptr, node);
         } else if tname == "array" {
