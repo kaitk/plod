@@ -68,6 +68,8 @@ Fixed:
   - a path item that repeats a method
   - an object component that is nullable itself. One that held itself ran the generator
     out of memory. Put the null at each property that refers to it
+  - a `maxLength` whose buffer would pass 4 MB: above 1,048,576, or 4,194,304 with a
+    format. At 2,147,483,647, the program ended at its first body
 
 ## v0.5.32 (2026-12-18)
 

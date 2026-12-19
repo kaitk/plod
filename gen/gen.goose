@@ -27,6 +27,12 @@ let F_UUID = 3;
 let F_EMAIL = 4;
 let F_ASCII = 5;
 
+// The most bytes a string with maxLength takes in its struct, 4 MB. A reader
+// builds the struct in a data stack, 2 GB unless the program is built with
+// another --stack-reserve, and ends the program where it doesn't fit, so this
+// leaves room for hundreds of such fields at once.
+let MAX_STRING: i64 = 4 * 1024 * 1024;
+
 // A value's type and the checks on it. ref indexes objs for K_OBJ and enums
 // for K_ENUM. A bound is the schema's number node, written into the
 // generated code as the schema writes it.
@@ -627,6 +633,11 @@ fn generate(text: const u8[:], ns: const u8[:], handlers: const u8[:], source: c
             ty.kind = K_STR;
             ty.min_len = count_of(node, ptr, "minLength");
             ty.max_len = count_of(node, ptr, "maxLength");
+            let coded = if json::member(node, "format") { 1 } else { 4 };   // bytes a code point, as format_type has it
+            guard ty.max_len <= MAX_STRING / coded else {
+                fail(ptr1(ptr, "maxLength"), str("at most ", MAX_STRING / coded, " is supported",
+                     if coded == 1 { " with a format" } else { "" }, "; leave it out, and check the length in the handler"));
+            }
             let f = json::member(node, "format");
             if f {
                 let fs, ok = json::as_string(f);

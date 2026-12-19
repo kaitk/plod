@@ -149,6 +149,10 @@ with null (above), `allOf`, `not`, `readOnly`, `writeOnly`, and OpenAPI 3.0's
   `int32`, the type's range counts as a bound), and a length a format can't have, such as
   `maxLength: 35` on a `uuid` (36 characters), a `date` (10), a `date-time` (20 or more),
   or an `email` (5 to 254). A `required` that names a property twice.
+- A `maxLength` above 1,048,576, or 4,194,304 with a format: its buffer would pass 4 MB.
+  A struct is built in a data stack of 2 GB, and a program ends when it doesn't fit.
+  Leave `maxLength` out, which makes the field a `u8[]` as long as its string, and check
+  the length in the handler. A parameter has no buffer, so it has no such limit.
 - `pattern`, until Goose's `regex` has anchors
   ([findings](goose-findings.md#the-regex-module-has-no-anchors-so-json-schemas-pattern-cant-be-checked)).
 
