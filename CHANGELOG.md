@@ -8,16 +8,21 @@ Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that 
 Added:
 
 - Worker mail: `plod::serve(cfg, app, fresh, handle, resume, mail)` and
-  `plod::serve_epoll` call `mail(app, tag, data)` for each message to the worker's own
-  address, `http::worker_address()`, with the worker state. A lane mails each worker
-  once after a write, and the worker wakes its own streams with `http::wake`. Plod
-  dropped such mail. `plod::pause(cx, ms)` returns the stream's address for that
-  ([reference](docs/reference.md#44-worker-mail),
+  `plod::serve_epoll`, and `plod.tls`'s and `plod.h3`'s forms with `handle` and
+  `resume`, call `mail(app, tag, data)` for each message to the worker's own address,
+  `http::worker_address()`, with the worker state. A lane mails each worker once after
+  a write, and the worker wakes its own streams with `http::wake`. Plod dropped such
+  mail without a word; the other forms still drop it, and now say so once on stderr.
+  Both forms of `plod::pause` return the route's address for that. An exchange's
+  address is also where a lane's reply comes while it asks, so a stream that others
+  wake doesn't ask while they can ([reference](docs/reference.md#44-worker-mail),
   [example](examples/worker-mail/main.goose)).
 - `cx.no_room()`: at a `TIMEOUT`, whether it is goose-http's at once, for want of a
   timer, rather than the wait's time limit. A route that owns its waits
-  (`plod::own_waits`) and waited again at every `TIMEOUT` spun while no timer was free;
-  it now answers at a `no_room` one ([reference](docs/reference.md#4-later-calls)).
+  (`plod::own_waits`), or an upgraded connection's, and waited again at every
+  `TIMEOUT` spun while no timer was free; it answers or ends at a `no_room` one. It
+  stays true for the rest of the call, after `plod::end` too
+  ([reference](docs/reference.md#4-later-calls)).
 - `cx.unavailable()`, in the reference: 503 `unavailable` with `Retry-After: 1`, for a
   route's own refusal for load ([reference](docs/reference.md#5-errors)).
 - `cx.sse_event(event, data, id)` and `cx.sse_json(v, event, id)`: an event with an
@@ -31,6 +36,13 @@ Changed:
   `job_too_long`, as it answers one that doesn't fit a reply's message with 500
   `job_too_large`. It answered 503 `unavailable`, which tells a client to retry a
   request that fails every time ([reference](docs/reference.md#41-lanes)).
+- `plod::pause(cx, ms)` after `plod::ask` in the same call fails with 500
+  `already_waiting`, as the form with `u` does; it replaced the ask's wait.
+
+Fixed:
+
+- An ask after a pause before `plod::begin` that a wake ended got the pause's
+  `TIMEOUT` rather than its own 504.
 
 ## v0.5.35 (2026-12-20)
 

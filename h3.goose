@@ -40,6 +40,56 @@ fn serve<A, S, C, H>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServ
     };
 }
 
+// serve with TLS and HTTP/3, for a program whose routes wait, with
+// R(cx.state.use, cx) for their later calls, and whose workers get mail of
+// their own, with M(app, tag, data), as the core's serve with handle,
+// resume, and mail.
+//
+//   plod::serve(cfg, app, St { .. }, server, h3, handle, resume, mail);
+fn serve<A, S, C, H, R, M>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServerOf<C>&,
+                           h3: http::H3ServerOf<Slot<S>>&) -> http::Error {
+    return http::serve(cfg, Slot<S> { state: fresh }, server, h3) { ev, st, out =>
+        if ev.kind == http::WORKER {
+            M(app, ev.tag, ev.data);
+        } else {
+            let mark = on_event(ev, st, app, out) { cx =>
+                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+            };
+            if (st.ex.mode & (LATER | ASKED)) != 0 {
+                if (st.ex.mode & LATER) != 0 {
+                    on_later(ev, st, app, out, mark) { cx =>
+                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                    };
+                } else {
+                    settle_reply(st.ex, out, mark);
+                }
+            }
+        }
+    };
+}
+
+fn serve_epoll<A, S, C, H, R, M>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServerOf<C>&,
+                                 h3: http::H3ServerOf<Slot<S>>&) -> http::Error {
+    return http::serve_epoll(cfg, Slot<S> { state: fresh }, server, h3) { ev, st, out =>
+        if ev.kind == http::WORKER {
+            M(app, ev.tag, ev.data);
+        } else {
+            let mark = on_event(ev, st, app, out) { cx =>
+                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+            };
+            if (st.ex.mode & (LATER | ASKED)) != 0 {
+                if (st.ex.mode & LATER) != 0 {
+                    on_later(ev, st, app, out, mark) { cx =>
+                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                    };
+                } else {
+                    settle_reply(st.ex, out, mark);
+                }
+            }
+        }
+    };
+}
+
 // serve with TLS and HTTP/3 on goose-http's epoll loop.
 fn serve_epoll<A, S, C, H>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServerOf<C>&,
                            h3: http::H3ServerOf<Slot<S>>&) -> http::Error {

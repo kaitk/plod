@@ -1,4 +1,5 @@
-// plod::serve and plod::serve_epoll with a TlsServer, each on a Unix socket in
+// plod::serve and plod::serve_epoll with a TlsServer, the second in its form
+// with resume and mail, each on a Unix socket in
 // TMPDIR whose listener serves TLS, with a certificate goose-tls makes here: a
 // route's answer, an error, and a WebSocket's echo over wss, each read by a
 // client of goose-tls's that trusts the certificate.
@@ -9,6 +10,7 @@ import tls from "github.com/kaitk/goose-tls@v0.0.10";
 import hash from "github.com/kaitk/goose-hash@v0.0.8";
 import plod from "../../";
 import plod.tls;
+import plod.h3;
 import plod.websocket;
 
 enum Use { None, Echo }
@@ -40,12 +42,34 @@ thread_fn ring_worker(cfg: http::Config, ctx: tls::Context) {
     if e.code != 0 { http::report(e); }
 }
 
+// The form with resume and mail, which the worker's own address gets.
 thread_fn epoll_worker(cfg: http::Config, ctx: tls::Context) {
     var server = http::tls_server(ctx);
     var app = plod::NoState { .. };
-    let e = plod::serve_epoll(cfg, app, St { .. }, server) { cx => handle(cx); };
+    let e = plod::serve_epoll(cfg, app, St { .. }, server, route, resume, mail);
     http::release(server);
     if e.code != 0 { http::report(e); }
+}
+
+fn route(cx) {
+    plod::routes(cx) { cx =>
+        plod::get(cx, "/hello") { plod::text(cx, 200, "hello over TLS"); };
+        plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Echo); };
+    };
+}
+
+fn mail(app: plod::NoState&, tag: i32, data: const u8[:]) {}
+
+// The other forms with mail, built but not run: io_uring's, and HTTP/3's.
+fn mail_forms(cfg: http::Config, ctx: tls::Context) {
+    var server = http::tls_server(ctx);
+    var app = plod::NoState { .. };
+    plod::serve(cfg, app, St { .. }, server, route, resume, mail);
+    var h3 = plod::h3_server(ctx, St { .. });
+    plod::serve(cfg, app, St { .. }, server, h3, route, resume, mail);
+    plod::serve_epoll(cfg, app, St { .. }, server, h3, route, resume, mail);
+    http::release(h3);
+    http::release(server);
 }
 
 fn unix_address(name: const u8[:]) -> u8[>..] {
@@ -174,6 +198,8 @@ fn main() {
     requests(epoll, client);
     http::stop();
     for t in w { thread_wait(t); }
+    // Called where it never runs, so that its forms are built.
+    if arg_count() > 99 { mail_forms(http::Config { .. }, ctx); }
     tls::free(client);
     tls::free(ctx);
 }

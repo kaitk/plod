@@ -23,6 +23,14 @@ struct Row { n: i64, digits: u8[..40] }
 fn handle(cx) {
     if plod::resumed(cx) {
         plod::on_reply(cx) { resume(cx.state.use, cx); };
+    } else if cx.req.target == "/short" {
+        // An ask, then a pause, which would replace its wait.
+        plod::route(cx) {
+            plod::begin(cx, 200, "text/plain", -1, Use.Ticks);
+            plod::ask(cx, cx.app.to, Feeds.Next { n: 9 });
+            let failed = plod::attempt() { plod::pause(cx, 10); };
+            for f in failed { plod::send(cx, str(f.code, "\n")); }
+        };
     } else if cx.req.target == "/ticks" {
         plod::route(cx) {
             plod::begin(cx, 200, "text/plain", -1, Use.Ticks);
@@ -144,5 +152,12 @@ fn main() {
     }
     expect::same(expect::body_of(up_out), "[hello]9 0123456789\n", "upgraded, bytes mid-reply");
     print("upgraded: open ", u.stream.open, ", promised ", in_use());
+
+    // A pause after an ask in the same call fails, and the ask's wait holds.
+    let nine_again = plod::play(app.to, Feeds.Next { n: 9 }) { u, a => run(u, a); };
+    let short = plod::serve_one(expect::request("GET", "/short"), app, St { .. }, [plod::wake(nine_again)])
+                { cx => handle(cx); };
+    expect::same(expect::body_of(short), "10\r\nalready_waiting\n\r\nd\r\n9 0123456789\n\r\n0\r\n\r\n",
+                 "a pause after an ask");
     http::mail_close(box);
 }

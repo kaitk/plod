@@ -1,7 +1,7 @@
 // plod::pause(cx, ms, u) before plod::begin: the handler's answer at
-// TIMEOUT, the early 503 when goose-http has no timer, a pause followed by
-// a plod::ask that times out (504), the middleware's kept fields on both,
-// and 500 already_waiting.
+// TIMEOUT, the early 503 when goose-http has no timer, a pause, ended by its
+// time or a wake, followed by a plod::ask that times out (504), the
+// middleware's kept fields on both, and 500 already_waiting.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../";
@@ -9,7 +9,7 @@ import expect from "../";
 
 enum Jobs { Slow { ms: i64 } }
 
-enum Use { None, Delay { ms: i64 }, Slow }
+enum Use { None, Delay { ms: i64 }, Slow, Raw }
 
 struct St { use: Use = Use.None }
 
@@ -22,7 +22,7 @@ fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
 fn resume(u: Use.Delay, cx) {
     cx.app.calls++;
-    guard cx.kind == http::TIMEOUT else { plod::fail(cx, 500, "unexpected_event"); }
+    guard cx.kind == http::TIMEOUT || cx.kind == http::WAKE else { plod::fail(cx, 500, "unexpected_event"); }
     if u.ms < 0 {
         plod::ask(cx, cx.app.to, Jobs.Slow { ms: -u.ms });
     } else {
@@ -31,6 +31,17 @@ fn resume(u: Use.Delay, cx) {
 }
 
 fn resume(u: Use.Slow, cx) { resume(plod::job<Jobs>(cx), cx); }
+
+// Woken, waits again with http::later, as a long poll did before plod::pause
+// returned its address; its TIMEOUT is still the route's.
+fn resume(u: Use.Raw, cx) {
+    cx.app.calls++;
+    if cx.kind == http::WAKE {
+        http::later(cx.out, 10);
+    } else {
+        plod::text(cx, 200, "timed out");
+    }
+}
 
 fn resume(u: Jobs.Slow, cx) { plod::text(cx, 200, str("asked ", plod::answer<i64>(cx))); }
 
@@ -49,6 +60,7 @@ fn handle(cx) {
                 plod::get(cx, "/then-ask") {
                     plod::pause(cx, 10, Use.Delay { ms: -10 });
                 };
+                plod::get(cx, "/raw") { plod::pause(cx, 10, Use.Raw); };
                 plod::get(cx, "/twice") {
                     plod::pause(cx, 10, Use.Delay { ms: 10 });
                     plod::pause(cx, 10, Use.Delay { ms: 10 });
@@ -98,6 +110,18 @@ fn main() {
     expect::same(expect::status_of(late), "HTTP/1.1 504 Gateway Timeout", "ask timeout after pause");
     expect::same(expect::body_of(late), "{\"error\":\"timeout\"}", "ask timeout body");
     assert(find(late, ALLOWED) >= 0 && has_timing(late) && app.calls == 1);
+
+    // The same after a pause that a wake of its address ended: the ask's
+    // TIMEOUT is the ask's, 504.
+    let rung = req("/then-ask", [plod::Wake { .. }, plod::Wake { timeout: true }]);
+    expect::same(expect::status_of(rung), "HTTP/1.1 504 Gateway Timeout", "ask timeout after a woken pause");
+    assert(app.calls == 1);
+
+    // A woken pause whose route waits again itself keeps the pause's
+    // TIMEOUT, rather than 504.
+    let raw = req("/raw", [plod::Wake { .. }, plod::Wake { timeout: true }]);
+    expect::same(expect::body_of(raw), "timed out", "woken, then a wait of its own");
+    assert(app.calls == 2);
 
     // And when the ask after the pause gets its reply.
     let reply = plod::play(app.to, Jobs.Slow { ms: 10 }) { u, a => plod::reply_value(a, 42); };

@@ -76,41 +76,52 @@ fn begin<S, A, R>(cx: Cx<S, A, R>&, status: i32, content_type: const u8[:], leng
 
 // Pauses the response plod::begin began for ms milliseconds, for events
 // sent over time, such as Server-Sent Events: the handler is called again
-// with http::TIMEOUT then, the response still open, and sends the next
-// piece, pauses again, or ends. What was sent before still goes to the
-// client meanwhile, and no MORE comes until the pause ends. A TIMEOUT call
-// that neither pauses nor ends gets MORE once the client has taken what it
-// sent. A client that goes meanwhile ends the pause, and the handler gets
-// http::CLOSED. Needs Config.mail_slots and max_waiting, as plod::ask does.
-// Past max_waiting, goose-http has no timer for the pause, and gives
-// TIMEOUT at once, tagged http::NO_ROOM: Plod ends the response, and
-// the handler gets CLOSED. 500 not_sending without a response begun and
-// open, and 500 not_served outside serve and serve_one. Returns the
-// stream's address, the same at each pause of the response, which
-// http::wake(to, 0) from the worker's own mail function (serve's M) or a
-// route of the worker ends the pause with a WAKE; it is stale once the
-// stream has ended.
+// with http::TIMEOUT then, or with http::WAKE when the stream is woken
+// sooner, the response still open, and sends the next piece, pauses again,
+// or ends. What was sent before still goes to the client meanwhile, and no
+// MORE comes until the pause ends. A call that neither pauses nor ends gets
+// MORE once the client has taken what it sent. A client that goes meanwhile
+// ends the pause, and the handler gets http::CLOSED. Needs
+// Config.mail_slots and max_waiting, as plod::ask does. Past max_waiting,
+// goose-http has no timer for the pause, and gives TIMEOUT at once, tagged
+// http::NO_ROOM: Plod ends the response, and the handler gets CLOSED. 500
+// not_sending without a response begun and open, 500 already_waiting when
+// the route waits already, as after plod::ask, and 500 not_served outside
+// serve and serve_one.
+//
+// Returns the stream's address, the same at each pause of the response:
+// http::wake(to, 0) on the worker, as from its mail function (serve's M),
+// ends the pause with a WAKE. A wake is a doorbell: it says to look again,
+// and may come with nothing new. The address is stale, and http::wake
+// returns http::STALE, once the route no longer pauses: at its end, its
+// CLOSED, or a call that doesn't pause again. It is also the address a
+// lane's reply comes back to while the exchange asks (plod::ask), so a wake
+// then is taken for the reply: take it out of what wakes the stream before
+// the stream asks, or don't ask from a stream that others wake.
 fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64) -> http::MailAddress {
     var x .= cx.ex;
     guard x else { fail(cx, 500, "not_served"); }
     guard (x.mode & SENDING) != 0 && cx.out.stream.open else { fail(cx, 500, "not_sending"); }
+    if is_waiting(cx) { fail(cx, 500, "already_waiting"); }
     return http::later(cx.out, ms);
 }
 
 // Pauses a route before its response has begun for ms milliseconds, with u
-// in cx.state.use: the handler is called again with http::TIMEOUT then, and
-// answers or waits again. Past max_waiting, or with no mail slots,
-// goose-http gives TIMEOUT at once, tagged http::NO_ROOM, and Plod
-// answers 503 unavailable with Retry-After without calling the handler. 500
-// already_waiting when the route waits already, and 500 not_served outside
-// serve and serve_one.
-fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64, u) {
+// in cx.state.use, as for a long poll: the handler is called again with
+// http::TIMEOUT then, or with http::WAKE when the route is woken sooner, and
+// answers or waits again. Returns the route's address, which wakes it as
+// the paused response's does (the pause above), with the same rule for a
+// route that asks. Past max_waiting, or with no mail slots, goose-http gives
+// TIMEOUT at once, tagged http::NO_ROOM, and Plod answers 503 unavailable
+// with Retry-After without calling the handler. 500 already_waiting when the
+// route waits already, and 500 not_served outside serve and serve_one.
+fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64, u) -> http::MailAddress {
     var x .= cx.ex;
     guard x else { fail(cx, 500, "not_served"); }
     if is_waiting(cx) { fail(cx, 500, "already_waiting"); }
     cx.state.use = u;
     x.mode |= PAUSED;
-    http::later(cx.out, ms);
+    return http::later(cx.out, ms);
 }
 
 // Gives the route, with u in cx.state.use, the events of the waits it
@@ -133,9 +144,11 @@ fn own_waits<S, A, R>(cx: Cx<S, A, R>&, u) {
 // timer (http::NO_ROOM: past Config.max_waiting, or with no mail slots),
 // rather than a wait's time limit passing. A route that owns its waits
 // (plod::own_waits), or an upgraded connection's, gets both: one that waits
-// again at a no_room TIMEOUT gets another at once, on the loop's next pass,
-// without end, so it answers or ends there, and gives back what it holds.
-// False at any other event, and outside serve and serve_one.
+// again at a no_room TIMEOUT, by any call, plod::ask and plod::pause
+// included, gets another at once, on the loop's next pass, without end, so
+// it answers or ends there, and gives back what it holds. Stays true for the
+// rest of that call, after plod::end too. False at any other event, and
+// outside serve and serve_one.
 fn no_room(cx) -> bool {
     var x .= cx.ex;
     return x && cx.kind == http::TIMEOUT && (x.mode & ROOMLESS) != 0;
@@ -179,7 +192,7 @@ fn end<S, A, R>(cx: Cx<S, A, R>&, trailers: const u8[:] = "") {
         return;
     }
     if (x.mode & CODED) != 0 { end_coded(x, cx.out, trailers); } else { http::end(cx.out, trailers); }
-    x.mode &= KEPT | ASKED | GATHERING;
+    x.mode &= KEPT | ASKED | GATHERING | ROOMLESS;
 }
 
 // What a response plod::begin begins inside plod::compressed does: these

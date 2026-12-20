@@ -145,6 +145,8 @@ fn try_ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 
         if x { drop_reply(x); }
         return sent;
     }
+    // The ask's TIMEOUT is its own 504, after a pause a wake ended.
+    if x { x.mode &= ~PAUSED; }
     cx.state.use = lane.mark;
     return sent;
 }

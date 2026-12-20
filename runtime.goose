@@ -283,11 +283,15 @@ fn serve_epoll<A, S, H, R>(cfg: http::Config, app: A&, fresh: S) -> http::Error 
 // route or M can read and hand to a lane: tag and data are what the sender
 // gave, and app is the worker's state, which its routes have as cx.app. A
 // lane that mails each worker once, after a commit, lets the worker wake its
-// own streams with http::wake, which takes no slot of its box. The call
-// belongs to no request, so M answers nothing.
+// own streams with http::wake. The call belongs to no request, so M answers
+// nothing. Needs Config.mail_slots and max_waiting, as plod::ask does:
+// without them a worker has no address, and a send to it returns
+// http::STALE. The forms without M drop the worker's mail, and say so once
+// on stderr; plod.tls and plod.h3 have forms with M too.
 //
 //   fn mail(app: App&, tag: i32, data: const u8[:]) {
-//       for to in app.streams { http::wake(to, 0); }
+//       for to in app.waiting { http::wake(to, 0); }
+//       app.waiting.clear();
 //   }
 //   http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume, mail));
 fn serve<A, S, H, R, M>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
@@ -475,8 +479,22 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
                 refuse_kept(st, out, scratch[kept.from..kept.to]);
             }
         }
+    } else if ev.kind == http::WORKER {
+        unmailed();
     }
     return mark;
+}
+
+// Whether the worker has said that it drops its own mail.
+var mail_dropped = false;
+
+// Says once on each worker, to stderr, that a message to its own address
+// (http::worker_address) is dropped: a serve form with a mail function
+// would have it.
+fn unmailed() {
+    guard !mail_dropped else { return; }
+    mail_dropped = true;
+    write_stderr("plod: mail to a worker's own address is dropped: give serve a mail function\n");
 }
 
 // on_later's kind for the call with a gathered body, which H gets as

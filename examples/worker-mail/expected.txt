@@ -1,37 +1,34 @@
 GET /health 200 ok
-POST /notes 201 {"id":1}
-POST /notes 201 {"id":2}
+POST /notes 201 {"id":11}
+POST /notes 201 {"id":23}
 POST /notes 422 {"error":"one_line"}
+GET /events first: first note, before its first heartbeat
+GET /events second: first note, before its first heartbeat
 GET /events first:
 retry: 2000
 
-id: 1
+id: 11
 event: note
 data: first note
 
-id: 2
+: heartbeat
+
+id: 23
 event: note
 data: second note
 
-GET /events second:
+GET /events second, its notes:
 retry: 2000
-
-id: 1
+id: 11
 event: note
 data: first note
-
-id: 2
+id: 23
 event: note
 data: second note
-
 GET /events later:
 retry: 2000
 
-id: 1
-event: note
-data: first note
-
-id: 2
+id: 23
 event: note
 data: second note
 

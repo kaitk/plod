@@ -845,6 +845,34 @@ call before the loop's first event. This rejected:
 - A typed message, an enum with a case function per variant as a lane has: more for
   one call per worker per write, which a tag and `http::mail_value` already serve.
 
+Decided (2026-12-20), extending the entry above: both forms of `plod::pause` return
+the exchange's address, and the forms of `plod::serve` without a mail function, the
+block forms and `plod.tls`'s and `plod.h3`'s among them, say once on each worker's
+stderr that its mail is dropped; `plod.tls` and `plod.h3` have forms with one.
+
+Decided (2026-12-20): an exchange's address is one, shared by `http::wake` of a paused
+stream and a lane's reply to its ask, and Plod doesn't tell the two apart. A wake
+that comes while the exchange asks is taken for the reply, and a reply that comes
+after its ask's `TIMEOUT`, to a route that waits again, for what that wait waits for.
+The reference states it as a rule: a stream whose address others hold takes it out
+before it asks, or doesn't ask. goose-http's reserved waits (P-l) will give each wait
+its own address, booked before the job is sent, so a reply can only reach the wait
+that asked for it, and a refusal for want of a timer comes before the job is sent.
+Plod drops the rule then. This rejected, for this release, telling replies from wakes
+in Plod: a tag bit on every reply piece and an id per ask, with a kept wake replayed
+after the reply, refusals of waits asked again at a `no_room` `TIMEOUT`, and checks for
+relays and pauses that cross an ask. Four rounds of review found new edges in each,
+and all of it would be removed once each wait has its own address. For the same
+reason Plod's own waits, `plod::ask`, `plod::pause`, and `plod::after_pass`, don't
+refuse at a `no_room` `TIMEOUT`: they wait, and spin, as a wait of `http::later` does,
+and a route that owns its waits checks `plod::no_room` first.
+
+Decided (2026-12-20): a successful `plod::ask` clears the mark of a pause before
+`plod::begin`, so an ask after such a pause that a wake ended gets its own 504 at its
+`TIMEOUT`, not the pause's. `plod::pause(cx, ms)` fails with 500 `already_waiting`
+when the route already waits, as the form with `u` does: after an ask in the same
+call, it replaced the ask's wait.
+
 Decided (2026-10-23): `plod::try_ask` is `plod::ask` that returns its refusal at
 admission, where `plod::ask` answers it with 503. It returns `http::SENT`, or why the
 job wasn't sent: `plod::NO_BUDGET` when the gather budget can't promise the reply, or
