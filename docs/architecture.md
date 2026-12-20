@@ -242,6 +242,12 @@ each box, which a full box can't refuse, and each thread's `http::lane` loop ret
 once its box is stopped and empty, so the jobs queued before the stop are still done
 ([goose-http's lanes](https://github.com/kaitk/goose-http/blob/main/docs/api.md#lanes)).
 
+A lane can also mail a worker itself, at its own address, as a writer does after a
+commit that the worker's streams wait for. `plod::serve` given a `mail` function after
+`handle` and `resume` calls it with the worker state and the message, and the worker
+wakes its own streams with `http::wake`, which takes no slot of its box
+([Worker mail](reference.md#44-worker-mail)).
+
 An abort in any thread, worker or lane, ends the process, as an abort in Goose does; a
 service manager, such as systemd, Docker, or Kubernetes, restarts it
 ([goose-http's crashes](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#a-crash-ends-the-process)).

@@ -277,6 +277,61 @@ fn serve_epoll<A, S, H, R>(cfg: http::Config, app: A&, fresh: S) -> http::Error 
     };
 }
 
+// serve for a program whose workers get mail of their own, as
+// serve(cfg, app, fresh, handle, resume), with M(app, tag, data) for each
+// message to the worker's own address, http::worker_address(), which a
+// route or M can read and hand to a lane: tag and data are what the sender
+// gave, and app is the worker's state, which its routes have as cx.app. A
+// lane that mails each worker once, after a commit, lets the worker wake its
+// own streams with http::wake, which takes no slot of its box. The call
+// belongs to no request, so M answers nothing.
+//
+//   fn mail(app: App&, tag: i32, data: const u8[:]) {
+//       for to in app.streams { http::wake(to, 0); }
+//   }
+//   http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume, mail));
+fn serve<A, S, H, R, M>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
+    return http::serve(cfg, Slot<S> { state: fresh }) { ev, st, out =>
+        if ev.kind == http::WORKER {
+            M(app, ev.tag, ev.data);
+        } else {
+            let mark = on_event(ev, st, app, out) { cx =>
+                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+            };
+            if (st.ex.mode & (LATER | ASKED)) != 0 {
+                if (st.ex.mode & LATER) != 0 {
+                    on_later(ev, st, app, out, mark) { cx =>
+                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                    };
+                } else {
+                    settle_reply(st.ex, out, mark);
+                }
+            }
+        }
+    };
+}
+
+fn serve_epoll<A, S, H, R, M>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
+    return http::serve_epoll(cfg, Slot<S> { state: fresh }) { ev, st, out =>
+        if ev.kind == http::WORKER {
+            M(app, ev.tag, ev.data);
+        } else {
+            let mark = on_event(ev, st, app, out) { cx =>
+                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+            };
+            if (st.ex.mode & (LATER | ASKED)) != 0 {
+                if (st.ex.mode & LATER) != 0 {
+                    on_later(ev, st, app, out, mark) { cx =>
+                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                    };
+                } else {
+                    settle_reply(st.ex, out, mark);
+                }
+            }
+        }
+    };
+}
+
 // serve for a program that keeps no request state.
 fn serve<A, H>(cfg: http::Config, app: A&) -> http::Error {
     return serve(cfg, app, NoState { .. }) { cx => H(cx) };

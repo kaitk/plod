@@ -85,12 +85,16 @@ fn begin<S, A, R>(cx: Cx<S, A, R>&, status: i32, content_type: const u8[:], leng
 // Past max_waiting, goose-http has no timer for the pause, and gives
 // TIMEOUT at once, tagged http::NO_ROOM: Plod ends the response, and
 // the handler gets CLOSED. 500 not_sending without a response begun and
-// open, and 500 not_served outside serve and serve_one.
-fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64) {
+// open, and 500 not_served outside serve and serve_one. Returns the
+// stream's address, the same at each pause of the response, which
+// http::wake(to, 0) from the worker's own mail function (serve's M) or a
+// route of the worker ends the pause with a WAKE; it is stale once the
+// stream has ended.
+fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64) -> http::MailAddress {
     var x .= cx.ex;
     guard x else { fail(cx, 500, "not_served"); }
     guard (x.mode & SENDING) != 0 && cx.out.stream.open else { fail(cx, 500, "not_sending"); }
-    http::later(cx.out, ms);
+    return http::later(cx.out, ms);
 }
 
 // Pauses a route before its response has begun for ms milliseconds, with u

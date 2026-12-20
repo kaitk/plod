@@ -1,0 +1,37 @@
+GET /health 200 ok
+POST /notes 201 {"id":1}
+POST /notes 201 {"id":2}
+POST /notes 422 {"error":"one_line"}
+GET /events first:
+retry: 2000
+
+id: 1
+event: note
+data: first note
+
+id: 2
+event: note
+data: second note
+
+GET /events second:
+retry: 2000
+
+id: 1
+event: note
+data: first note
+
+id: 2
+event: note
+data: second note
+
+GET /events later:
+retry: 2000
+
+id: 1
+event: note
+data: first note
+
+id: 2
+event: note
+data: second note
+

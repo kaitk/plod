@@ -7,6 +7,13 @@ Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that 
 
 Added:
 
+- Worker mail: `plod::serve(cfg, app, fresh, handle, resume, mail)` and
+  `plod::serve_epoll` call `mail(app, tag, data)` for each message to the worker's own
+  address, `http::worker_address()`, with the worker state. A lane mails each worker
+  once after a write, and the worker wakes its own streams with `http::wake`. Plod
+  dropped such mail. `plod::pause(cx, ms)` returns the stream's address for that
+  ([reference](docs/reference.md#44-worker-mail),
+  [example](examples/worker-mail/main.goose)).
 - `cx.no_room()`: at a `TIMEOUT`, whether it is goose-http's at once, for want of a
   timer, rather than the wait's time limit. A route that owns its waits
   (`plod::own_waits`) and waited again at every `TIMEOUT` spun while no timer was free;

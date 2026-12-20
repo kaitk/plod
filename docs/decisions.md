@@ -819,6 +819,32 @@ response waits for its commit. This rejected:
 - A transaction or a pass counter in `Cx` or `Exchange`, which every program would
   carry for one feature.
 
+Decided (2026-12-20): mail to a worker's own address, goose-http's `WORKER` event, goes
+to a function the program gives `plod::serve` after `handle` and `resume`:
+`plod::serve(cfg, app, fresh, handle, resume, mail)`, which calls `mail(app, tag,
+data)`, and `plod::serve_epoll` the same. Plod passed `WORKER` to nothing, so mail to a
+worker was lost without a word. A lane whose writes many streams wait on mails each
+worker once, and the worker wakes its own streams with `http::wake`, which takes no
+slot of its box: one message per worker rather than one per stream, which filled the
+box and lost mail sent while a stream was between waits. The function gets the
+worker state, the `app` the worker set up and its routes have as `cx.app`, where it
+keeps its streams' addresses, as a Node worker's `message` handler or a Go goroutine
+keeps its own map; and the tag and bytes as sent, which `http::mail_value` reads a
+value from. `plod::pause(cx, ms)` returns the stream's address, which goose-http keeps
+for the whole exchange, so that a route needn't read `cx.out.stream.later`. Only the
+forms that take `handle` and `resume` by name have it: a program whose routes don't
+wait has nothing to wake. A worker learns its address only once its loop runs, so the
+program hands it to the lane from a route, at its first stream; goose-http has no
+call before the loop's first event. This rejected:
+
+- Giving `WORKER` to the handler as a `Cx`, with the bytes in `cx.reply`: it belongs to
+  no request, the `resume` of `Use.None` would get it, and its tag would need a field
+  in `Cx`.
+- A form that takes a block and `mail`, which can't be told from one that takes
+  `handle` and `resume` by its arguments.
+- A typed message, an enum with a case function per variant as a lane has: more for
+  one call per worker per write, which a tag and `http::mail_value` already serve.
+
 Decided (2026-10-23): `plod::try_ask` is `plod::ask` that returns its refusal at
 admission, where `plod::ask` answers it with 503. It returns `http::SENT`, or why the
 job wasn't sent: `plod::NO_BUDGET` when the gather budget can't promise the reply, or
