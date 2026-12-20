@@ -164,7 +164,7 @@ fn resume(u: Notes.Add, cx) { cx.json_bytes(201, str("{\"id\":", cx.answer<Added
 // pauses again only at the MORE that says the client took it, so a client
 // that stops reading, as an HTTP/2 stream whose window stays shut, isn't
 // sent heartbeats without bound. A client
-// that goes, or a pause past Config.max_waiting, which Plod ends, gives
+// that goes, or a pause past Config.max_waiting, which Plod cuts, gives
 // CLOSED: the stream's count and address go. The stream never ends itself,
 // which would give no CLOSED.
 fn resume(u: Use.Stream, cx) {

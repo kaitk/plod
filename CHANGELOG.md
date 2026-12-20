@@ -14,8 +14,8 @@ Added:
   a write, and the worker wakes its own streams with `http::wake`. Plod dropped such
   mail without a word; the other forms still drop it, and now say so once on stderr.
   Both forms of `plod::pause` return the route's address for that. An exchange's
-  address is also where a lane's reply comes while it asks, so a stream that others
-  wake doesn't ask while they can ([reference](docs/reference.md#44-worker-mail),
+  address is also where a lane's reply comes while it asks, so a stream asks only
+  before it gives its address out ([reference](docs/reference.md#44-worker-mail),
   [example](examples/worker-mail/main.goose)).
 - `cx.no_room()`: at a `TIMEOUT`, whether it is goose-http's at once, for want of a
   timer, rather than the wait's time limit. A route that owns its waits
@@ -46,7 +46,11 @@ Fixed:
   `TIMEOUT` rather than its own 504.
 - A route that fails with its response begun has it cut with `http::cut`: HTTP/2 and
   HTTP/3 reset the stream, where they ended it as if whole, and HTTP/1.1 closes the
-  connection, as before.
+  connection, as before. So does a body past its limit with a response open, and a
+  paused response that finds no timer free, which Plod ended in order, so that a body
+  cut by load looked whole.
+- `plod::after_pass` after `plod::ask` in the same call fails with 500
+  `already_waiting`, as `plod::pause(cx, ms)` does; it replaced the ask's wait.
 - `test/httparena/spec.goose` declares goose-http `v0.8.11`, as the entry does.
 
 ## v0.5.35 (2026-12-20)

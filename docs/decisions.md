@@ -868,6 +868,20 @@ reason Plod's own waits, `plod::ask`, `plod::pause`, and `plod::after_pass`, don
 refuse at a `no_room` `TIMEOUT`: they wait, and spin, as a wait of `http::later` does,
 and a route that owns its waits checks `plod::no_room` first.
 
+Decided (2026-12-20), replacing the 2026-10-15 entry under "Handlers" and its echo
+in the file entry under "Waiting on another thread" on how a response open at a
+failure ends: Plod cuts
+it with goose-http's `http::cut`. HTTP/1.1 still closes the connection with the
+response unended; HTTP/2 and HTTP/3 reset the stream and keep the connection, where
+clearing the response's fields by hand had them end the stream as if whole, and h2
+also close the connection. The same holds for a body past its limit with a response
+open, and for a paused response that finds no timer free (`NO_ROOM`), which Plod
+ended in order: a body cut by load looked whole, and a browser's `EventSource`
+reconnects after a reset or a close all the same. Two bodies still look whole: an
+HTTP/1.0 one that the close delimits, and one begun with a length of 0, whose head
+the cut completes. Rejected: keeping the orderly end at `NO_ROOM`, which no test or
+contract needed.
+
 Decided (2026-12-20): a successful `plod::ask` clears the mark of a pause before
 `plod::begin`, so an ask after such a pause that a wake ended gets its own 504 at its
 `TIMEOUT`, not the pause's. `plod::pause(cx, ms)` fails with 500 `already_waiting`

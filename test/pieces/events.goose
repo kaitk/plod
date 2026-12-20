@@ -72,9 +72,10 @@ fn main() {
     let gone, l2 = stream(3, [t]);
     expect::same(expect::body_of(gone), "9\r\ndata: 1\n\n\r\n9\r\ndata: 2\n\n\r\n", "gone");
     expect::same(l2, "T C ", "gone's calls");
-    // goose-http's TIMEOUT at once, with no timer for the pause: the end.
+    // goose-http's TIMEOUT at once, with no timer for the pause: the stream
+    // is cut, with no closing chunk.
     let early, l3 = stream(3, [plod::Wake { timeout: true, early: true }]);
-    expect::same(expect::body_of(early), "9\r\ndata: 1\n\n\r\n0\r\n\r\n", "early");
+    expect::same(expect::body_of(early), "9\r\ndata: 1\n\n\r\n", "early");
     expect::same(l3, "C ", "early's calls");
     // A TIMEOUT that sends and doesn't pause: MORE next.
     let more, l4 = stream(0, [t]);

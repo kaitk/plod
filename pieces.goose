@@ -84,7 +84,8 @@ fn begin<S, A, R>(cx: Cx<S, A, R>&, status: i32, content_type: const u8[:], leng
 // ends the pause, and the handler gets http::CLOSED. Needs
 // Config.mail_slots and max_waiting, as plod::ask does. Past max_waiting,
 // goose-http has no timer for the pause, and gives TIMEOUT at once, tagged
-// http::NO_ROOM: Plod ends the response, and the handler gets CLOSED. 500
+// http::NO_ROOM: Plod cuts the response short (http::cut), so the client
+// doesn't take it for whole, and the handler gets CLOSED. 500
 // not_sending without a response begun and open, 500 already_waiting after
 // a plod::ask in the same call, whose wait it would replace, and 500
 // not_served outside serve and serve_one.
@@ -96,8 +97,8 @@ fn begin<S, A, R>(cx: Cx<S, A, R>&, status: i32, content_type: const u8[:], leng
 // returns http::STALE, once the route no longer pauses: at its end, its
 // CLOSED, or a call that doesn't pause again. It is also the address a
 // lane's reply comes back to while the exchange asks (plod::ask), so a wake
-// then is taken for the reply: take it out of what wakes the stream before
-// the stream asks, or don't ask from a stream that others wake.
+// then is taken for the reply: ask only before giving the address out, since
+// wakes already sent to it still come after it is taken out of a list.
 fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64) -> http::MailAddress {
     var x .= cx.ex;
     guard x else { fail(cx, 500, "not_served"); }
@@ -166,8 +167,12 @@ fn no_room(cx) -> bool {
 // if the wake can't be queued, and the CLOSED of a client that goes, which
 // must settle what it wrote too. Needs Config.mail_slots and max_waiting, as
 // http::later does. serve_one gives the WAKE only from its wakes. 500
-// not_served outside serve and serve_one.
+// already_waiting after a plod::ask in the same call, whose wait it would
+// replace, and 500 not_served outside serve and serve_one.
 fn after_pass<S, A, R>(cx: Cx<S, A, R>&, u, ms: i64 = 1000) {
+    var x .= cx.ex;
+    guard x else { fail(cx, 500, "not_served"); }
+    if is_waiting(cx) && (x.mode & ASKED) != 0 { fail(cx, 500, "already_waiting"); }
     own_waits(cx, u);
     http::wake(http::later(cx.out, ms), 0);
 }

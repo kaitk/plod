@@ -117,7 +117,8 @@ slot, so it adds no field to the context and costs nothing where it isn't called
 down can answer 404 without passing an error back up. A call to `fail` outside a route
 doesn't compile. Outside `plod::routes`, `plod::route` opens a route; inside, it joins
 the one there. The first answer wins: a failure after the handler began a response
-leaves that response, and if the response is still open, goose-http closes the
+leaves that response, and if the response is still open, Plod cuts it (`http::cut`):
+HTTP/1.x closes the connection, and HTTP/2 and HTTP/3 reset the stream and keep the
 connection, so the client sees it cut short rather than an error inside it.
 
 A check that must run, such as a session lookup, fails the route. Work that can wait,
