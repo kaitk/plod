@@ -44,6 +44,58 @@ fn serve_one<A, S, H, R>(text: const u8[:], app: A&, fresh: S, wakes: const Wake
     };
 }
 
+// serve_one for a whole route, the jobs it sends included: each time the
+// route waits on plod::ask, PLAY(p) offers its job to each lane the test
+// plays (play_sent), and the route gets the reply in pieces of cfg.mail_size
+// bytes, as from the lane's thread. A job that no lane in PLAY took ends the
+// program: the test is wrong. PLAY isn't called for a wait that sends no job
+// (plod::pause, plod::own_waits), which ends as one with no wake left does,
+// nor for a route that asks and answers in one call, which doesn't wait: its
+// job stays in the lane's box.
+//
+//   let out = plod::serve_one(text, app, St { .. }, handle, resume) { p =>
+//       app.writer.play_sent(p) { u, a => run(u, w, a); };
+//   };
+fn serve_one<A, S, H, R, PLAY>(text: const u8[:], app: A&, fresh: S,
+                               cfg: http::Config = http::Config { .. }) -> u8[>..] {
+    fn either(cx) {
+        if resumed(cx) {
+            on_reply(cx) { R(cx.state.use, cx); };
+        } else {
+            H(cx);
+        }
+    }
+    return exchange(text, app, fresh, [], cfg, either) { p =>
+        PLAY(p);
+        if !p.ran {
+            print("plod::serve_one: no lane took the job the route sent; call play_sent for its lane in the block");
+            assert(false);
+        }
+        true
+    };
+}
+
+// The job a route under serve_one sent and waits on: the address its reply
+// goes to, which no other exchange's job has, and once a lane ran it, what
+// it replied.
+struct SentJob { to: http::MailAddress, ran: bool = false, played: Played = Played { .. } }
+
+// Runs the job p through F(u, a), as play runs one, if the route sent it to
+// lane, a plod::lane_of, and keeps its reply in p. Takes everything lane's
+// box holds: the jobs of other requests are dropped without running.
+fn play_sent<U, M, F>(lane: const Lane<U, M>&, p: SentJob&) {
+    for box in lane.lane.boxes {
+        http::mail_take(box) { key, tag, bytes =>
+            var asked = default<Ask<U>>();
+            if http::mail_value(bytes, asked) && asked.reply == p.to {
+                p.ran = true;
+                var a = Asked<U> { job: asked.job, played: p.played };
+                run_job(&a) { u, a => F(u, a); };
+            }
+        };
+    }
+}
+
 // What serve_one gives a route that waits, in place of the thread it asked:
 // data with tag, a reply as a lane sends it, which plod::play gives (wake),
 // or the WAKE of a wait the route owns (plod::own_waits), or with timeout,
@@ -101,6 +153,12 @@ fn refusal(p: const Played&) -> i32, const u8[:] {
 //   let out = plod::serve_one(text, app, St { .. }, [plod::Wake { data: reply }]) { cx => handle(cx) };
 fn serve_one<A, S, H>(text: const u8[:], app: A&, fresh: S, wakes: const Wake[:],
                       cfg: http::Config = http::Config { .. }) -> u8[>..] {
+    return exchange(text, app, fresh, wakes, cfg, H) { p => false };
+}
+
+// serve_one's work. PLAY(p) gives a wait on plod::ask with no wake left its
+// reply, or returns false for none.
+fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wake[:], cfg: http::Config) -> u8[>..] {
     // A loop pass of its own, as serve reads the file watch after each wait,
     // so http::serve_cached sees a file changed before this call.
     http::file_pass();
@@ -171,9 +229,16 @@ fn serve_one<A, S, H>(text: const u8[:], app: A&, fresh: S, wakes: const Wake[:]
                 break;
             }
         }
-        guard stream.waiting && next < wakes.len else { break; }
-        let w = wakes[next];
-        next++;
+        guard stream.waiting else { break; }
+        var p = SentJob { to: stream.later, .. };
+        var w = Wake { .. };
+        if next < wakes.len {
+            w = wakes[next];
+            next++;
+        } else {
+            guard (st.ex.mode & ASKED) != 0 && PLAY(p) else { break; }
+            w = wake(p.played);
+        }
         if w.sent.len > 0 && stream.framing == http::Framing.Raw {
             deliver(http::Event { kind: http::BODY, req: gone, data: w.sent, whole: false, trailers: "" },
                     st, app, reply) { cx => H(cx) };
@@ -221,6 +286,9 @@ fn serve_one<A, S, H>(text: const u8[:], app: A&, fresh: S, wakes: const Wake[:]
                 http::Reply { buf: sink, common: "", keep_alive: keep, minor: req.minor, head: req.method == "HEAD",
                               stream: stream }) { cx => H(cx) };
     }
+    // A wait left without an answer ends here, as serve ends it at CLOSED.
+    drop_kept(st.ex);
+    drop_reply(st.ex);
     if err.code == 0 { http::mail_close(box); }
     if out.len == 0 { http::refuse(out, 500, ""); }
     return out;
@@ -243,6 +311,15 @@ fn serve_one<A, H>(text: const u8[:], app: A&) -> u8[>..] {
 fn serve_one<H>(text: const u8[:]) -> u8[>..] {
     var none = NoState { .. };
     return serve_one(text, none, NoState { .. }) { cx => H(cx) };
+}
+
+// A request's bytes, for serve_one: fields are whole lines, each ending in
+// CRLF, and a body gets its Content-Length.
+//
+//   plod::request("POST", "/entries", "X-User: 1\r\n", "project=1")
+fn request(method: const u8[:], target: const u8[:], fields: const u8[:] = "", body: const u8[:] = "") -> u8[>..] {
+    let length = if body.len > 0 { str("Content-Length: ", body.len, "\r\n") } else { str("") };
+    return str(method, " ", target, " HTTP/1.1\r\n", fields, length, "\r\n", body);
 }
 
 // text with a Host field after its request line, when it's HTTP/1.1 and has

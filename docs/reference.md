@@ -788,9 +788,8 @@ program that needs more around it writes itself:
 }
 ```
 
-`plod::serve_epoll` and `plod::serve_one(text, app, fresh, wakes, handle, resume)`
-([Testing](#6-testing)) take `handle` and `resume` the same way. The forms with
-HTTPS and HTTP/3 take the block.
+`plod::serve_epoll` and `plod::serve_one` ([Testing](#6-testing)) take `handle` and
+`resume` the same way. The forms with HTTPS and HTTP/3 take the block.
 
 `cx.on_reply() { ... }` is `plod::route` for a later call. It fails the route
 with a lane's refusal before its block runs, and leaves `cx.state.use` as the route set
@@ -1257,6 +1256,12 @@ using an instance it keeps in its request state.
 | `plod::serve_one(text, app, fresh, cfg) { cx => ... }` | The same, with `fresh` as the request state and `cfg`'s limits; `cfg` is optional. The gather budget is the one `http::gather_budget` last set |
 | `plod::serve_one(text, app, fresh, wakes, cfg) { cx => ... }` | The same, with `wakes`, a `plod::Wake` for each wait of a route that calls `plod::ask` or `plod::pause`, in order |
 | `plod::serve_one(text, app, fresh, wakes, cfg, handle, resume)` | The same, for a program whose `plod::serve` takes `handle` and `resume`; `wakes` and `cfg` are optional |
+| `plod::serve_one(text, app, fresh, cfg, handle, resume) { p => ... }` | The same, with the jobs the route sends: each time the route waits on `plod::ask`, the block offers `p`, its job, to each lane the test plays, with `lane.play_sent(p)`; `cfg` is optional |
+| `lane.play_sent(p) { u, a => ... }` | In that block: takes the jobs from the box of `lane`, a `plod::lane_of<U>(box, mark)`, runs the route's own through the block, as `lane.play` does, and gives the route its reply. The jobs of other requests are dropped without running. |
+| `plod::request(method, target, fields, body)` | A request's bytes, for `serve_one`. `fields` is whole lines, each ending in `\r\n`, and a body gets its `Content-Length`; both are optional |
+| `plod::response(bytes, head_request)` | With `import plod.response;`, which needs goose-http's `http.response`: what `serve_one` returned, read into a `plod::Response`: `status`, and `body`, its chunks joined. `head_request: true` reads the answer to a `HEAD`. Bytes that aren't one whole response, as when a failure cut it short, end the program; what follows a 101 is left out |
+| `r.shown()` | `r`'s status and body in one string, for a golden file: `201 {"id":1}` |
+| `r.header(name)` | The field `name` of `r`, a `plod::Response`, in any case, and whether it has it |
 | `plod::Wake { data, tag, timeout, early, sent }` | What a wait gets in place of the thread it asked: a reply of `data` with `tag`, as `plod::wake` gives them, or with `timeout: true`, the end of the wait, which is a `plod::pause`'s time come; with `early: true` as well, goose-http's `TIMEOUT` at once, tagged `http::NO_ROOM` for want of a timer (503 for `plod::ask` and before `plod::begin`, or the end of the response after it); on an upgraded connection, `sent` comes first, as one `http::BODY` during the wait |
 | `lane.play(job) { u, a => ... }` | Runs `job`, a variant of `lane`'s enum, through the block, as `plod::lane` runs it, with no thread or mail, and returns its reply, a `plod::Played`: an answer, a refusal for a `plod::fail`, its code whole, or 500 `no_reply` for neither. `plod::still_wanted` is true. The block is the lane's own, `run(u, state, a)`, to test a use case, or a stand-in that replies what a test needs. |
 | `p.wake()` | The `Wake` that gives a route what `p`, a `plod::Played`, replied |
@@ -1277,8 +1282,9 @@ is given `Host: localhost`. A chunked body isn't decoded: give a test request a
 
 A route that calls `plod::ask` sends its job, or gets 503 for a full box, or 500
 `job_too_large` for a job that doesn't fit a message of `cfg.mail_size` bytes. `serve_one`
-then calls the handler again with the wait's `Wake`, as `plod::serve` calls it when the
-reply comes: as `http::WAKE`, in pieces of `cfg.mail_size` bytes with the tags
+then calls the handler again with the reply that `play_sent` or the wait's `Wake` gives,
+as `plod::serve` calls it when the reply comes: as `http::WAKE`, in pieces of
+`cfg.mail_size` bytes with the tags
 `plod::reply` and `plod::reply_value` give them, a value's collected whole within
 the `most` its `plod::ask` gave, a refusal, its code cut to one message as a lane cuts it, as
 the route's failure, or as the timeout's 504, which an upgraded connection gets
@@ -1288,9 +1294,20 @@ no longer waits is dropped. A wait with no `Wake` left ends the exchange: the an
 what the route wrote, or 500 for nothing, and a route paused with its response open
 gets `http::CLOSED`, as for a client that goes. A paused route gets each `Wake` with
 `timeout: true` as its `http::TIMEOUT`, or with `early: true` as 503 before `plod::begin`
-and the end of the response after it. No thread runs and no time passes, so a reply
-that comes late, or a client that goes while its job waits, is tested over HTTP
-([tutorial](tutorial/16-testing.md)).
+and the end of the response after it.
+
+`serve_one` calls the block of `play_sent`s only for a route that waits on `plod::ask`. A
+`plod::pause`, or a wait that the route owns, ends as one with no `Wake` left. A route that
+asks and answers in one call doesn't wait, so its job stays in the lane's box. A job that
+no `play_sent` in the block takes ends the program with a message.
+
+What these tests don't show ([tutorial](tutorial/16-testing.md)):
+
+- The job runs at once, on the test's thread, and no time passes. Test a late reply, and
+  bytes that come during a wait, with a `Wake` or over HTTP, and a client that goes while
+  its job waits over HTTP.
+- A played `plod::try_reply` takes a reply of any size, where a lane's returns
+  `http::TOO_LONG` for one that doesn't fit a message.
 
 ## 7. Protocol Buffers
 

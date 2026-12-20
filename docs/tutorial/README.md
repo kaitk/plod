@@ -22,7 +22,7 @@ what the page shows matches what the code does.
 6. [The schema in TypeScript, Python, or Rust](06-schema-languages.md): `api.json` from code
 7. [Middleware and scopes](07-middleware.md): `plod::timed`, `plod::cors`, `plod::bearer`, your own
 8. [State](08-state.md): `cx.app`, `cx.state`, `plod::once`
-9. [Testing without sockets](09-testing.md): `plod::serve_one`
+9. [Testing without sockets](09-testing.md): `plod::serve_one`, `plod::request`, `plod::response`
 
 ## Part two: waits, bodies, and limits
 
@@ -32,7 +32,7 @@ what the page shows matches what the code does.
 13. [Limits](13-limits.md): 504, 503, a client that has gone, a slow client, a background task the client polls
 14. [Bodies read as they arrive](14-bodies-in-pieces.md): `plod::body_in_pieces`, attachments of any size, a multipart form
 15. [Long responses and files](15-long-responses.md): `plod::begin`, `plod::send`, an export in pieces, `plod::file`, Server-Sent Events with `plod::pause`
-16. [Testing the application](16-testing.md): use cases as plain calls, routes and their case functions given replies, timing over HTTP
+16. [Testing the application](16-testing.md): a whole route with its jobs, use cases played, routes given a reply, timing over HTTP
 17. [Embedded Linux](17-embedded-linux.md): one worker and small limits on a board
 
 ## Where to go next

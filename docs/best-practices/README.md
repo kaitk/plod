@@ -45,7 +45,8 @@ when it applies and when your application is the exception.
    load, lanes of several threads, and sizing the admissions and boxes of lanes every
    worker asks.
 7. [State](state.md): where data lives, by what it is.
-8. [Testing](testing.md): small tests per domain, and scenarios over HTTP.
+8. [Testing](testing.md): which test to write for what, a whole route tested with its
+   data, and scenarios over HTTP.
 
 Every page draws its examples from one time-tracking API.
 [Layout by domain](layout.md) describes its domains, routes, and data. Each page quotes a

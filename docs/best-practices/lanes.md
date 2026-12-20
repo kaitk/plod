@@ -421,8 +421,9 @@ fn ::resume(u: Writes.AuthSession, cx) { cx.json(201, cx.answer<auth::Session>()
 
 </details>
 
-A test plays a job through its `run` with `plod::play`, without a thread
-([Testing](testing.md)), and calls a rule as a plain function. When a domain's
+A test sends the whole route a request, and runs the job it sends through its `run`,
+without a thread ([Testing](testing.md#85-a-route-that-asks-a-lane-is-tested-whole)). It
+calls a rule as a plain function. When a domain's
 `routes.goose` grows too long, it splits by operation
 ([When a domain grows](layout.md#23-when-a-domain-grows)).
 

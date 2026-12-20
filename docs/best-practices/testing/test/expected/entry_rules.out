@@ -1,3 +1,5 @@
+a member: Error.None
+a member of another project: Error.NotAMember
 an hour, ended: Error.None
 ending at now: Error.None
 ending before it starts: Error.EndsBeforeStart

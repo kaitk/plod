@@ -3,6 +3,7 @@
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../../../../";
+import plod.response;
 import app from "../../";
 import expect from "../";
 
@@ -13,13 +14,13 @@ fn main() {
     var a = App { projects: projects, writer: plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write } };
     fn answer(text: const u8[:]) -> u8[>..] {
         let out = plod::serve_one(text, a, St { .. }) { cx => handle(cx); };
-        return expect::shown(out);
+        return plod::response(out).shown();
     }
 
-    print("create: ", answer(expect::request("POST", "/projects", "name=goose")));
-    print("create with no name: ", answer(expect::request("POST", "/projects", "other=goose")));
-    print("create with an empty name: ", answer(expect::request("POST", "/projects", "name=")));
-    print("archive: ", answer(expect::request("POST", "/projects/1/archive")));
-    print("archive again: ", answer(expect::request("POST", "/projects/1/archive")));
-    print("archive another: ", answer(expect::request("POST", "/projects/9/archive")));
+    print("create: ", answer(expect::post("/projects", "name=goose")));
+    print("create with no name: ", answer(expect::post("/projects", "other=goose")));
+    print("create with an empty name: ", answer(expect::post("/projects", "name=")));
+    print("archive: ", answer(expect::post("/projects/1/archive", "")));
+    print("archive again: ", answer(expect::post("/projects/1/archive", "")));
+    print("archive another: ", answer(expect::post("/projects/9/archive", "")));
 }

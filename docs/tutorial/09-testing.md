@@ -7,20 +7,43 @@ way, through the same code the server runs.
 ## One request, in process
 
 `plod::serve_one(text, app) { cx => ... }` takes the bytes of one request, answers it
-through the block as `plod::serve` would, and returns the response bytes. Nor does the test
-need goose-http's types, and it runs in-process through TinyCC with `goose test.goose`. From [`05-schema/test.goose`](05-schema/test.goose):
+through the block as `plod::serve` would, and returns the response's bytes.
+`plod::request(method, target, fields, body)` writes the request, and `plod::response`
+reads the answer. From [`05-schema/test.goose`](05-schema/test.goose):
 
 ```rust
+    // The answer to a request, as its status and body.
     fn answer(text: const u8[:]) -> u8[>..] {
-        return plod::serve_one(text, state) { cx => api::dispatch(cx) };
+        let out = plod::serve_one(text, state) { cx => api::dispatch(cx) };
+        return plod::response(out).shown();
     }
+    fn create(fields: const u8[:], body: const u8[:]) -> u8[>..] {
+        return answer(plod::request("POST", "/v1/projects", str("Content-Type: application/json\r\n", fields), body));
+    }
+
     let auth = "Authorization: Bearer secret\r\n";
-    expect(body_of(answer(post("", "{\"name\": \"goose\"}"))), "{\"error\":\"unauthenticated\"}");
-    expect(body_of(answer(post(auth, "{\"name\": \"goose\"}"))), "{\"id\":1,\"name\":\"goose\",\"owner\":\"ada\"}");
+    expect(create("", "{\"name\": \"goose\"}"), "401 {\"error\":\"unauthenticated\"}");
+    expect(create(auth, "{\"name\": \"goose\"}"), "201 {\"id\":1,\"name\":\"goose\",\"owner\":\"ada\"}");
+    expect(answer(plod::request("GET", "/v1/projects/1")), "200 {\"id\":1,\"name\":\"goose\",\"owner\":\"ada\"}");
 ```
 
-The answer is the complete response, so a test can compare the status line and headers
-too. It has no `Date` or `Server` header. `serve_one` behaves like the server:
+`expect`, a function of the test's own, compares two strings and stops at a difference.
+`goose test.goose` runs the test through the compiler's TinyCC.
+
+Each request's fields are whole lines, each ending in `\r\n`, and `plod::request` adds the
+body's `Content-Length`. `plod::response` is in a module of its own, which the test
+imports with `import plod.response;`. `shown` gives the response's status and body as one
+string. `status` and `body` hold each alone, and `header` finds a header, in any case:
+
+```rust
+    let project = plod::response(out);
+    let kind, found = project.header("Content-Type");
+    assert(found);
+    expect(kind, "application/json");
+```
+
+`serve_one` behaves like the server, except that its answer has no `Date` or `Server`
+header:
 
 - The block runs inside `plod::route`, so it can call `plod::fail`.
 - A body that doesn't fit alongside its head in the 8 KB read buffer arrives in pieces.
@@ -38,8 +61,8 @@ too. It has no `Date` or `Server` header. `serve_one` behaves like the server:
 ```rust
     // A body past the 8 KB read buffer, gathered as the server gathers it, and
     // one past the route's 16 KB x-body-limit.
-    expect(body_of(answer(post(auth, padded(10000)))), "{\"id\":2,\"name\":\"swan\",\"owner\":\"ada\"}");
-    expect(body_of(answer(post(auth, padded(20000)))), "{\"error\":\"payload_too_large\"}");
+    expect(create(auth, padded(10000)), "201 {\"id\":2,\"name\":\"swan\",\"owner\":\"ada\"}");
+    expect(create(auth, padded(20000)), "413 {\"error\":\"payload_too_large\"}");
 ```
 
 The test imports `api_gen.goose` and `app.goose`, just as `main.goose` does, so it can't

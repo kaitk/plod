@@ -1,0 +1,16 @@
+PUT /echo HTTP/1.1
+X-User: 1
+Accept: */*
+Content-Length: 10
+
+häälekas
+echo: 200 10 bytes: häälekas
+GET /text HTTP/1.1
+
+end
+text: 200 hello; text/plain; charset=utf-8 true; "" false
+empty: 204, 0 bytes
+HEAD: 200, 0 bytes, Content-Length 5
+chunked: 200 one two three
+to the close: 200 one two three
+its own: HTTP/1.1 200 OK

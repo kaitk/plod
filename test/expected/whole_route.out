@@ -1,0 +1,13 @@
+PUT /projects/7/name?by=1: 200 {"id":7,"by":1,"name":"gander"}; Table { "gander", 1, 0 }
+PUT /projects/7/name?by=3: 403 {"error":"not_a_member"}; Table { "gander", 2, 0 }
+PUT /projects/7/name: 400 {"error":"invalid_parameter","detail":"by: required"}; Table { "gander", 2, 0 }
+POST /sign-in: 200 {"id":6,"by":0,"name":"secret"}; Table { "secret", 3, 1 }
+GET /silent: 500 {"error":"no_reply"}; Table { "secret", 3, 1 }
+GET /pause: 500; Table { "secret", 3, 1 }
+  the owned wait: closed true
+GET /own: 500; Table { "secret", 3, 1 }
+GET /early: 202 on its way; Table { "secret", 3, 1 }
+PUT /projects/7/name?by=1: 503 {"error":"unavailable"}; Table { "secret", 3, 1 }
+in the box: 2
+PUT /projects/7/name?by=1: 200 {"id":7,"by":1,"name":"gosling"}; Table { "gosling", 4, 1 }
+in the box: 0

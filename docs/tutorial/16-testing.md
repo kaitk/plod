@@ -1,59 +1,26 @@
 # 16. Testing the application
 
-Part two's application is tested in two ways, as part one's is
-([Testing without sockets](09-testing.md)): in-process through TinyCC, with no
-socket or thread, and against the running server over HTTP. Each covers what the
-other can't:
+Part two's application is tested as part one's is
+([Testing without sockets](09-testing.md)): in-process, with no socket or thread, and
+against the running server over HTTP. Choose the test by what it has to cover:
 
-| What | Without sockets | Over HTTP |
-|---|---|---|
-| A use case's rules, its transaction | `plod::play`, through the lane's `run` | Through its route |
-| A route's checks before it asks, a route that doesn't wait | `plod::serve_one` | Yes |
-| The job a route sends | `serve_one`, with a box of the test's own | Through the reply |
-| 503 for a full box | `serve_one`, with that box full | Yes |
-| A case function's answer to a reply, a reply in pieces, two lanes in turn | `serve_one`, given each reply | Yes |
-| 504 for a wait that ends | `serve_one`, given the timeout | Yes, with timing |
-| A reply that comes late, a client that has gone, the lane's thread at work | No | Yes, with timing |
+| Test | Covers |
+|---|---|
+| [A whole route](#a-whole-route), with its jobs, through `plod::serve_one` | The checks before the ask, the job's fields, the data after the job, and the answer |
+| [A use case, played](#the-use-cases-played) with `lane.play` | Each rule of the job and its transaction, without a request |
+| [A route given a reply](#the-case-functions-given-a-reply), a `plod::Wake` | 504 for a wait that ends, 503 for a full box, and a reply that `run` doesn't give in the test |
+| [The running server](#the-running-server), over HTTP | The lane's thread at work, a reply that comes late, and a client that has gone |
 
-`serve_one` runs a route up to its `plod::ask`. Given the reply the lane would send, it
-calls the handler again with it, as `plod::serve` does, so the case function answers.
-The test plays the lane: no thread runs, and nothing waits. Test each case function
-this way, one reply per answer it gives. Test over HTTP what needs real threads and
-time: that the lane replies at all, a reply after the route's wait has ended, and a
-client that goes while its job waits.
+Best practices' [Testing](../best-practices/testing.md) lays out an application's tests by
+domain, each with a golden file.
 
-Best practices' [Testing](../best-practices/testing.md) lays out the tests by domain
-and by scenario.
-
-## The use cases, played
-
-A lane's job is a `run` case function that takes the job, the lane's state, and `a`,
-where its reply goes. `lane.play(job) { u, a => run(u, c, a); }` runs a job as
-the lane's thread runs it, with no thread or mail, and returns what it replied: an
-answer, or the refusal a `plod::fail` sends. The test plays it on a connection of its
-own, from the [`db`](db/db.goose) package with no delay per statement. From
-[`11-waiting/test.goose`](11-waiting/test.goose), after the job that assigns task 3,
-which [Work that waits](11-waiting.md#one-job-per-route) shows:
-
-```rust
-    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 3, assignee: 2 }) { u, a => run(u, c, a); },
-           "403 not_a_member");
-    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
-           "409 assignee_not_a_member");
-    assert(assignee(c, 4) == 0);
-```
-
-`expect` reads the refusal's status and code with `plod::refusal`. The last line checks
-that the refused assignment rolled back: task 4 has no assignee. This is where a use
-case's rules are tested, each in microseconds, without a request.
-
-## The routes, up to their ask
+## A whole route
 
 The routes and their case functions are in [`app.goose`](11-waiting/app.goose), separate
-from `main`, so the test can import them as `main.goose` does. The worker state
-holds the lane, and the test gives it `plod::lane_of<DbJob>(box, Use.Db)`, a lane of
-one box of its own, with no thread. A box needs no thread to open, send to, or take
-from ([mail between threads](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#mail-between-threads)):
+from `main`, so the test can import them as `main.goose` does. The test stands in for the
+database lane's thread. It opens a connection of its own, from the [`db`](db/db.goose)
+package with no delay per statement, and a box, and makes a lane of that box with
+`plod::lane_of`. From [`11-waiting/test.goose`](11-waiting/test.goose):
 
 ```rust
     // A lane of one box of the test's own and no thread: nothing takes from
@@ -63,81 +30,86 @@ from ([mail between threads](https://github.com/kaitk/goose-http/blob/main/docs/
     var c = db::open(0);
     var app = App { conn: c, db: plod::lane_of<DbJob>(box, Use.Db) };
     ...
-    fn answer(text: const u8[:], wakes: const plod::Wake[:] = []) -> u8[>..] {
-        return plod::serve_one(text, app, St { .. }, wakes, handle, resume);
+    fn answer(text: const u8[:]) -> u8[>..] {
+        let out = plod::serve_one(text, app, St { .. }, handle, resume) { p =>
+            app.db.play_sent(p) { u, a => run(u, c, a); };
+        };
+        return plod::response(out).shown();
     }
 ```
 
-`handle` and `resume` are the ones `main.goose`'s worker gives `plod::serve`. The request state,
-`St { .. }`, is what `plod::ask` keeps the lane's mark in, and `wakes` holds the
-replies the [next section](#the-case-functions-given-a-reply) gives.
-A route that doesn't wait gives a complete answer, as does one that fails before it asks:
+`handle` and `resume` are the ones `main.goose`'s worker gives `plod::serve`. When the
+route waits on its `plod::ask`, `serve_one` calls the block. `play_sent` takes the job from
+the lane's box, runs it through the lane's `run`, and gives the route its reply, which
+`resume` then answers. One call therefore tests the request's path, query, and header on
+their way into the job, the job's work, and the answer. The test also checks the data:
 
 ```rust
-    expect(body_of(answer(get("/v1/in-place/projects/1"))), "{\"id\":1,\"name\":\"goose\",\"owner\":1}");
-    expect(body_of(answer(put("/v1/projects/1/tasks/4/assignee?user=2", ""))),
-           "{\"error\":\"invalid_parameter\",\"detail\":\"X-User: required\"}");
+    let assign = "/v1/projects/1/tasks/4/assignee?user=2";
+    expect(answer(plod::request("PUT", assign)), "400 {\"error\":\"invalid_parameter\",\"detail\":\"X-User: required\"}");
+    expect(answer(plod::request("PUT", assign, "X-User: 3\r\n")), "403 {\"error\":\"not_a_member\"}");
+    assert(assignee(c, 4) == 0);
+    expect(answer(plod::request("PUT", assign, "X-User: 1\r\n")), "200 {\"task\":4,\"assignee\":2}");
+    assert(assignee(c, 4) == 2);
 ```
 
-A route that asks sends its job to the box, and the handler returns without an answer.
-Without a reply, `serve_one` answers 500, as it does for any block that writes no answer.
-The test checks the job instead: it takes the job from the box, and runs it with
-`plod::lane_job` through the lane's `run`, as the lane's thread does:
+The first request fails before it asks, so no job runs. User 3's job is refused and rolled
+back: task 4 still has no assignee. User 1's commits.
+
+A route that waits on two lanes in turn needs a `play_sent` for each lane in the block. A
+job that none of them takes ends the test with a message.
+
+A reply larger than a slot in the worker's box, `Config.mail_size` bytes, comes in
+pieces. Pass the program's `http::Config` as the `cfg` before `handle`,
+`plod::serve_one(text, app, fresh, cfg, handle, resume)`, to split replies as the server
+does. A small `mail_size` tests how a route relays a long reply, and the limit its
+`plod::ask` sets on a collected one
+([Two lanes, or a reply in pieces](12-two-lanes.md)).
+
+## The use cases, played
+
+`lane.play(job) { u, a => run(u, c, a); }` runs a job as the lane's thread runs it, and
+returns what it replied: an answer, or the refusal a `plod::fail` sends. Use it for the
+cases of a use case's rules that don't need a request each, after the one that
+[Work that waits](11-waiting.md#one-job-per-route) shows:
 
 ```rust
-    let user1 = "X-User: 1\r\n";
-    expect(answer(put("/v1/projects/1/tasks/4/assignee?user=2", user1)),
-           "HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
-    let n = http::mail_take(box) { key, tag, bytes =>
-        plod::lane_job(plod::Jobs<DbJob> { .. }, bytes) { u, a => run(u, c, a); };
-    };
-    assert(n == 1 && assignee(c, 4) == 2);
+    expect(app.db.play(DbJob.Assign { project: 1, task: 2, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
+           "409 assignee_not_a_member");
+    assert(assignee(c, 2) == 0);
 ```
 
-That covers the request's path parameters, header, and query on their way into the
-job. The box has two slots, so two asks fill it, and the next route gets the 503 that
-[Limits](13-limits.md#503-for-a-full-box) shows, without a socket:
-
-```rust
-    answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1));
-    answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1));
-    expect(body_of(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1))), "{\"error\":\"unavailable\"}");
-```
+This `expect` reads the refusal's status and code with `plod::refusal`.
 
 ## The case functions, given a reply
 
-A `plod::Wake` is what the lane would send back: `data`, a reply's bytes, with its
-`tag`, or `timeout: true` for a wait that ends without one. `plod::play` makes the
-reply, and `plod::wake` the `Wake` that gives it. Here the test plays the lane with a
-block of its own in place of `run`, which replies what the lane could, with no
-database. `serve_one` takes the wakes in order, one for each `plod::ask` the route
-makes, so a route that waits on two lanes in turn gets two:
+Some of what a route answers can't come from the lane's `run` in a test: a wait that ends
+without a reply, or a failure that the test's database never has. For these, give
+`serve_one` a `plod::Wake` for each wait, in order, in place of the block:
 
 ```rust
-    let done = app.db.play(DbJob.Assign { project: 1, task: 5, user: 1, assignee: 2 }) { u, a =>
-        a.reply_value(Assigned { task: 5, assignee: 2 });
-    };
-    expect(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [done.wake()]),
-           "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 23\r\n\r\n{\"task\":5,\"assignee\":2}");
-    let missing = app.db.play(DbJob.Assign { project: 1, task: 9, user: 1, assignee: 2 }) { u, a =>
-        a.fail(404, "task_not_found");
-    };
-    expect(body_of(answer(put("/v1/projects/1/tasks/9/assignee?user=2", user1), [missing.wake()])),
-           "{\"error\":\"task_not_found\"}");
-    assert(http::mail_take(box) { key, tag, bytes => } == 2);
-    expect(body_of(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [plod::Wake { timeout: true }])),
-           "{\"error\":\"timeout\"}");
+    fn given(wakes: const plod::Wake[:]) -> u8[>..] {
+        let text = plod::request("PUT", assign, "X-User: 1\r\n");
+        return plod::response(plod::serve_one(text, app, St { .. }, wakes, handle, resume)).shown();
+    }
+
+    expect(given([plod::Wake { timeout: true }]), "504 {\"error\":\"timeout\"}");
+    let job = DbJob.Assign { project: 1, task: 4, user: 1, assignee: 2 };
+    let down = app.db.play(job) { u, a => a.fail(503, "database_down"); };
+    expect(given([down.wake()]), "503 {\"error\":\"database_down\"}");
 ```
 
-The reply carries the job it was played for, which the route's `resume` dispatches on,
-as the lane's own reply does. The refusal fails the route before its `resume` runs.
-Each route still sends its job, so the test empties the box before its two slots fill.
+`lane.play` with a block of the test's own makes the reply, and `wake` the `Wake` that
+gives it. A reply carries its job back, and `resume` dispatches on it, so play the job that
+the route sends.
 
-A reply larger than a slot in the worker's box, `Config.mail_size` bytes, comes in
-pieces. Pass the program's `http::Config` as `serve_one`'s `cfg` to split a reply as
-the server does: `plod::relay` sends the pieces of a `plod::reply` on as chunks, and
-the pieces of a `plod::reply_value` are collected for `plod::answer`, within the
-reply limit `plod::ask` promises from the gather budget, which `http::gather_budget` sets. A small `mail_size` tests both.
+The route still sends its job, which nothing runs. The two jobs above fill the box's two
+slots, and the next route gets the 503 that [Limits](13-limits.md#503-for-a-full-box)
+shows:
+
+```rust
+    expect(answer(plod::request("GET", "/v1/projects/1")), "503 {\"error\":\"unavailable\"}");
+```
 
 `scripts/test.sh` runs every `test.goose` under `docs/tutorial/`; to run one on its own, use
 `goose docs/tutorial/11-waiting/test.goose`.

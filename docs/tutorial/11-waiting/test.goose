@@ -1,12 +1,12 @@
 // docs/tutorial/11-waiting.md and 16-testing.md: the database lane's jobs,
-// played without a thread, and the routes and their resume case functions,
-// answered without a socket or threads. scripts/test.sh runs it through
-// TinyCC:
+// played without a thread, and the routes with their jobs, answered without a
+// socket or threads. scripts/test.sh runs it through TinyCC:
 //
 //   goose docs/tutorial/11-waiting/test.goose
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../../";
+import plod.response;
 import db from "../db/";
 import .database;
 import .app;
@@ -27,14 +27,6 @@ fn assignee(c: db::Conn&, task: i64) -> i64 {
     return ts[task - 1].assignee;
 }
 
-fn body_of(out: const u8[:]) -> const u8[:] { out[find(out, "\r\n\r\n") + 4..] }
-
-fn get(target: const u8[:]) -> u8[>..] { str("GET ", target, " HTTP/1.1\r\n\r\n") }
-
-fn put(target: const u8[:], fields: const u8[:]) -> u8[>..] {
-    str("PUT ", target, " HTTP/1.1\r\n", fields, "\r\n")
-}
-
 fn main() {
     // A lane of one box of the test's own and no thread: nothing takes from
     // it but the test.
@@ -47,55 +39,44 @@ fn main() {
     expect(app.db.play(DbJob.Assign { project: 1, task: 3, user: 1, assignee: 2 }) { u, a => run(u, c, a); },
            "answered");
     assert(assignee(c, 3) == 2);
-    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 3, assignee: 2 }) { u, a => run(u, c, a); },
-           "403 not_a_member");
-    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
+    expect(app.db.play(DbJob.Assign { project: 1, task: 2, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
            "409 assignee_not_a_member");
-    assert(assignee(c, 4) == 0);
+    assert(assignee(c, 2) == 0);
 
-    // The routes, through the handle and resume main.goose's worker gives plod::serve.
-    fn answer(text: const u8[:], wakes: const plod::Wake[:] = []) -> u8[>..] {
-        return plod::serve_one(text, app, St { .. }, wakes, handle, resume);
+    // The whole route: the job it sends runs on the test's connection, and
+    // its reply comes back to the route.
+    fn answer(text: const u8[:]) -> u8[>..] {
+        let out = plod::serve_one(text, app, St { .. }, handle, resume) { p =>
+            app.db.play_sent(p) { u, a => run(u, c, a); };
+        };
+        return plod::response(out).shown();
     }
 
-    // A route that doesn't wait is answered whole, and one that waits is
-    // answered whole when it fails before its ask.
-    expect(body_of(answer(get("/v1/in-place/projects/1"))), "{\"id\":1,\"name\":\"goose\",\"owner\":1}");
-    expect(body_of(answer(put("/v1/projects/1/tasks/4/assignee?user=2", ""))),
-           "{\"error\":\"invalid_parameter\",\"detail\":\"X-User: required\"}");
+    let assign = "/v1/projects/1/tasks/4/assignee?user=2";
+    expect(answer(plod::request("PUT", assign)), "400 {\"error\":\"invalid_parameter\",\"detail\":\"X-User: required\"}");
+    expect(answer(plod::request("PUT", assign, "X-User: 3\r\n")), "403 {\"error\":\"not_a_member\"}");
+    assert(assignee(c, 4) == 0);
+    expect(answer(plod::request("PUT", assign, "X-User: 1\r\n")), "200 {\"task\":4,\"assignee\":2}");
+    assert(assignee(c, 4) == 2);
 
-    // A route that asks sends its job to the box. No loop brings a reply
-    // back, so the answer is the 500 of a block that wrote none; the job is
-    // what the test checks, run here by the lane's own case function.
-    let user1 = "X-User: 1\r\n";
-    expect(answer(put("/v1/projects/1/tasks/4/assignee?user=2", user1)),
-           "HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
-    let n = http::mail_take(box) { key, tag, bytes =>
-        plod::lane_job(plod::Jobs<DbJob> { .. }, bytes) { u, a => run(u, c, a); };
-    };
-    assert(n == 1 && assignee(c, 4) == 2);
+    expect(answer(plod::request("GET", "/v1/projects/9")), "404 {\"error\":\"project_not_found\"}");
+    // A route that doesn't wait.
+    expect(answer(plod::request("GET", "/v1/in-place/projects/1")), "200 {\"id\":1,\"name\":\"goose\",\"owner\":1}");
 
-    // The resume case functions, given the replies the lane would send:
-    // played by a block of the test's own, which needs no database. Each
-    // route still sends its job, so the test empties the box after them.
-    let done = app.db.play(DbJob.Assign { project: 1, task: 5, user: 1, assignee: 2 }) { u, a =>
-        a.reply_value(Assigned { task: 5, assignee: 2 });
-    };
-    expect(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [done.wake()]),
-           "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 23\r\n\r\n{\"task\":5,\"assignee\":2}");
-    let missing = app.db.play(DbJob.Assign { project: 1, task: 9, user: 1, assignee: 2 }) { u, a =>
-        a.fail(404, "task_not_found");
-    };
-    expect(body_of(answer(put("/v1/projects/1/tasks/9/assignee?user=2", user1), [missing.wake()])),
-           "{\"error\":\"task_not_found\"}");
-    assert(http::mail_take(box) { key, tag, bytes => } == 2);
-    expect(body_of(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [plod::Wake { timeout: true }])),
-           "{\"error\":\"timeout\"}");
-    assert(http::mail_take(box) { key, tag, bytes => } == 1);
+    // What run can't show here, given by the test: no reply in time, and a
+    // refusal the test's database never gives.
+    fn given(wakes: const plod::Wake[:]) -> u8[>..] {
+        let text = plod::request("PUT", assign, "X-User: 1\r\n");
+        return plod::response(plod::serve_one(text, app, St { .. }, wakes, handle, resume)).shown();
+    }
 
-    // Two jobs fill the box's two slots, and the next route finds it full.
-    answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1));
-    answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1));
-    expect(body_of(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1))), "{\"error\":\"unavailable\"}");
+    expect(given([plod::Wake { timeout: true }]), "504 {\"error\":\"timeout\"}");
+    let job = DbJob.Assign { project: 1, task: 4, user: 1, assignee: 2 };
+    let down = app.db.play(job) { u, a => a.fail(503, "database_down"); };
+    expect(given([down.wake()]), "503 {\"error\":\"database_down\"}");
+
+    // Nothing ran those two jobs: they fill the box's two slots, and the next
+    // route finds it full.
+    expect(answer(plod::request("GET", "/v1/projects/1")), "503 {\"error\":\"unavailable\"}");
     print("11-waiting: ok");
 }

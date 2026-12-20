@@ -73,8 +73,10 @@ pass their tests on arm64 Linux. It provides:
   another ([reference](docs/reference.md#71-grpc)).
 - **OpenAPI 3.1 in**: types, readers, writers, and a router
   ([generator](docs/generator.md)).
-- **Testing** with `plod::serve_one`, without a socket
-  ([reference](docs/reference.md#6-testing)).
+- **Testing** a whole route with `plod::serve_one`, the jobs it sends to a lane
+  included, without a socket or a thread
+  ([best practices](docs/best-practices/testing.md),
+  [reference](docs/reference.md#6-testing)).
 
 Planned:
 

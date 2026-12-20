@@ -21,6 +21,8 @@ sse.goose         Server-Sent Events over begin, send, and pause
 cookies.goose     outgoing cookies through goose-http's cookie writer
 middleware.goose  CORS, bearer, timed, and scope
 waiting.goose     lanes of jobs: ask one, run its jobs, and resume with its reply
+testing.goose     serve_one, play, play_sent, and request, for tests without a socket
+response.goose    plod::response, what serve_one returned, read: a module plod doesn't import
 compression.goose plod::compressed, a module plod doesn't import (goose-compress)
 websocket.goose   plod::ws_upgrade and ws_read, a module plod doesn't import (goose-hash)
 jwt.goose         plod::jwt_bearer, jwt_verify, and jwt_sign, a module plod doesn't import (goose-hash)

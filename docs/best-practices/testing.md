@@ -1,18 +1,26 @@
 # 8. Testing
 
-An application's tests follow Goose's own convention
-([Tests](../decisions.md#tests)), and they're laid out by domain, as the code is. Most
-are small programs: each calls one domain's code, with no socket or thread, and prints
-what it checks for a golden file to compare. A few run the whole server over HTTP. One
-small runner, kept in the application itself, runs both kinds.
+Choose the test by what it has to show:
+
+| To show | Write | Section |
+|---|---|---|
+| Each case of a domain's logic | A plain call of the rule | [8.3](#83-rules-are-tested-as-plain-calls) |
+| What a request does: who may send it, the job it sends, the data after it, and the answer | The whole route, through `plod::serve_one` | [8.4](#84-routes-are-tested-through-plodserve_one), [8.5](#85-a-route-that-asks-a-lane-is-tested-whole) |
+| That wrong code doesn't compile | A fixture | [8.6](#86-what-must-not-compile-is-a-fixture) |
+| Threads, timing, and several domains in turn | A scenario over HTTP | [8.7](#87-a-test-that-needs-the-running-server-is-a-scenario) |
+
+Write a plain call for every case of a rule, a route test for what the route adds to its
+rules, and only a few scenarios. All but the scenarios run without a socket or a thread.
 
 The code on this page is from [`testing/`](testing/), a slice of the time-tracking API
-with two domains, `projects` and `entries`, and their tests:
+with two domains, `projects` and `entries`. Its tests are laid out by domain, as the code
+is:
 
 ```text
 testing/
   main.goose              the writer lane, the worker, and main
   app.goose               App, St, Use, the writer's jobs, and the routes
+  middleware.goose        who sent a request
   projects/  entries/     the domains
   test/
     run_tests.py          the runner
@@ -34,24 +42,30 @@ it imports ([Layout by domain](layout.md#27-the-programs-types-are-in-appgoose))
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../../../../";
+import plod.response;
 import app from "../../";
 import expect from "../";
 ```
 
 Being a root file, a test declares goose-http and Plod itself, at the same
-releases as `main.goose`. `expect` is `test/expect.goose`: the helpers every test
-shares, in one module rather than a copy in each test.
+releases as `main.goose`. `expect` is `test/expect.goose`: the helpers this application's
+tests share, in one module rather than a copy in each test.
 
 ## 8.2 A folder per domain, a golden file per test
 
-Put each domain's tests in `test/<domain>/`, such as `test/projects/`. Each test prints
-what it checks, and the runner compares that with `test/expected/<name>.out`. Name each
-test for its domain too, as in `project_rules.goose`, because the golden files all
-share one folder.
+Put each domain's tests in `test/<domain>/`, such as `test/projects/`. Each test is a
+program that prints what it checks, and the runner compares that with
+`test/expected/<name>.out`. Name each test for its domain too, as in
+`project_rules.goose`, because the golden files all share one folder.
 
 A golden file shows every answer at once, so a reviewer sees what changed in behavior
 without reading the test's code. When one fails, the runner prints the difference and
 goes on, so one broken rule doesn't hide the rest.
+
+Each test program builds its own state, so tests run in parallel and none sees another's
+data. A test of an application that uses SQLite opens a `:memory:` database of its own,
+and gives that one connection to both the worker's state and the lane's, because each
+connection to `:memory:` is a separate, empty database.
 
 ## 8.3 Rules are tested as plain calls
 
@@ -61,16 +75,10 @@ time takes `now`, so the test passes a fixed one and gets the same answers on ev
 run. From [`testing/test/entries/entry_rules.goose`](testing/test/entries/entry_rules.goose):
 
 ```rust
-fn main() {
-    fn tried(started: i64, stopped: i64) -> entries::Error {
-        let e, err = entries::new_entry(entries::CreateInput { project: 1, started: started, stopped: stopped }, 1, NOW);
-        return err;
-    }
     print("an hour, ended: ", tried(NOW - 7200, NOW - 3600));
     print("ending at now: ", tried(NOW - 3600, NOW));
     print("ending before it starts: ", tried(NOW - 3600, NOW - 7200));
     print("ending in the future: ", tried(NOW - 3600, NOW + 1));
-}
 ```
 
 ```text
@@ -80,25 +88,25 @@ ending before it starts: Error.EndsBeforeStart
 ending in the future: Error.InFuture
 ```
 
-This is where each case of the domain's logic is tested, in microseconds, which leaves
-a route's test only what the route adds.
+Each call takes microseconds, so test every case of the domain's logic here.
 
 ## 8.4 Routes are tested through `plod::serve_one`
 
 `plod::serve_one` takes one request's bytes and returns the response's, through the
-same code `plod::serve` runs, with no socket or thread
+same code `plod::serve` runs
 ([Testing without sockets](../tutorial/09-testing.md)). The test builds the worker state
-as `main.goose`'s worker does, and gives each request to the program's `handle`:
+as `main.goose`'s worker does, and gives each request to the program's `handle`.
+`plod::response`, in the module `plod.response`, reads the answer, and `shown` gives its
+status and body for the golden file:
 
 ```rust
-    var a = App { projects: projects, writer: plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write } };
     fn answer(text: const u8[:]) -> u8[>..] {
         let out = plod::serve_one(text, a, St { .. }) { cx => handle(cx); };
-        return expect::shown(out);
+        return plod::response(out).shown();
     }
 
-    print("create: ", answer(expect::request("POST", "/projects", "name=goose")));
-    print("create with no name: ", answer(expect::request("POST", "/projects", "other=goose")));
+    print("create: ", answer(expect::post("/projects", "name=goose")));
+    print("create with no name: ", answer(expect::post("/projects", "other=goose")));
 ```
 
 ```text
@@ -110,53 +118,109 @@ archive again: 409 {"error":"project_already_archived"}
 archive another: 404 {"error":"project_not_found"}
 ```
 
-That covers what the route adds to its rules: the extractors' 400s, the status and code
-`check` gives each refusal, and the JSON it writes. A stack or a middleware is tested
-the same way: give `serve_one` a request without a token, and the answer is the 401.
+`plod::request` writes a request's bytes. What this application's requests have in
+common, a form and a user's token, is its own helper, in
+[`testing/test/expect.goose`](testing/test/expect.goose):
 
-## 8.5 A route that asks a lane is given its replies
+```rust
+// A POST of a form, from the user token signs in, or from no one for "".
+fn post(target: const u8[:], form: const u8[:], token: const u8[:] = "") -> u8[>..] {
+    var fields = str("Content-Type: application/x-www-form-urlencoded\r\n");
+    if token.len > 0 { format(fields, "Authorization: Bearer ", token, "\r\n"); }
+    return plod::request("POST", target, fields, form);
+}
+```
 
-The test plays the lane. It gives the worker state a lane of one box of its own,
-`plod::lane_of<Writes>(box, Use.Write)`, with no thread, and nothing takes from that
-box but the test, so nothing waits. It reads the job the route sent with
-`plod::lane_job`, as the lane's thread does, given a `plod::Jobs<Writes>` of its own,
-which says the lane's enum. From
+## 8.5 A route that asks a lane is tested whole
+
+Creating an entry asks the writer lane. Its test sends a request, runs the job that the
+route sent, and checks both the answer and the writer's data. The test stands in for the
+lane's thread: it owns a lane of one box, made with `plod::lane_of`, and a `Writer` of
+its own. From
 [`testing/test/entries/entry_routes.goose`](testing/test/entries/entry_routes.goose):
 
 ```rust
-    // The job the route sends, read as the lane reads it.
-    answer(expect::request("POST", "/entries", FORM));
-    http::mail_take(box) { key, tag, bytes =>
-        plod::lane_job(plod::Jobs<Writes> { .. }, bytes) { u, a => print("the job: ", u); };
-    };
+    // The writer lane without its thread: one box of two slots.
+    let box, e = http::mail_open(2, 256);
+    http::exit_on_error(e);
+    var projects: projects::Project[>..] = [];
+    var a = App { projects: projects, writer: plod::lane_of<Writes>(box, Use.Write) };
+    // What the writer's thread owns, here the test's own.
+    var all: entries::Entry[>..] = [];
+    let members = [entries::Member { project: 1, user: 1 }];
+    var w = Writer { entries: all, members: members };
 ```
 
-`plod::play` runs a job through the writer's own `run`, on a `Writer` of the test's,
-and returns its reply, which goes to `serve_one` as a `plod::Wake`, and the `resume`
-answers it. A refusal fails the route as the lane's would. A `Wake` with
-`timeout: true` stands for a lane that didn't reply in time, and two jobs left in the
-box's two slots leave the next route a full box:
+`serve_one` takes the program's `handle` and `resume`, as `plod::serve` does, and a block
+that it calls when the route waits. `play_sent` runs the job through the lane's own `run`
+and gives the route its reply:
 
 ```rust
-    let future = entries::CreateInput { project: 1, started: 1767250800, stopped: 4102444800 };
-    let late = a.writer.play(Writes.EntryCreate { input: future }) { u, a => run(u, w, a); };
-    print("refused: ", answer(expect::request("POST", "/entries", FORM), [late.wake()]));
-    empty_box();
-    print("no reply in time: ", answer(expect::request("POST", "/entries", FORM), [plod::Wake { timeout: true }]));
+    // Posts form as the user token signs in, and prints the answer and how
+    // many entries there are after it.
+    fn create(what: const u8[:], token: const u8[:], form: const u8[:]) {
+        let out = plod::serve_one(expect::post("/entries", form, token), a, St { .. }, handle, resume) { p =>
+            a.writer.play_sent(p) { u, a => run(u, w, a); };
+        };
+        print(what, ": ", plod::response(out).shown(), ", entries: ", w.entries.len);
+    }
+```
+
+Send the same request as each kind of user, and then the requests that the route or a
+rule refuses:
+
+```rust
+    // The same request from each kind of user.
+    create("signed out", "", HOUR);
+    create("unknown token", "eve", HOUR);
+    create("not a member", "grace", HOUR);
+    create("a member", "ada", HOUR);
+
+    // One the route refuses before it asks, and one the writer's rule does.
+    create("no project", "ada", "started=1767250800&stopped=1767254400");
+    create("in the future", "ada", "project=1&started=1767250800&stopped=4102444800");
+```
+
+The golden file then reads as a table of who may do what. The count after each answer
+shows that only the member's request wrote an entry, and that a refused one left the data
+as it was:
+
+```text
+signed out: 401 {"error":"unauthenticated"}, entries: 0
+unknown token: 401 {"error":"invalid_token"}, entries: 0
+not a member: 403 {"error":"not_a_member"}, entries: 0
+a member: 201 {"id":1,"project":1,"user":1,"started":1767250800,"stopped":1767254400}, entries: 1
+no project: 400 {"error":"invalid_parameter","detail":"project: required"}, entries: 1
+in the future: 422 {"error":"entry_in_future"}, entries: 1
+```
+
+For a route that asks several lanes in turn, call `play_sent` for each of them in the
+block.
+
+The lane's `run` can't show a reply that doesn't come in time, or a full box. For the
+first, give `serve_one` a `plod::Wake` in place of the block. Nothing runs the job then,
+so it stays in the box, and two of them fill its two slots:
+
+```rust
+    // A wait that the writer doesn't answer in time. Its job stays in the box.
+    fn create_late() -> u8[>..] {
+        let late = plod::Wake { timeout: true };
+        return plod::serve_one(expect::post("/entries", HOUR, "ada"), a, St { .. }, [late], handle, resume);
+    }
+    print("no reply in time: ", plod::response(create_late()).shown());
+    // A second such job fills the box's two slots.
+    create_late();
+    create("full box", "ada", HOUR);
 ```
 
 ```text
-create with no project: 400 {"error":"invalid_parameter","detail":"project: required"}
-the job: EntryCreate { entries::CreateInput { 1, 1767250800, 1767254400 } }
-created: 201 {"id":1,"project":1,"started":1767250800,"stopped":1767254400}
-refused: 422 {"error":"entry_in_future"}
 no reply in time: 504 {"error":"timeout"}
-full box: 503 {"error":"unavailable"}
+full box: 503 {"error":"unavailable"}, entries: 1
 ```
 
-The job's `run` is played with `plod::play`, and the rule it calls is a plain function,
-tested on its own. So a route that waits is covered without any timing: the job it
-sends, and its answer to a reply, to a refusal, to none in time, and to a full box.
+A `Wake` can also carry a reply that the test chooses
+([The replies a test gives](../tutorial/16-testing.md#the-case-functions-given-a-reply)).
+The reference lists what `serve_one` [leaves out](../reference.md#6-testing).
 
 ## 8.6 What must not compile is a fixture
 
@@ -183,32 +247,33 @@ since it crosses domains. From
 [`testing/test/record_time/requests.sh`](testing/test/record_time/requests.sh):
 
 ```text
+ada='Authorization: Bearer ada'
 req GET /health
 req POST /projects -d name=goose
-req POST /entries -d 'project=1&started=1767250800&stopped=1767254400'
-req POST /entries -d 'project=1&started=1767254400&stopped=1767258000'
-req POST /entries -d 'project=1&started=1767258000&stopped=1767254400'
+req POST /entries -H "$ada" -d 'project=1&started=1767250800&stopped=1767254400'
+req POST /entries -H "$ada" -d 'project=1&started=1767254400&stopped=1767258000'
+req POST /entries -H "$ada" -d 'project=1&started=1767258000&stopped=1767254400'
 req POST /projects/1/archive
 ```
 
 ```text
 GET /health 200 ok
 POST /projects 201 {"id":1,"name":"goose","archived":false}
-POST /entries 201 {"id":1,"project":1,"started":1767250800,"stopped":1767254400}
-POST /entries 201 {"id":2,"project":1,"started":1767254400,"stopped":1767258000}
+POST /entries 201 {"id":1,"project":1,"user":1,"started":1767250800,"stopped":1767254400}
+POST /entries 201 {"id":2,"project":1,"user":1,"started":1767254400,"stopped":1767258000}
 POST /entries 422 {"error":"entry_ends_before_start"}
 POST /projects/1/archive 200 {"id":1,"name":"goose","archived":true}
 ```
 
-A scenario shows that the lane really replies and the pieces fit together, but it's
-slow, and when it fails it's hard to say where. Keep scenarios few, and every other test
-small and in its domain's folder. What depends on timing, such as a reply after the
-route has stopped waiting, is a scenario too ([Testing the application](../tutorial/16-testing.md#the-running-server)).
+A scenario shows that `main.goose` starts the lane and the worker, and that the lane's
+thread replies. It's slow, and when it fails it's hard to say where, so keep scenarios
+few. What depends on timing, such as a reply after the route has stopped waiting, is a
+scenario too ([Testing the application](../tutorial/16-testing.md#the-running-server)).
 
 ## 8.8 The application keeps its own runner
 
 Keep a `test/run_tests.py` in the application rather than install a shared one, as
-Goose and Plod each keep their own.
+Goose and Plod each keep their own ([Tests](../decisions.md#tests)).
 [`testing/test/run_tests.py`](testing/test/run_tests.py) is about 140 lines of Python to
 copy. It finds the tests and scenarios, runs the small
 tests through the compiler's TinyCC and the fixtures through `goose --check`, serves

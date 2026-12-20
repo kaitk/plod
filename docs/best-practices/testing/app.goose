@@ -4,6 +4,7 @@
 import std;
 import http;
 import plod;
+import .middleware;
 import projects.routes;
 import entries.routes;
 
@@ -17,8 +18,8 @@ enum Use { None, Write }
 
 struct St { use: Use = Use.None }
 
-// What the writer lane's thread owns: the entries table's stand-in.
-struct Writer { entries: entries::Entry[>..]& }
+// What the writer lane's thread owns, in place of the database's tables.
+struct Writer { entries: entries::Entry[>..]&, members: const entries::Member[:] }
 
 // The projects stand in for a database in the worker's memory; the entries
 // are the writer lane's, which the routes ask by mail.
@@ -28,7 +29,7 @@ fn handle(cx) {
     cx.routes() { cx =>
         cx.get("/health") { cx.text(200, "ok"); };
         cx.scope("/projects") { projects::routes(cx); };
-        cx.scope("/entries") { entries::routes(cx); };
+        cx.scope("/entries") { authenticate(cx) { user => entries::routes(cx, user); }; };
     };
 }
 

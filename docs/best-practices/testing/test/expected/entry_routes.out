@@ -1,6 +1,8 @@
-create with no project: 400 {"error":"invalid_parameter","detail":"project: required"}
-the job: EntryCreate { entries::CreateInput { 1, 1767250800, 1767254400 } }
-created: 201 {"id":1,"project":1,"started":1767250800,"stopped":1767254400}
-refused: 422 {"error":"entry_in_future"}
+signed out: 401 {"error":"unauthenticated"}, entries: 0
+unknown token: 401 {"error":"invalid_token"}, entries: 0
+not a member: 403 {"error":"not_a_member"}, entries: 0
+a member: 201 {"id":1,"project":1,"user":1,"started":1767250800,"stopped":1767254400}, entries: 1
+no project: 400 {"error":"invalid_parameter","detail":"project: required"}, entries: 1
+in the future: 422 {"error":"entry_in_future"}, entries: 1
 no reply in time: 504 {"error":"timeout"}
-full box: 503 {"error":"unavailable"}
+full box: 503 {"error":"unavailable"}, entries: 1

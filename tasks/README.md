@@ -76,3 +76,4 @@ Work can start at any point unless the table says otherwise.
 | 068: sessions | Todo; a store interface over worker state, a lane, or a table. Waits on 056/09 for the in-memory form and on 069 for the table form. |
 | 069: database integration beyond 052 | Todo; goose-sqlite's transaction block, a statement cache, and a migrator. Builds on 052. |
 | 070: rate limiting | Todo; a limiter by key on the worker or a lane, applied where a route calls it. The exact form waits on 056/09. |
+| 071: tests of whole routes | Done (2026-12-20); archived once a release's notes carry it, with the new module `plod.response`. |

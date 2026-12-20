@@ -6,7 +6,8 @@
 //   python3 docs/best-practices/testing/test/run_tests.py
 //   goose build -o build/testing docs/best-practices/testing/main.goose
 //   build/testing 8080
-//   curl -s -d 'project=1&started=1767250800&stopped=1767254400' localhost:8080/entries
+//   curl -s -H 'Authorization: Bearer ada' \
+//       -d 'project=1&started=1767250800&stopped=1767254400' localhost:8080/entries
 import std;
 import os;
 import http from "github.com/kaitk/goose-http@v0.8.11";
@@ -20,7 +21,8 @@ let WRITER_SLOTS: i32 = 64;
 // writes, one at a time.
 thread_fn writer(box: http::Box, jobs: plod::Jobs<Writes>) {
     var all: entries::Entry[>..] = [];
-    var w = Writer { entries: all };
+    let members = [entries::Member { project: 1, user: 1 }];
+    var w = Writer { entries: all, members: members };
     plod::lane(box, jobs) { u, a => run(u, w, a); };
 }
 

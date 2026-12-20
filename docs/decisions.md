@@ -1165,6 +1165,32 @@ the real ones, so a test would pass against types the program doesn't have; and 
 application running its tests with goose-rest's runner, which finds only goose-rest's
 own tests and would make every application depend on this repository's layout.
 
+Decided (2026-12-20): an application tests a route whole. `plod::serve_one` takes
+`handle`, `resume`, and a block, which it calls each time the route waits on `plod::ask`,
+and `plod::play_sent` in that block runs the job the route sent through the lane's `run`.
+Before, a test built the job a second time, played it, and passed the reply as a
+`plod::Wake`, so a route that filled a field wrongly still passed. `Wake`s stay for what
+the block can't show, such as a timeout.
+
+- `play_sent` runs only the job whose reply address is this exchange's. `http::mail_take`
+  drains the whole box, which can hold jobs that earlier requests left, and the address
+  tells them apart: each `serve_one` opens a box of its own, whose handle holds a
+  generation.
+- A job that no lane in the block took ends the program with a message. A 500 would look
+  like the route's own answer.
+- `plod::request` and `plod::response` write a request and read an answer, the latter
+  with goose-http's response reader, in place of a copy of both in each application's
+  tests. The reader is a module of its own, `plod.response`, so that a program on a
+  goose-http release without `http.response` still compiles with Plod. `plod::shown` gives
+  its status and body for a golden file. It isn't a `format` overload: one in the
+  namespace `plod` would hide a program's own from `plod::format_fields`.
+
+Rejected: a typed client or route tree, as Elysia's Eden has, since Goose has no type for a
+route tree, and a golden file shows a wrong path as a 404; request builders from the
+generator, until a program asks, since a program with a schema has its structs and
+writers; assertions or a shared runner, for the reasons above; and helpers for a database
+or a sign-in, which are the application's.
+
 ## Numbered sections
 
 Decided (2026-10-16): the Best practices pages and `reference.md` number their
