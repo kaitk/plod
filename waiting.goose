@@ -87,8 +87,8 @@ fn is_waiting(cx) -> bool { cx.out.stream.waiting }
 // in cx.state.use. A variant of another lane's enum doesn't compile. The
 // handler is called again when the reply comes, or answers 504 timeout if
 // it doesn't. Fails with 503 unavailable and Retry-After when every thread's
-// box is full, or the lane is stopped; with 503 unavailable and no
-// Retry-After for a job longer than a slot, which no retry admits; with 500
+// box is full, or the lane is stopped; with 500 job_too_long for a job
+// longer than a slot of the lane's box, which no retry admits; with 500
 // job_too_large, before the job is sent, when the job and its length don't
 // fit one message of a reply, which carries them at its front; and with 500
 // already_waiting when the route waits already, as at an upgraded
@@ -106,7 +106,7 @@ fn is_waiting(cx) -> bool { cx.out.stream.waiting }
 fn ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 = REPLY_LIMIT) {
     let sent = try_ask(cx, lane, job, ms, most);
     if sent == NO_BUDGET || sent == http::FULL || sent == http::STALE { unavailable(cx); }
-    if sent != http::SENT { fail(cx, 503, "unavailable"); }
+    if sent != http::SENT { fail(cx, 500, "job_too_long"); }
 }
 
 // What plod::try_ask returns when the worker's gather budget can't promise

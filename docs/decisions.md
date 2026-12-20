@@ -816,6 +816,15 @@ the server that replaces it, or no server. A job longer than a slot keeps 503 wi
 `Retry-After`, since the same job is refused again. Rejected: a longer value for a
 stopped lane, which would guess how long a restart takes.
 
+Decided (2026-12-20), replacing the entry above on a job longer than a slot:
+`plod::ask` answers it with 500 `job_too_long`, as it answers a job that doesn't fit a
+reply's message with 500 `job_too_large`. Both are the program's error: the lane's
+box is too small for its enum, and the same job is refused every time. A 503 tells a
+client the server is overloaded and a retry may pass (RFC 9110 §15.6.4), and a client
+or a proxy that retries 503s sends it again for nothing. `plod::try_ask` still returns
+`http::TOO_LONG`. Rejected: 503 without `Retry-After`, which clients and monitors read
+as load all the same.
+
 Decided (2026-10-23): `plod::try_reply` and `plod::try_refuse` are the lane's side of
 `plod::try_ask`: one message, sent at once, or the send's `http::FULL`, `http::STALE`,
 or `http::TOO_LONG` returned with nothing sent, and the lane decides. A lane that

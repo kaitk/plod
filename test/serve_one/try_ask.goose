@@ -2,7 +2,9 @@
 // plod::ask's; refused for a full lane box, for the gather budget, and for a
 // stopped lane, with nothing sent or promised, and the route answering its
 // own way, or pausing and answering at the TIMEOUT; and plod::ask's own
-// answers to the same refusals, 503 with Retry-After.
+// answers to the same refusals, 503 with Retry-After. A job longer than a
+// slot of the lane's box, which no retry admits: http::TOO_LONG, and
+// plod::ask's 500 job_too_long.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../";
@@ -15,7 +17,8 @@ enum Use { None, Look, Later { why: i32 } }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Looks, Use> }
+// narrow's box has slots too short for a job.
+struct App { to: plod::Lane<Looks, Use>, narrow: plod::Lane<Looks, Use> }
 
 fn handle(cx) {
     if plod::resumed(cx) {
@@ -24,6 +27,10 @@ fn handle(cx) {
         plod::route(cx) {
             if cx.req.target == "/ask" {
                 plod::ask(cx, cx.app.to, Looks.Up { n: 4 });
+            } else if cx.req.target == "/narrow" {
+                plod::ask(cx, cx.app.narrow, Looks.Up { n: 4 });
+            } else if cx.req.target == "/try_narrow" {
+                plod::text(cx, 200, str("not asked: ", why(plod::try_ask(cx, cx.app.narrow, Looks.Up { n: 4 }))));
             } else {
                 let sent = plod::try_ask(cx, cx.app.to, Looks.Up { n: 4 });
                 if sent != http::SENT {
@@ -41,6 +48,8 @@ fn handle(cx) {
 fn why(sent: i32) -> const u8[:] {
     return if sent == plod::NO_BUDGET { "budget" } else if sent == http::FULL { "full" } else if sent == http::STALE {
         "stopped"
+    } else if sent == http::TOO_LONG {
+        "too long"
     } else {
         "other"
     };
@@ -57,7 +66,9 @@ fn main() {
     // A box of two slots, which the test plays the lane of.
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Looks>(box, Use.Look) };
+    let narrow, e2 = http::mail_open(2, 8);
+    http::exit_on_error(e2);
+    var app = App { to: plod::lane_of<Looks>(box, Use.Look), narrow: plod::lane_of<Looks>(narrow, Use.Look) };
     let four = plod::play(app.to, Looks.Up { n: 4 }) { u, a => run(u, a); };
     fn answer(target: const u8[:], wakes: const plod::Wake[:]) -> u8[>..] {
         return plod::serve_one(expect::request("GET", target), app, St { .. }, wakes) { cx => handle(cx); };
@@ -88,6 +99,14 @@ fn main() {
     http::gather_budget(http::GATHER_BUDGET);
     let sent = http::mail_take(box) { key, tag, bytes => assert(bytes.len > 0); };
     print("jobs sent past the budget: ", sent);
+
+    // A job longer than a slot: the program's error, not load, so no
+    // Retry-After.
+    print("narrow: ", expect::body_of(answer("/try_narrow", [])));
+    let long = answer("/narrow", []);
+    print("narrow, plod::ask: ", expect::status_of(long), " ", expect::body_of(long));
+    assert(find(long, "Retry-After") < 0);
+    http::mail_close(narrow);
 
     // Refused once the lane is stopped.
     http::mail_stop(box);

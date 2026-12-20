@@ -7,5 +7,7 @@ over the budget: not asked: budget, promised 0
 over the budget, paused: paused, then: budget
 over the budget, plod::ask: HTTP/1.1 503 Service Unavailable {"error":"unavailable"}
 jobs sent past the budget: 0
+narrow: not asked: too long
+narrow, plod::ask: HTTP/1.1 500 Internal Server Error {"error":"job_too_long"}
 stopped: not asked: stopped
 stopped, plod::ask: HTTP/1.1 503 Service Unavailable {"error":"unavailable"}

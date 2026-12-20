@@ -3,6 +3,15 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Changed:
+
+- `plod::ask` answers a job longer than a slot of the lane's box with 500
+  `job_too_long`, as it answers one that doesn't fit a reply's message with 500
+  `job_too_large`. It answered 503 `unavailable`, which tells a client to retry a
+  request that fails every time ([reference](docs/reference.md#41-lanes)).
+
 ## v0.5.35 (2026-12-20)
 
 goose-http `v0.8.11`, which sends whole responses to a client that shuts its side, and
