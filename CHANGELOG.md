@@ -3,6 +3,15 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Changed:
+
+- `plod::ask` answers a full lane box and a stopped lane with `Retry-After: 1` on its
+  503 `unavailable`, as it answers the gather budget's refusal. A program that called
+  `plod::try_ask` to add the header can call `plod::ask`
+  ([reference](docs/reference.md#41-lanes)).
+
 ## v0.5.34 (2026-12-20)
 
 goose-http `v0.8.10`, with what a reverse proxy needs, and a `return` that would stop a

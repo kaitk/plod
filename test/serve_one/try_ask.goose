@@ -1,8 +1,8 @@
 // plod::try_ask: a job admitted, which the route then waits on as on
-// plod::ask's; refused for a full lane box and for the gather budget, with
-// nothing sent or promised, and the route answering its own way, or pausing
-// and answering at the TIMEOUT; and plod::ask's own answers to the same
-// refusals, as before.
+// plod::ask's; refused for a full lane box, for the gather budget, and for a
+// stopped lane, with nothing sent or promised, and the route answering its
+// own way, or pausing and answering at the TIMEOUT; and plod::ask's own
+// answers to the same refusals, 503 with Retry-After.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../";
@@ -39,7 +39,11 @@ fn handle(cx) {
 }
 
 fn why(sent: i32) -> const u8[:] {
-    return if sent == plod::NO_BUDGET { "budget" } else if sent == http::FULL { "full" } else { "other" };
+    return if sent == plod::NO_BUDGET { "budget" } else if sent == http::FULL { "full" } else if sent == http::STALE {
+        "stopped"
+    } else {
+        "other"
+    };
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
@@ -70,7 +74,7 @@ fn main() {
     print("box full, paused: ", expect::body_of(answer("/later", [plod::Wake { timeout: true }])));
     let full = answer("/ask", []);
     print("box full, plod::ask: ", expect::status_of(full), " ", expect::body_of(full));
-    assert(find(full, "Retry-After") < 0);
+    assert(find(full, "\r\nRetry-After: 1\r\n") >= 0);
     let held = http::mail_take(box) { key, tag, bytes => assert(bytes.len > 0); };
     print("jobs in the box: ", held);
 
@@ -84,5 +88,12 @@ fn main() {
     http::gather_budget(http::GATHER_BUDGET);
     let sent = http::mail_take(box) { key, tag, bytes => assert(bytes.len > 0); };
     print("jobs sent past the budget: ", sent);
+
+    // Refused once the lane is stopped.
+    http::mail_stop(box);
+    print("stopped: ", expect::body_of(answer("/try", [])));
+    let stopped = answer("/ask", []);
+    print("stopped, plod::ask: ", expect::status_of(stopped), " ", expect::body_of(stopped));
+    assert(find(stopped, "\r\nRetry-After: 1\r\n") >= 0);
     http::mail_close(box);
 }

@@ -806,6 +806,16 @@ not load. This rejected:
 - Answering the refusal through the mark's `resume`, as a `TIMEOUT`: a second call for
   what the route can decide in the call that asked.
 
+Decided (2026-12-20): `plod::ask` answers a full box and a stopped lane with 503
+`unavailable` and `Retry-After: 1`, as it answers the gather budget's refusal. Each is
+load, or a server that is stopping, which a later request may find gone, and a client
+told to come back should be told when (RFC 9110 §15.6.4). A program that wanted the
+header called `plod::try_ask` and answered the refusal itself. A stopped lane gets the
+same second as a full box: it comes at shutdown, and a client that retries then reaches
+the server that replaces it, or no server. A job longer than a slot keeps 503 without
+`Retry-After`, since the same job is refused again. Rejected: a longer value for a
+stopped lane, which would guess how long a restart takes.
+
 Decided (2026-10-23): `plod::try_reply` and `plod::try_refuse` are the lane's side of
 `plod::try_ask`: one message, sent at once, or the send's `http::FULL`, `http::STALE`,
 or `http::TOO_LONG` returned with nothing sent, and the lane decides. A lane that

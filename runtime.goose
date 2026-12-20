@@ -921,7 +921,7 @@ fn fail(cx, status: i32, code: const u8[:]) {
 }
 
 // Leaves the enclosing route with 503 unavailable and Retry-After, for what
-// the worker's gather budget can't promise.
+// the worker's gather budget can't promise, or a lane can't take now.
 fn unavailable(cx) {
     return [Failure { status: 503, at: -1, code: str("unavailable"), detail: "", challenge: "", retry: true }]
         from attempt;
