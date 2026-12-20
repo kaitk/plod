@@ -2,7 +2,7 @@
 // without one, as a program that isn't a browser sends, get the 101, and
 // another origin 403 before the upgrade.
 import std;
-import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
+import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import plod from "../../";
 import plod.websocket;

@@ -3,7 +3,7 @@
 // value's checks and its copy into the field don't see it.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
+import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
 import plod from "../../";
 import expect from "../";
 import expect.gen.limits_gen;

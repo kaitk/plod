@@ -2,7 +2,7 @@
 // method, and for paths no route takes, both answer with the same bytes.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
+import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
 import plod from "../../";
 import expect from "../";
 import expect.gen.routes_gen;

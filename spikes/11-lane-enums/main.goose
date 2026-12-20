@@ -11,7 +11,7 @@
 // plod::serve runs, and each reply message addressed to it comes back as a
 // WAKE. The lanes are real threads, each with its box.
 import std;
-import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
+import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
 import plod from "../../";
 import .app;
 

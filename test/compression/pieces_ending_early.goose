@@ -1,7 +1,7 @@
 // A compressed response in pieces that ends early, the connection closed or
 // cut short by a failure: what was sent, then CLOSED, and the encoder back.
 import std;
-import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
+import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;

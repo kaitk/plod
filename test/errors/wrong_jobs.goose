@@ -2,7 +2,7 @@
 // A lane of Writes opened with a thread that takes the reports lane's jobs:
 // thread_spawn checks the thread's plod::Jobs against lane_open's.
 import std;
-import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
+import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
 import plod from "../../";
 
 enum Writes { Create { project: i64 } }

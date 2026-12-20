@@ -1,7 +1,7 @@
 // The middleware's fields on an answer at a body's END, through
 // plod::serve_one: a body whole with its head, and one in pieces.
 import std;
-import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
+import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
 import plod from "../../";
 import expect from "../";
 import common;
