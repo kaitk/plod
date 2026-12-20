@@ -1,6 +1,6 @@
 # 069: Database integration beyond task 052
 
-Status: todo. The README lists database integration as planned; task 052 settles how a
+Status: in-progress; the migrator is done. The README lists database integration as planned; task 052 settles how a
 database runs on lanes, and this task covers what a first application needs on top of
 it (task 067 group 4).
 
@@ -20,11 +20,11 @@ readers on threads in WAL mode.
 - **A prepared-statement cache** per connection, keyed by the SQL text, with a fixed
   capacity (the first application's native server holds 256 on the writer and 64 on
   each reader). A full cache evicts its least recently used statement; it doesn't grow.
-- **A migrator** that reads the application's SQL files and a journal, records each
-  file's SHA-256 in a table, refuses a file changed after it ran, and runs the pending
-  files in one transaction. Compatible with the hashed layout that the first
-  application's current migrations use, so one database file opens from either
-  program.
+- **A migrator**, done as `sqlite.migrate` in goose-sqlite `v0.0.5` (2026-12-20). It
+  takes the application's list of SQL files compiled in with `embed_file`, since Goose
+  can't embed a directory, records each file's SHA-256 in drizzle-orm's table, refuses
+  a changed file or a history that isn't the list's first files, and runs the pending
+  files in one transaction. One database file opens from either program.
 - **Where each runs on a lane**: one lane for the writer, a pool of lanes for readers,
   each a thread that owns its connection. A route's query is a job whose reply size is
   promised at admission, and a full box refuses with 503 as in 052.
@@ -44,8 +44,8 @@ readers on threads in WAL mode.
 
 ## Open questions
 
-1. Is the migrator a package of its own, or part of goose-sqlite? goose-postgres would
-   want the same for its own files.
+1. Answered: the migrator is a module of goose-sqlite, `sqlite.migrate`. goose-postgres
+   would want the same for its own files.
 2. Does the cache hold statements across a lane's jobs, which makes a job's use of a
    statement depend on earlier jobs, or is it per job with a prepare cost?
 3. How a route reads a row into a struct: by hand, as the first application's code
@@ -68,9 +68,9 @@ readers on threads in WAL mode.
       `pg::transaction`, and a `return` inside it is a compile error
 - [ ] A per-connection statement cache of fixed capacity, with a test of eviction and
       of the cache's size after more statements than its capacity
-- [ ] A migrator that applies a directory of SQL files in order, records their hashes,
-      and refuses a changed file, tested against a copy of the first application's
-      hashed layout
+- [x] A migrator that applies the application's list of SQL files in order, records
+      their hashes, and refuses a changed file, tested against drizzle-orm's table
+      (goose-sqlite `v0.0.5`)
 - [ ] One use case runs as one job on a writer lane inside a transaction, with the
       route's instructions per request recorded on Linux
 - [ ] The README's "Planned" list says what is built, and the data access page of task
