@@ -4,10 +4,13 @@
 
 *Takes its time, not yours.*
 
-[![HTTP Arena H/1.1](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/h1.json)](https://http-arena.com/#type=experimental&tuned=0)
-[![HTTP Arena H/2](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/h2.json)](https://http-arena.com/#scope=h2&type=experimental&tuned=0)
-[![HTTP Arena WebSocket](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/ws.json)](https://http-arena.com/#scope=ws&type=experimental&tuned=0)
-[![HTTP Arena H/3](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/h3.json)](https://http-arena.com/#scope=h3&type=experimental&tuned=0)
+[![HTTP Arena H/1.1 + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/h1-mem.json)](https://http-arena.com/#type=experimental&tuned=0&mem=1)
+[![HTTP Arena H/2 + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/h2-mem.json)](https://http-arena.com/board/http2/#type=experimental&tuned=0&mem=1)
+[![HTTP Arena H/3 + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/h3-mem.json)](https://http-arena.com/board/http3/#type=experimental&tuned=0&mem=1)
+[![HTTP Arena WebSocket + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/ws-mem.json)](https://http-arena.com/board/websocket/#type=experimental&tuned=0&mem=1)
+[![HTTP Arena Database + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/db-mem.json)](https://http-arena.com/board/database/#type=experimental&tuned=0&mem=1)
+[![HTTP Arena gRPC + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/grpc-mem.json)](https://http-arena.com/board/grpc/#type=experimental&tuned=0&mem=1)
+[![HTTP Arena Gateway + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/plod/gw-mem.json)](https://http-arena.com/board/gateway/#type=experimental&tuned=0&mem=1)
 [![Discord](https://img.shields.io/badge/Discord-Goose-5865F2?logo=discord&logoColor=white)](https://discord.gg/397eZdbnsR)
 
 Plod is a REST framework for [Goose](https://github.com/aardappel/goose), built on
