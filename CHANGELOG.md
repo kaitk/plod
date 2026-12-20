@@ -29,6 +29,25 @@ Added:
   id, which the browser sends back as `Last-Event-ID` when it reconnects. An empty id,
   or one with CR, LF, or NUL, writes nothing and returns false
   ([reference](docs/reference.md#42-server-sent-events)).
+- A whole route under test, the jobs it sends included:
+  `plod::serve_one(text, app, fresh, cfg, handle, resume) { p => ... }` calls the
+  block each time the route waits on `plod::ask`, and
+  `lane.play_sent(p) { u, a => ... }` in it runs the job the route sent through the
+  lane's `run` and gives the route its reply. Before, a test built the job a second
+  time and passed its reply as a `plod::Wake`, so a route that filled a field wrongly
+  still passed. `play_sent` runs only this exchange's job and drops the jobs other
+  requests left in the box; a job that no lane in the block takes ends the program
+  with a message. A `plod::Wake` still gives what the block can't, such as a timeout
+  ([reference](docs/reference.md#6-testing),
+  [best practices](docs/best-practices/testing.md)).
+- `plod::request(method, target, fields, body)`: a request's bytes for `serve_one`,
+  with a `Content-Length` for a body.
+- `plod.response`, a module of its own that needs goose-http's `http.response`:
+  `plod::response(bytes, head_request)` reads what `serve_one` returned into a
+  `plod::Response`, its `status` and its `body` with the chunks joined;
+  `r.header(name)` gives a field; and `r.shown()` gives the status and body for a
+  golden file. Bytes that aren't one whole response, as when a failure cut it short,
+  end the program ([reference](docs/reference.md#6-testing)).
 
 Changed:
 

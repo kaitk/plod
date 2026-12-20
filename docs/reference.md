@@ -1407,7 +1407,7 @@ using an instance it keeps in its request state.
 | `plod::response(bytes, head_request)` | With `import plod.response;`, which needs goose-http's `http.response`: what `serve_one` returned, read into a `plod::Response`: `status`, and `body`, its chunks joined. `head_request: true` reads the answer to a `HEAD`. Bytes that aren't one whole response, as when a failure cut it short, end the program; what follows a 101 is left out |
 | `r.shown()` | `r`'s status and body in one string, for a golden file: `201 {"id":1}` |
 | `r.header(name)` | The field `name` of `r`, a `plod::Response`, in any case, and whether it has it |
-| `plod::Wake { data, tag, timeout, early, sent }` | What a wait gets in place of the thread it asked: a reply of `data` with `tag`, as `plod::wake` gives them, or with `timeout: true`, the end of the wait, which is a `plod::pause`'s time come; with `early: true` as well, goose-http's `TIMEOUT` at once, tagged `http::NO_ROOM` for want of a timer (503 for `plod::ask` and before `plod::begin`, or the end of the response after it); on an upgraded connection, `sent` comes first, as one `http::BODY` during the wait |
+| `plod::Wake { data, tag, timeout, early, sent }` | What a wait gets in place of the thread it asked: a reply of `data` with `tag`, as `plod::wake` gives them, or with `timeout: true`, the end of the wait, which is a `plod::pause`'s time come; with `early: true` as well, goose-http's `TIMEOUT` at once, tagged `http::NO_ROOM` for want of a timer (503 for `plod::ask` and before `plod::begin`, or the response cut after it); on an upgraded connection, `sent` comes first, as one `http::BODY` during the wait |
 | `lane.play(job) { u, a => ... }` | Runs `job`, a variant of `lane`'s enum, through the block, as `plod::lane` runs it, with no thread or mail, and returns its reply, a `plod::Played`: an answer, a refusal for a `plod::fail`, its code whole, or 500 `no_reply` for neither. `plod::still_wanted` is true. The block is the lane's own, `run(u, state, a)`, to test a use case, or a stand-in that replies what a test needs. |
 | `p.wake()` | The `Wake` that gives a route what `p`, a `plod::Played`, replied |
 | `p.refusal()` | The status and code of the refusal `p` replied, or 0 and `""` for an answer |
@@ -1439,7 +1439,7 @@ no longer waits is dropped. A wait with no `Wake` left ends the exchange: the an
 what the route wrote, or 500 for nothing, and a route paused with its response open
 gets `http::CLOSED`, as for a client that goes. A paused route gets each `Wake` with
 `timeout: true` as its `http::TIMEOUT`, or with `early: true` as 503 before `plod::begin`
-and the end of the response after it.
+and its response cut after it.
 
 `serve_one` calls the block of `play_sent`s only for a route that waits on `plod::ask`. A
 `plod::pause`, or a wait that the route owns, ends as one with no `Wake` left. A route that
