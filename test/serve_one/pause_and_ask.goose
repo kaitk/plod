@@ -31,6 +31,14 @@ fn handle(cx) {
             let failed = plod::attempt() { plod::pause(cx, 10); };
             for f in failed { plod::send(cx, str(f.code, "\n")); }
         };
+    } else if cx.req.target == "/pass" {
+        // An ask, then an after_pass, which would replace its wait too.
+        plod::route(cx) {
+            plod::begin(cx, 200, "text/plain", -1, Use.Ticks);
+            plod::ask(cx, cx.app.to, Feeds.Next { n: 9 });
+            let failed = plod::attempt() { plod::after_pass(cx, Use.Ticks); };
+            for f in failed { plod::send(cx, str(f.code, "\n")); }
+        };
     } else if cx.req.target == "/ticks" {
         plod::route(cx) {
             plod::begin(cx, 200, "text/plain", -1, Use.Ticks);
@@ -159,5 +167,10 @@ fn main() {
                 { cx => handle(cx); };
     expect::same(expect::body_of(short), "10\r\nalready_waiting\n\r\nd\r\n9 0123456789\n\r\n0\r\n\r\n",
                  "a pause after an ask");
+    let nine_passed = plod::play(app.to, Feeds.Next { n: 9 }) { u, a => run(u, a); };
+    let pass = plod::serve_one(expect::request("GET", "/pass"), app, St { .. }, [plod::wake(nine_passed)])
+               { cx => handle(cx); };
+    expect::same(expect::body_of(pass), "10\r\nalready_waiting\n\r\nd\r\n9 0123456789\n\r\n0\r\n\r\n",
+                 "an after_pass after an ask");
     http::mail_close(box);
 }

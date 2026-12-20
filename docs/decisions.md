@@ -683,7 +683,8 @@ questions, settled:
   a mode bit for "paused", since a `TIMEOUT` on an open response needs the route
   whatever asked for it; and no clock read, since nothing goose-http hands the handler
   tells the two apart.
-- An early `TIMEOUT` ends the response, cleanly for a chunked one, and the route then
+- Replaced on 2026-12-20 (below): Plod cuts the response rather than end it. An early
+  `TIMEOUT` ends the response, cleanly for a chunked one, and the route then
   gets `CLOSED`, as for any response that ends other than by its `rest::end`. A
   Server-Sent Events client reconnects to a stream that ends. Rejected: passing it to
   the route with a flag, a second kind of `TIMEOUT` for every case function to handle;
@@ -870,22 +871,24 @@ and a route that owns its waits checks `plod::no_room` first.
 
 Decided (2026-12-20), replacing the 2026-10-15 entry under "Handlers" and its echo
 in the file entry under "Waiting on another thread" on how a response open at a
-failure ends: Plod cuts
-it with goose-http's `http::cut`. HTTP/1.1 still closes the connection with the
-response unended; HTTP/2 and HTTP/3 reset the stream and keep the connection, where
-clearing the response's fields by hand had them end the stream as if whole, and h2
-also close the connection. The same holds for a body past its limit with a response
-open, and for a paused response that finds no timer free (`NO_ROOM`), which Plod
-ended in order: a body cut by load looked whole, and a browser's `EventSource`
-reconnects after a reset or a close all the same. Two bodies still look whole: an
-HTTP/1.0 one that the close delimits, and one begun with a length of 0, whose head
-the cut completes. Rejected: keeping the orderly end at `NO_ROOM`, which no test or
-contract needed.
+failure ends, and the 2026-10-16 bullet that an early `TIMEOUT` ends a paused
+response cleanly: Plod cuts it with goose-http's `http::cut`. HTTP/1.1 still closes
+the connection with the response unended; HTTP/2 and HTTP/3 reset the stream and
+keep the connection, where clearing the response's fields by hand had them end the
+stream as if whole, and h2 also close the connection. The same holds for a body past
+its limit with a response open, and for a paused response that finds no timer free
+(`NO_ROOM`), which Plod ended in order: a body cut by load looked whole, and a
+browser's `EventSource` reconnects after a reset or a close all the same. On HTTP/1.1
+such a stream now closes its connection, where it ended chunked and kept it. Two
+bodies still look whole: an HTTP/1.0 one that the close delimits, and a sized body
+already sent in full, `Content-Length: 0` included. Rejected: keeping the orderly end
+at `NO_ROOM`, which no test or contract needed.
 
 Decided (2026-12-20): a successful `plod::ask` clears the mark of a pause before
 `plod::begin`, so an ask after such a pause that a wake ended gets its own 504 at its
-`TIMEOUT`, not the pause's. `plod::pause(cx, ms)` fails with 500 `already_waiting`
-after an ask in the same call, whose wait it replaced, losing the reply's time limit;
+`TIMEOUT`, not the pause's. `plod::pause(cx, ms)` and `plod::after_pass` fail with
+500 `already_waiting` while an ask is outstanding, whose wait they replaced, losing
+the reply's time limit;
 a second pause in a call still sets the time again, as in v0.5.35, since a stream
 that pauses twice loses nothing. Rejected: refusing any pause while the route
 waits, as the form with `u` does, which would break that.

@@ -86,8 +86,8 @@ fn begin<S, A, R>(cx: Cx<S, A, R>&, status: i32, content_type: const u8[:], leng
 // goose-http has no timer for the pause, and gives TIMEOUT at once, tagged
 // http::NO_ROOM: Plod cuts the response short (http::cut), so the client
 // doesn't take it for whole, and the handler gets CLOSED. 500
-// not_sending without a response begun and open, 500 already_waiting after
-// a plod::ask in the same call, whose wait it would replace, and 500
+// not_sending without a response begun and open, 500 already_waiting while
+// a plod::ask is outstanding, whose wait it would replace, and 500
 // not_served outside serve and serve_one.
 //
 // Returns the stream's address, the same at each pause of the response:
@@ -167,7 +167,7 @@ fn no_room(cx) -> bool {
 // if the wake can't be queued, and the CLOSED of a client that goes, which
 // must settle what it wrote too. Needs Config.mail_slots and max_waiting, as
 // http::later does. serve_one gives the WAKE only from its wakes. 500
-// already_waiting after a plod::ask in the same call, whose wait it would
+// already_waiting while a plod::ask is outstanding, whose wait it would
 // replace, and 500 not_served outside serve and serve_one.
 fn after_pass<S, A, R>(cx: Cx<S, A, R>&, u, ms: i64 = 1000) {
     var x .= cx.ex;

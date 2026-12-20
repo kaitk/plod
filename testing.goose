@@ -103,10 +103,10 @@ fn play_sent<U, M, F>(lane: const Lane<U, M>&, p: SentJob&) {
 // and plod::own_waits's route gets as http::TIMEOUT. early makes that timeout
 // goose-http's own, given at once with http::NO_ROOM when it has no timer:
 // plod::ask and a pause before a response begins then answer 503, and a
-// pause after ends its response. sent
-// is what the client of an upgraded connection sends while the route waits,
-// which comes as one http::BODY before the reply or the timeout; on any other
-// connection, goose-http holds it back, and serve_one drops it.
+// pause after has its response cut. sent is what the client of an upgraded
+// connection sends while the route waits, which comes as one http::BODY
+// before the reply or the timeout; on any other connection, goose-http holds
+// it back, and serve_one drops it.
 struct Wake { data: const u8[:] = "", tag: i32 = 0, timeout: bool = false, early: bool = false, sent: const u8[:] = "" }
 
 // What a lane replied to one job under plod::play: data, the reply's bytes,

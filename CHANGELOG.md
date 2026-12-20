@@ -36,9 +36,12 @@ Changed:
   `job_too_long`, as it answers one that doesn't fit a reply's message with 500
   `job_too_large`. It answered 503 `unavailable`, which tells a client to retry a
   request that fails every time ([reference](docs/reference.md#41-lanes)).
-- `plod::pause(cx, ms)` after `plod::ask` in the same call fails with 500
-  `already_waiting`; it replaced the ask's wait. A second pause in a call still sets
-  the time again.
+- `plod::pause(cx, ms)` and `plod::after_pass` fail with 500 `already_waiting` while
+  a `plod::ask` is outstanding, as after one in the same call; they replaced the ask's
+  wait. A second pause in a call still sets the time again.
+- On HTTP/1.1, a paused response that finds no timer free is cut and closes its
+  connection, where it ended chunked and kept the connection, so a refused
+  Server-Sent Events stream reconnects on a new connection.
 
 Fixed:
 
@@ -49,8 +52,8 @@ Fixed:
   connection, as before. So does a body past its limit with a response open, and a
   paused response that finds no timer free, which Plod ended in order, so that a body
   cut by load looked whole.
-- `plod::after_pass` after `plod::ask` in the same call fails with 500
-  `already_waiting`, as `plod::pause(cx, ms)` does; it replaced the ask's wait.
+- On HTTP/2, a body past its limit with no response begun gets its 413 and the
+  connection stays open, where Plod closed the whole connection.
 - `test/httparena/spec.goose` declares goose-http `v0.8.11`, as the entry does.
 
 ## v0.5.35 (2026-12-20)

@@ -726,7 +726,7 @@ fn arrived<S>(ev: http::Event, st: Slot<S>&, out: http::Reply) -> u8 {
             if out.stream.open {
                 http::cut(out);
             } else {
-                out.keep_alive = false;
+                if out.minor != http::H2_MINOR { out.keep_alive = false; }
                 write_error(out, st.state, 413, "payload_too_large", "", -1, "");
             }
             return http::CLOSED;
@@ -975,9 +975,10 @@ inline fn route<S, A, F>(cx: Cx<S, A, http::Router>&) { F(); }
 // wrote an answer leaves it as it is, and one with a response open, its head
 // sent, cuts it short (http::cut): HTTP/1.1 closes the connection with a
 // chunked or sized body unended, and HTTP/2 and HTTP/3 reset the stream.
-// An HTTP/1.0 body that the close delimits, or a Content-Length of 0 already
-// met, still looks whole. routed can't take an answer back, since shrinking
-// the write buffer is refused while a slice of the request is live
+// An HTTP/1.0 body that the close delimits, or a sized body already sent in
+// full, Content-Length 0 included, still looks whole. routed can't take an
+// answer back, since shrinking the write buffer is refused while a slice of
+// the request is live
 // (spec §5.1: a parameter's slices may point into any array of their type).
 inline fn routed<F>(cx) {
     let mark = cx.out.buf.len;

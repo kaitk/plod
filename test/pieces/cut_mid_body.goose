@@ -2,7 +2,8 @@
 // and on HTTP/2, where the route fails mid-body, where the request's body
 // passes its limit, and where a pause finds no timer free: the framing is
 // Cut, no closing chunk is written, HTTP/1.1 doesn't keep the connection
-// and HTTP/2 does, and the route gets CLOSED once.
+// and HTTP/2 does, and the route gets CLOSED once. A body past its limit
+// with no response open gets a whole 413, and HTTP/2 keeps the connection.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../";
@@ -39,6 +40,8 @@ fn handle(cx) {
             plod::send(cx, "row1\n");
             plod::pause(cx, 50);
         };
+    } else if cx.req.target == "/unbegun" {
+        plod::route(cx) { plod::body_in_pieces(cx, 4, Use.Body); };
     } else {
         plod::route(cx) {
             plod::body_in_pieces(cx, 4, Use.Body);
@@ -58,7 +61,7 @@ fn give(kind: u8, req: http::Request, data: const u8[:], tag: i32, st: plod::Slo
 // The response to the request for target, after its second event, on a
 // connection of minor's version.
 fn cut(target: const u8[:], minor: i32) {
-    let text = if target == "/body" {
+    let text = if target == "/body" || target == "/unbegun" {
         str("POST ", target, " HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n")
     } else {
         str("GET ", target, " HTTP/1.1\r\nHost: x\r\n\r\n")
@@ -76,18 +79,28 @@ fn cut(target: const u8[:], minor: i32) {
         assert(stream.waiting);
         stream.waiting = false;
         give(http::TIMEOUT, req, "", http::NO_ROOM, st, app, reply);
-    } else if target == "/body" {
+    } else if target == "/body" || target == "/unbegun" {
         give(http::BODY, req, "too long", 0, st, app, reply);
     }
     expect::same(str(stream.open), "false", str(target, " open, minor ", minor));
-    assert(stream.framing == http::Framing.Cut);
     assert(keep == (minor == http::H2_MINOR));
-    assert(find(out, "\r\n0\r\n\r\n") < 0);
-    expect::same(str(app.closed), "1", str(target, " CLOSED"));
+    if target == "/unbegun" {
+        // No response was open: a whole 413, and HTTP/2 keeps the connection.
+        assert(find(out, "413") >= 0);
+    } else {
+        assert(stream.framing == http::Framing.Cut);
+        // Only HTTP/1.1 writes a closing chunk, so this check matters there.
+        assert(find(out, "\r\n0\r\n\r\n") < 0);
+        expect::same(str(app.closed), "1", str(target, " CLOSED"));
+    }
+    // goose-http's CLOSED, as HTTP/1.1 gives after a cut, reaches no route.
+    let closed = app.closed;
+    give(http::CLOSED, req, "", 0, st, app, reply);
+    expect::same(str(app.closed), str(closed), str(target, " CLOSED again, minor ", minor));
 }
 
 fn main() {
-    for target in ["/fail", "/body", "/pause"] {
+    for target in ["/fail", "/body", "/pause", "/unbegun"] {
         cut(target, 1);
         cut(target, http::H2_MINOR);
     }
