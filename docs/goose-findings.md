@@ -26,7 +26,7 @@ it, or the grammar leaves `generics` out of `thread_fn`.
 
     thread_fn worker<T>(x: T) { print(x); }
 
-    fn main() { thread_join(thread_spawn(worker, 1)); }
+    fn main() { thread_wait(thread_spawn(worker, 1)); }
 
     error: thread_fn worker cannot be generic
 
@@ -42,7 +42,9 @@ Workaround: a `thread_fn` of the program's own, with fully typed parameters.
 
 ### A case-function call missing a variant doesn't name it
 
-Found on `a6249a4`, spike 06. Status: open; unchanged on `dcc2747`
+Found on `a6249a4`, spike 06. Status: open; unchanged on `052dc6f` (`v2026.6`), where a
+function named `resume`, as below, gets the coroutine builtin's error instead: `resume
+takes a coroutine's frame, which a coro fn's literal makes, not a Waiting`
 
 A call dispatched to case functions (§8.2) that lack an overload for one variant fails
 to compile, as it should, but the error is the generic one for no matching overload: it
@@ -74,7 +76,8 @@ Workaround: none needed; compare the candidates with the enum's variants.
 
 ### A package's module can't import another module of its package
 
-Found on `3ee3871` (release `v2026.2`), the benchmark server. Status: open
+Found on `3ee3871` (release `v2026.2`), the benchmark server. Status: open; unchanged on
+`052dc6f` (`v2026.6`)
 
 Spec §11.1 resolves `import pkg.mod;` among the root's declared packages, as
 `docs/design/packages.md` §4.4 lists it. From a module inside a package the root imports,
@@ -111,7 +114,7 @@ Workaround: the module leaves the import out and the root imports the module ins
 
 ### A block given a local struct gets a copy of it
 
-Found on `a6249a4`. Status: open; still prints 0 on `46356c2`. Recorded in
+Found on `a6249a4`. Status: open; still prints 0 on `052dc6f` (`v2026.6`). Recorded in
 goose-http's findings ("A block given a local struct writes to a copy of it", found on
 `5c83a5a`)
 
@@ -139,7 +142,7 @@ goose-http's struct holding a reference.
 
 ### A store through an optional field is charged to the struct's other references
 
-Found on `46356c2`, spike 08. Status: open
+Found on `46356c2`, spike 08. Status: open; unchanged on `052dc6f` (`v2026.6`)
 
 A function that writes through a binding of a struct's optional reference field is taken
 to store into whatever any of the struct's references lead to. Called on a struct whose
@@ -186,7 +189,8 @@ Workaround: move the store into a function that takes the field's type by refere
 
 ### A guard changes which root a block parameter's slice has
 
-Found on `6c1fbc7` (release `v2026.4`), the $12 entry (task 063). Status: open
+Found on `6c1fbc7` (release `v2026.4`), the $12 entry (task 063). Status: open;
+unchanged on `052dc6f` (`v2026.6`)
 
 In a block whose parameter is a struct of slices into the callee's buffer, a `guard` at
 the block's top changes the root that §9.2's rebinding check gives those slices. With
@@ -239,7 +243,8 @@ write it as an `if`.
 
 ### A long-distance return can't carry a slice a caller passed in
 
-Found on `a6249a4`, spike 03. Status: open; still fails on `46356c2`
+Found on `a6249a4`, spike 03. Status: open; still fails on `052dc6f` (`v2026.6`), whose
+§7.9 still doesn't state the limit
 
 `return E from f` refuses an `E` that holds a slice passed into the returning function,
 even when the slice came from outside `f`'s call and so outlives it. The stdlib's
@@ -330,7 +335,7 @@ while it writes, as the HttpArena entry's `/parse` does with `json::Reader`.
 ### `json::format_string` scans a byte at a time
 
 Found on `8511ae3` (v2026.3), task 063. Status: open, as goose-http's entry of the same
-name, found on `46356c2`, says.
+name, found on `46356c2`, says; `json::plain` is unchanged on `052dc6f` (`v2026.6`).
 
 `json::plain`, which `format_string` calls on every string, tests each byte in a loop.
 In the $12 Server Challenge entry's feed, twenty posts of up to 280 bytes, the loop was
@@ -362,7 +367,8 @@ Goose's, and a parser of Plod's own would be a second one to keep.
 ### goose build takes no C compiler flags
 
 Found and checked on `8511ae34bdc9aabf77baaab80b4d659ea87835e2`, release `v2026.3`, the
-pin in `scripts/goose.sh` (2026-10-23). Status: open
+pin in `scripts/goose.sh` (2026-10-23). Status: open; unchanged on `052dc6f`
+(`v2026.6`), whose `goose build` still takes only `-O0` to `-O2` and `-D`
 
 `goose build` runs the C compiler with `-O2` and nothing else a program can add:
 `-O0` to `-O2` and `-D` macros are its only options, so a build can't ask for
@@ -383,7 +389,7 @@ libcrypto's.
 
 ### A mismatch names the type variable, not the type another argument bound it to
 
-Found on `dcc2747`, spike 11. Status: open
+Found on `dcc2747`, spike 11. Status: open; unchanged on `052dc6f` (`v2026.6`)
 
 A call whose argument doesn't fit a type variable that an earlier argument bound says
 it can't pass the argument "as U", and not as the type `U` stands for at that call.
@@ -410,36 +416,9 @@ names the job but not the lane's enum it should be a variant of.
 Workaround: read the lane's type at the call: `cx.app.writer` is a
 `plod::Lane<Writes, Use>`.
 
-### A call written `x.f()` can't take type arguments
-
-Found on `ac759c3` (`v2026.1`). Status: open
-
-`x.f<T>()` doesn't parse, so a generic function whose type parameter isn't inferred
-from its arguments is called only as `f<T>(x)`. Expected: explicit type arguments in a
-call written with a receiver, as Rust's `iter.collect::<Vec<_>>()` has.
-
-    import std;
-    struct Query { sql: u8[..64] = "" }
-    struct Project { id: i64 = 7 }
-    fn fetch_one<T>(q: Query) -> T { return default<T>(); }
-    fn main() {
-        let q = Query { sql: "SELECT 1" };
-        print(q.fetch_one<Project>().id);
-    }
-
-    error: expression expected, found ')'
-
-The same call written `x.f()` also finds `f` only in the calling code's namespace (spec
-§11.1), so `db::query(sql).bind(owner)` from outside `db` is "unknown function or
-member: bind". Together they keep a library's calls from chaining as a Rust driver's do:
-the tutorial's fake database reads as plain calls,
-`db::fetch_one<db::Project>(c, sql, [id])`.
-
-Workaround: plain calls.
-
 ### A function can't return a valueless call
 
-Found on `46356c2`. Status: open
+Found on `46356c2`. Status: open; unchanged on `052dc6f` (`v2026.6`)
 
 `return f();` is refused when `f` returns nothing, so a function that ends on such a
 call writes it and then `return;`. Expected: `return` of a valueless expression in a
@@ -461,7 +440,7 @@ s3);` and `return;` (`gen/router.goose`).
 
 ### An error inside a generic function lists every frame up to main
 
-Found on `46356c2`. Status: open
+Found on `46356c2`. Status: open; unchanged on `052dc6f` (`v2026.6`)
 
 An error in a specialized function is followed by the whole chain of instantiations
 that led to it, one line per frame, up to `main`. A frame instantiated through a block
@@ -505,7 +484,8 @@ and the first frames name the operation ([tutorial](tutorial/05-schema.md#when-t
 
 ### An overload that takes the whole enum hides its case functions without a word
 
-Found on `dcc2747`, spike 10; checked with one enum per lane in spike 11. Status: open
+Found on `dcc2747`, spike 10; checked with one enum per lane in spike 11. Status: open;
+unchanged on `052dc6f` (`v2026.6`)
 
 A call with an enum value takes an overload whose parameter is the enum, or untyped,
 before it tries tag dispatch (§7.1: "Only if no ordinary candidate matches is tag
@@ -537,7 +517,7 @@ practices warn against a catch-all. A catch-all that replies, or any catch-all
 ### Goose code has no target-platform constant
 
 Found and checked on `f114b5ac52cfad4bc73038aede53ac7e470b0ad3`, the pin in
-`scripts/goose.sh` (2026-10-20). Status: open
+`scripts/goose.sh` (2026-10-20). Status: open; unchanged on `052dc6f` (`v2026.6`)
 
 Neither the builtins nor `stdlib/os.goose` exposes a target OS at compile time.
 The benchmark server calls glibc's `mallopt` during startup, so this reduced program
@@ -564,9 +544,10 @@ and identical Linux output. The macOS instruction-count run remains blocked.
 
 Found on `a6249a4`. Status: open, reported as
 [aardappel/goose#33](https://github.com/aardappel/goose/issues/33) (2026-10-13); still
-fails on `46356c2`. The limit is intended: inlining every single-caller function made
-`main` too large for the C compiler. The maintainer proposed (2026-10-13) a larger node
-limit, or always inlining a function value called once; neither is decided.
+fails on `052dc6f` (`v2026.6`). The limit is intended: inlining every single-caller
+function made `main` too large for the C compiler. The maintainer proposed (2026-10-13)
+a larger node limit, or always inlining a function value called once; neither is
+decided.
 
 A function with one call site stays a call once its body passes a size, at `-O1` and
 `-O2`. With 15 of the statements below, `handle` is inlined into `main`; with 16, the C
@@ -601,7 +582,7 @@ the code that fails all fold into the handler, which may stay one function of it
 
 ### A function called once can't be kept out of line
 
-Found on `ac759c3` (`v2026.1`). Status: open
+Found on `ac759c3` (`v2026.1`). Status: open; unchanged on `052dc6f` (`v2026.6`)
 
 The inverse of the entry above. A function with one call site is inlined unless its
 body passes the size limit that entry names, four times larger in a loop, or the call is
@@ -641,7 +622,7 @@ when the second copy was the one for a gathered body.
 
 ### A block that ends in a return keeps its calls out of line
 
-Found on `f114b5a`, spike 12. Status: open
+Found on `f114b5a`, spike 12. Status: open; unchanged on `052dc6f` (`v2026.6`)
 
 The arm rule of the entry above also applies to a block given to an `inline fn`. A
 function value called in an arm that ends in a `return` is treated as cold, and a
@@ -683,7 +664,9 @@ Workaround: the block and the `return` in separate arms, `if hit { F(); }` and t
 
 ### Every temporary of a function takes its own stack slot
 
-Found on `ac759c3` (`v2026.1`). Status: open
+Found on `ac759c3` (`v2026.1`). Status: open; narrowed on `052dc6f` (`v2026.6`), where
+the example's calls pass `x` itself and its C has one `Big` temporary, not 129. The
+temporaries are still declared at the top of the C function.
 
 The C that Goose writes declares a function's temporaries at the top of the C function,
 those of every body inlined into it included, so the C compiler can't give two of them,
@@ -732,44 +715,11 @@ Workaround: the generator writes each operation as a function of its own, called
 arm that returns, which Goose keeps out of line (`gen/router.goose`). A hand-written
 chain of many routes in one function still pays it: tier R's has a frame of 190 KB.
 
-### UFCS doesn't reach the namespace of the receiver's type
-
-Found on `46356c2`. Status: open
-
-`x.f(a)` looks `f` up in the calling code's namespace, then the global one (§11.1), never
-in the namespace that declares `x`'s type. So a library's functions on its own types
-can't be called with UFCS from a program, which must name the namespace on each call.
-Expected: UFCS tries the receiver type's namespace too, as the `format` hook does (§3.7).
-Within the library itself, and for programs in the global namespace, nothing changes.
-
-    // lib.goose
-    namespace lib;
-    import std;
-    struct Cx { n: i64 }
-    fn text(cx: const Cx&, s: const u8[:]) { print(s, " ", cx.n); }
-
-    // main.goose
-    import std;
-    import .lib;
-    fn main() { let cx = lib::Cx { n: 1 }; cx.text("ufcs"); }
-
-    error: unknown function or member: text
-
-Every Plod call takes the context first: `plod::text(cx, 200, "ok")`,
-`plod::fail(cx, 404, "project_not_found")`, `plod::param_int(cx, "id")`. With the lookup,
-they'd read `cx.text(200, "ok")`, `cx.fail(404, "project_not_found")`, and
-`cx.param_int("id")`, which is what a reader of Actix or Axum expects. A test that
-plays a lane writes `plod::wake(p)` for the `plod::Played` it got, where `p.wake()`
-fails the same way. goose-http's HTTP client reads
-`http::post(session, url) { req => http::bearer(req, key); }` where
-`session.post(url) { req => req.bearer(key); }` is meant; still so on `v2026.3`
-(2026-10-22).
-
-Workaround: name the namespace, `plod::text(cx, ...)`.
-
 ### The regex module has no anchors, so JSON Schema's pattern can't be checked
 
-Found on `a6249a4`. Status: open; still refused on `46356c2`
+Found on `a6249a4`. Status: open; still refused on `052dc6f` (`v2026.6`). Goose's master
+has `^`, `$`, `\A`, `\z` and `\b` since `4c0aac8` (#557, 2026-12-15), not yet in a
+release
 
 `regex::compile` refuses `^`, `$`, `\A` and `\z`, as `stdlib.md` documents. JSON
 Schema's `pattern` is an ECMA-262 regex that matches anywhere in the string, so schemas
