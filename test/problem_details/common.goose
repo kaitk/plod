@@ -2,7 +2,7 @@ namespace problems;
 
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import plod from "../../";
 import expect from "../";
 

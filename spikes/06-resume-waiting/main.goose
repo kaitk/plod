@@ -7,7 +7,7 @@
 // request to handle, takes the worker's box, and calls handle with WAKE for
 // the exchange a message is addressed to, as the loops' delivered does.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import app;
 
 // A request, through to its whole response, which it prints without CRs.

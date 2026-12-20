@@ -9,7 +9,8 @@ each call does, what it gives, and what it answers when it fails. The
 
 `plod::serve(cfg, app) { cx => handle(cx) };` serves requests with the worker state
 by reference in `cx.app`. `plod::serve(cfg, app, fresh)` also starts each request's
-`cx.state` from `fresh`. A program with no state can call `plod::serve(cfg)`.
+`cx.state` from `fresh`. A program with no state can call `plod::serve(cfg)`. A `return`
+in the block doesn't compile, since it would end the worker; `handle` may return early.
 With request state alone, bind `var app = plod::NoState { .. };` and pass it beside
 `fresh`. `plod::serve(cfg, app, fresh, handle, resume)` is the same for a program whose
 routes wait, with the handler and its `resume` case functions given by name
@@ -195,7 +196,7 @@ use them, declare goose-tls in the root file at the reference goose-http's `tls.
 names, import the module, and give each worker goose-http's `http::TlsServer`:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import tls from "github.com/kaitk/goose-tls@v0.0.10";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.tls;
@@ -396,7 +397,7 @@ the root file at the tag goose-http's `compression.goose` names, and import the
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.compression;
@@ -577,7 +578,7 @@ them, declare goose-hash in the root file at the tag `jwt.goose` names, and impo
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.jwt;
@@ -943,7 +944,7 @@ plod::run(cfg, App { reports: reports }, worker);
 |---|---|---|
 | `http::LaneConfig { threads, slots, size }` | A lane's threads (1; at least 1, at most 64), and each box's `slots`, a power of two of at least 2 (64), of `size` bytes (256). | |
 | `plod::lane_open<U>(cfg, mark, W)` | Opens a `plod::Lane<U, M>` of jobs of the enum `U`, with `mark`, through `http::lane_open`: spawns its threads, each the `thread_fn W(box: http::Box, jobs: plod::Jobs<U>)` with a box of its own. `plod::lane_open<U>(cfg, mark, a, W)` passes each `a` too: `thread_fn W(box: http::Box, jobs: plod::Jobs<U>, a: A)`. A `W` whose `jobs` names another enum than `U` doesn't compile. The `Lane` is flat, so it crosses `http::run` in worker state. | A box that fails to open ends the program. |
-| `plod::lane(box, jobs) { u, a => ... }` | A lane thread's loop: the block gets each job, a `U` of `jobs`, a `plod::Jobs<U>`, and `a`, where its reply goes, in the order they came, until the lane is stopped and its box empty; then closes the box. A job the block neither replies to nor fails refuses with 500 `no_reply`. | |
+| `plod::lane(box, jobs) { u, a => ... }` | A lane thread's loop: the block gets each job, a `U` of `jobs`, a `plod::Jobs<U>`, and `a`, where its reply goes, in the order they came, until the lane is stopped and its box empty; then closes the box. A `return` in the block doesn't compile; `run` may return early. A job the block neither replies to nor fails refuses with 500 `no_reply`. | |
 | `plod::lane_job(jobs, bytes) { u, a => ... }` | One job of `plod::lane`, from a message's bytes: for a thread that writes its own loop, as one doing timed work between jobs does, and for a test that reads the job a route sent, with a `plod::Jobs<U> { .. }` of its own. `plod::lane_of<U>(box, mark)`, a lane of a box with no thread, and a `plod::Jobs<U>` literal passed here are for tests and hand-written loops: nothing checks their `U` against the lane's enum, as `plod::lane_open` checks a thread's. | |
 | `plod::lane_stop(lane)` | `http::lane_stop`: stops every box of `lane` and waits for its threads, each of which takes what its box holds first. A full box can't refuse the stop. Written as `defer plod::lane_stop(lane);` right after the open, so that it runs when `main` returns, after the workers. | |
 | `cx.ask(lane, job, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with the lane's mark in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`; 503 `unavailable` when every box is full, the lane is stopped, or the job is longer than a slot; 500 `job_too_large`, before the job is sent, when the job and its 4-byte length don't fit one message of the reply; 500 `already_waiting` |
@@ -1084,7 +1085,7 @@ goose-hash in the root file at the tag goose-http's `websocket.goose` names, imp
 module, and keep the connection's `http::WebSocket` in the request state:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import hash from "github.com/kaitk/goose-hash@v0.0.6";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.websocket;
@@ -1301,7 +1302,7 @@ block, which reads the value with the call for the field's type into the program
 struct and arrays:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.protobuf;
 

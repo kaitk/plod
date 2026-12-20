@@ -7,7 +7,7 @@
 //   curl -s -H 'Authorization: Bearer ada' -H 'X-Organization: 1' localhost:8080/organization/projects
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import plod from "../../../";
 import stacks;
 

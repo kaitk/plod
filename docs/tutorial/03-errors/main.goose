@@ -2,7 +2,7 @@
 // type of its request state.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import plod from "../../../";
 
 // The request state. This program keeps nothing in it: its type picks

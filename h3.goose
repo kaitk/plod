@@ -3,14 +3,14 @@
 // TLS on the same listener, and costs more per request than h2, so it's served
 // only where a program imports this module and a listener asks:
 //
-//   import http from "github.com/kaitk/goose-http@v0.8.9";
+//   import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 //   import tls from "github.com/kaitk/goose-tls@v0.0.10";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.h3;
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.9";
+import http from "github.com/kaitk/goose-http@2097c33634a37b4d9d757a7fad794384864c6b9d";
 import tls from "github.com/kaitk/goose-tls@v0.0.10";
 import http.tls;
 import http.h3;
