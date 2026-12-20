@@ -271,3 +271,10 @@ Coroutines (`coro fn`, experimental since v2026.6) stay outside Plod until a blo
 yield, `return ... from` works in one, the feature is no longer experimental, and a
 route waits more than once on its worker loop. Their frames are fixed-size and never
 move between threads, so they fit lanes when that happens (2026-12-18).
+
+A coroutine may not hold a pending `defer` across a `yield` or a call of another
+coroutine (Goose spec §7.16, "At a yield", rule 4). Plod's package and generator have no
+`defer` today. If Plod ever offers a coroutine (yielding) API, a `defer` added by then to
+a function that runs a caller's block, such as the flag and `defer` that
+`agents/goose.md` gives for undoing work, must be restructured, not carried over: the
+block could then yield while it's pending (2026-12-20).
