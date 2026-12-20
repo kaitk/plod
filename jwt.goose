@@ -3,15 +3,15 @@
 // that imports this module needs goose-hash, for HMAC-SHA-256, which its
 // root file declares at the tag below:
 //
-//   import http from "github.com/kaitk/goose-http@v0.8.10";
-//   import hash from "github.com/kaitk/goose-hash@v0.0.6";
+//   import http from "github.com/kaitk/goose-http@v0.8.11";
+//   import hash from "github.com/kaitk/goose-hash@v0.0.8";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.jwt;
 namespace plod;
 
 import std;
 import json;
-import hash from "github.com/kaitk/goose-hash@v0.0.6";
+import hash from "github.com/kaitk/goose-hash@v0.0.8";
 
 // A key to sign and verify with: its secret, and the name a token's header
 // gives it in "kid".

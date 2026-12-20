@@ -4,7 +4,7 @@
 // own way, or pausing and answering at the TIMEOUT; and plod::ask's own
 // answers to the same refusals, 503 with Retry-After.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.10";
+import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../";
 import expect from "../";
 

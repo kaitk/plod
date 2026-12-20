@@ -5,7 +5,7 @@
 // at the END has them. A route that owns its waits gets its CLOSED for the
 // 503 too.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.10";
+import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../";
 import expect from "../";
 
