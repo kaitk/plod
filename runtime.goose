@@ -679,9 +679,10 @@ fn drop_kept(x: Exchange&) {
 // What on_later calls H with for ev, an event after the request's first
 // call, http::NO_EVENT for nothing, and what serve does itself: a gathered
 // body's pieces, and the limit of one gathered or received. Past its limit
-// a body gets 413 and the connection closes, as http::body_within does, and
-// a gathered one the worker's budget can't hold gets 503 and closes, as
-// http::gather does.
+// a body gets 413 and HTTP/1.1 closes the connection, as http::body_within
+// does, where HTTP/2 and HTTP/3 (H2_MINOR) end only the stream; with a
+// response open, the response is cut instead. A gathered body the worker's
+// budget can't hold gets 503 and closes, as http::gather does.
 fn arrived<S>(ev: http::Event, st: Slot<S>&, out: http::Reply) -> u8 {
     let x .= st.ex;
     let k = ev.kind;
@@ -691,10 +692,11 @@ fn arrived<S>(ev: http::Event, st: Slot<S>&, out: http::Reply) -> u8 {
             let status = http::gather_piece(x.run, ev.data, x.run.head + x.limit);
             guard status == 200 else {
                 release(x);
-                out.keep_alive = false;
                 if status == 413 {
+                    if out.minor != http::H2_MINOR { out.keep_alive = false; }
                     write_error(out, st.state, 413, "payload_too_large", "", -1, "");
                 } else {
+                    out.keep_alive = false;
                     write_error(out, st.state, 503, "unavailable", "", -1, "", "", RETRY_AFTER);
                 }
                 return http::NO_EVENT;

@@ -28,10 +28,12 @@ import http from "github.com/kaitk/goose-http@v0.8.11";
 // the END: when its client goes, when the body passes limit, or when it
 // answers or fails first, after which it gets no more pieces. A
 // Content-Length over limit fails here with 413 payload_too_large, before
-// the body is sent; a chunked body past it gets 413 and the connection
-// closes. Config.max_body caps limit. 500 body_already_read after
-// plod::body, 500 body_too_late at a later call than the request's, and 500
-// not_served outside serve and serve_one.
+// the body is sent; a chunked body past it gets 413, and HTTP/1.1 closes
+// the connection while HTTP/2 and HTTP/3 end only the stream. With a
+// response open, Plod cuts that response instead. Config.max_body caps
+// limit. 500 body_already_read after plod::body, 500 body_too_late at a
+// later call than the request's, and 500 not_served outside serve and
+// serve_one.
 fn body_in_pieces<S, A, R>(cx: Cx<S, A, R>&, limit: i64, u) {
     var x .= cx.ex;
     guard x else { fail(cx, 500, "not_served"); }

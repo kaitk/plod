@@ -3,7 +3,8 @@
 // passes its limit, and where a pause finds no timer free: the framing is
 // Cut, no closing chunk is written, HTTP/1.1 doesn't keep the connection
 // and HTTP/2 does, and the route gets CLOSED once. A body past its limit
-// with no response open gets a whole 413, and HTTP/2 keeps the connection.
+// with no response open, read in pieces or gathered, gets a whole 413, and
+// HTTP/2 keeps the connection.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../";
@@ -42,6 +43,8 @@ fn handle(cx) {
         };
     } else if cx.req.target == "/unbegun" {
         plod::route(cx) { plod::body_in_pieces(cx, 4, Use.Body); };
+    } else if cx.req.target == "/gathered" {
+        plod::route(cx) { plod::text(cx, 200, plod::body(cx, 4)); };
     } else {
         plod::route(cx) {
             plod::body_in_pieces(cx, 4, Use.Body);
@@ -61,7 +64,8 @@ fn give(kind: u8, req: http::Request, data: const u8[:], tag: i32, st: plod::Slo
 // The response to the request for target, after its second event, on a
 // connection of minor's version.
 fn cut(target: const u8[:], minor: i32) {
-    let text = if target == "/body" || target == "/unbegun" {
+    let unbegun = target == "/unbegun" || target == "/gathered";
+    let text = if target == "/body" || unbegun {
         str("POST ", target, " HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n")
     } else {
         str("GET ", target, " HTTP/1.1\r\nHost: x\r\n\r\n")
@@ -79,12 +83,12 @@ fn cut(target: const u8[:], minor: i32) {
         assert(stream.waiting);
         stream.waiting = false;
         give(http::TIMEOUT, req, "", http::NO_ROOM, st, app, reply);
-    } else if target == "/body" || target == "/unbegun" {
+    } else if target == "/body" || unbegun {
         give(http::BODY, req, "too long", 0, st, app, reply);
     }
     expect::same(str(stream.open), "false", str(target, " open, minor ", minor));
-    assert(keep == (minor == http::H2_MINOR));
-    if target == "/unbegun" {
+    expect::same(str(keep), str(minor == http::H2_MINOR), str(target, " kept, minor ", minor));
+    if unbegun {
         // No response was open: a whole 413, and HTTP/2 keeps the connection.
         assert(find(out, "413") >= 0);
     } else {
@@ -100,7 +104,7 @@ fn cut(target: const u8[:], minor: i32) {
 }
 
 fn main() {
-    for target in ["/fail", "/body", "/pause", "/unbegun"] {
+    for target in ["/fail", "/body", "/pause", "/unbegun", "/gathered"] {
         cut(target, 1);
         cut(target, http::H2_MINOR);
     }

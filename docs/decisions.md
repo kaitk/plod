@@ -866,8 +866,9 @@ after the reply, refusals of waits asked again at a `no_room` `TIMEOUT`, and che
 relays and pauses that cross an ask. Four rounds of review found new edges in each,
 and all of it would be removed once each wait has its own address. For the same
 reason Plod's own waits, `plod::ask`, `plod::pause`, and `plod::after_pass`, don't
-refuse at a `no_room` `TIMEOUT`: they wait, and spin, as a wait of `http::later` does,
-and a route that owns its waits checks `plod::no_room` first.
+refuse at a `no_room` `TIMEOUT`: asked again there, they wait, and can spin, as a wait
+of `http::later` does, though HTTP/3 ignores the repeated wait and a queued wake can
+come first. A route that owns its waits checks `plod::no_room` first.
 
 Decided (2026-12-20), replacing the 2026-10-15 entry under "Handlers" and its echo
 in the file entry under "Waiting on another thread" on how a response open at a

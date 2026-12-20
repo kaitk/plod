@@ -71,8 +71,9 @@ Fixed:
   connection, as before. So does a body past its limit with a response open, and a
   paused response that finds no timer free, which Plod ended in order, so that a body
   cut by load looked whole.
-- On HTTP/2, a body past its limit with no response begun gets its 413 and the
-  connection stays open, where Plod closed the whole connection.
+- On HTTP/2 and HTTP/3, a body past its limit with no response begun, gathered by
+  `plod::body` or read with `plod::body_in_pieces`, gets its 413 and the connection
+  stays open, where Plod closed the whole connection.
 - `test/httparena/spec.goose` declares goose-http `v0.8.11`, as the entry does.
 
 ## v0.5.35 (2026-12-20)
