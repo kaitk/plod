@@ -172,8 +172,8 @@ flowchart LR
   generated router uses a `match`. Unmatched requests receive 404, 405, or an
   `OPTIONS` response
   ([routes](docs/reference.md#1-context-and-routes)).
-- **One context.** Every call is on `cx`: the request, the response being written,
-  worker state, and request state.
+- **One context.** `cx` holds what a route works with: the request, the response being
+  written, worker state, and request state.
 - **Middleware is a block** around the routes it applies to. It compiles into the
   handler, so a layer adds no function call ([middleware](docs/reference.md#2-middleware)).
 - **Errors return to the route.** A failure anywhere within a route ends it with a JSON

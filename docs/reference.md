@@ -39,9 +39,11 @@ fn main() {
 
 Plod's calls are functions that take the context first, and Goose lets a function be
 called on its first argument: `cx.text(200, s)` is `plod::text(cx, 200, s)`. These pages
-write the call the first way, and name the function as `plod::text`. Two calls keep
-their namespace, because the argument has a field of the same name:
-`plod::body(cx, limit)`, and `plod::reply(a, data)` on a [lane](#41-lanes).
+write the call the first way, and name the function as `plod::text`. Two kinds of call
+keep their namespace: `plod::body(cx, limit)`, and `plod::reply(a, data)` on a
+[lane](#41-lanes), because the argument has a field of the same name; and a function
+whose name already says what it takes, such as `plod::lane_stop(lane)`,
+`plod::lane_job(jobs, bytes)`, or `plod::prepare_security_headers(options)`.
 
 The context is `plod::Cx<S, A, R>`: the request state, the worker state, and the
 router type. Its `req`, `body`, `out`, and `scratch` carry the request and response.
