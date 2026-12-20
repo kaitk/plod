@@ -5,7 +5,7 @@
 // are goose-tls's, each trusting the one certificate it should get.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import tls from "github.com/kaitk/goose-tls@v0.0.10";
 import plod from "../../";
 import plod.tls;

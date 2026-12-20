@@ -1,6 +1,6 @@
 namespace plod;
 
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 
 // Between http::start and http::finish, or plod::begin and its first send.
 // Validation and serialization are goose-http's; false writes nothing.

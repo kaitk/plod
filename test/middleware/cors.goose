@@ -4,7 +4,7 @@
 // Every answer has Vary: Origin, since a cache may keep one without the CORS
 // fields for a request that needs them.
 import std;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../";
 import expect from "../";
 import common;

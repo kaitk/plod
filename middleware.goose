@@ -7,7 +7,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 
 // Server-Timing as plod::timed writes it before its value, and the spaces it
 // leaves for the value.

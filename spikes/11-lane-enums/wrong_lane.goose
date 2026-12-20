@@ -3,7 +3,7 @@
 // Spike 11: a report's job sent to the writer lane. The lane is typed by its
 // enum, so the call fails to compile. See README.md.
 import std;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../";
 import .app;
 

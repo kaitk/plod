@@ -4,7 +4,7 @@
 // asks gets bytes while the reply's pieces are being collected. Each reply's
 // run is freed, and the pause still ends.
 import std;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../";
 import expect from "../";
 

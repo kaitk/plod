@@ -11,7 +11,7 @@
 //   curl -s -d 'first note' localhost:8080/notes
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../";
 
 enum Use { None, Written }

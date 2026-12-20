@@ -2,7 +2,7 @@
 // one scope, and a middleware of the program's own.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../../";
 
 // Runs F with the request's X-Tenant, or fails with 400 tenant_required.

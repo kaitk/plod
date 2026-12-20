@@ -1,7 +1,7 @@
 // A string with maxLength 20 is 80 bytes, since a code point takes up to 4; a
 // format whose values are ASCII takes 20 (36 for a uuid's exact length).
 import std;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../";
 import plod.gen.gen;
 import common;

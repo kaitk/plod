@@ -3,7 +3,7 @@
 // type, a body the reader refuses, and trailing input.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@2de759d2350d91cb13361beb05824c8fdc94fcba";
+import http from "github.com/kaitk/goose-http@v0.8.10";
 import plod from "../../";
 import expect from "../";
 import expect.gen.api_gen;

@@ -3,6 +3,25 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.5.34 (2026-12-20)
+
+goose-http `v0.8.10`, with what a reverse proxy needs, and a `return` that would stop a
+worker refused at compile time. Built with Goose `v2026.6`; goose-compress `v0.1.7`,
+goose-hash `v0.0.6`, and goose-tls `v0.0.10` as before.
+
+Changed:
+
+- A `return` in the block given to `plod::serve`, `plod::serve_epoll`, or `plod::lane`
+  doesn't compile. It ended the worker, or the lane's thread, and left its clients
+  waiting. A program with one should put the handler in a named function, which may
+  return early ([reference](docs/reference.md#1-context-and-routes)).
+- goose-http `v0.8.10`: `http::take_input`, `http::hold_input`, `http::cut`,
+  `http::resolve`, and the module `http.response` for proxies, and `http::wait_socket` on
+  macOS with `http::serve`. `http::serve` closes a connection whose response ends short
+  at a `WAKE`, which stayed open.
+- The docs and examples call Plod's functions on their first argument, as
+  `cx.take<T>()`. The other form, `plod::take<T>(cx)`, works as before.
+
 ## v0.5.33 (2026-12-19)
 
 Fixes from a security audit, in Plod and in goose-http `v0.8.9`, and shorter ways to
