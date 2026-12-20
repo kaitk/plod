@@ -48,6 +48,7 @@ fn resume(u: Use.Asked, cx) {
     plod::send(cx, str("[", kind_of(cx), " to asked: ", cx.body, "]"));
     if cx.kind == http::BODY && cx.body == "again" { plod::ask(cx, cx.app.to, Asks.Ask, 200); }
     if cx.kind == http::BODY && cx.body == "check" && plod::is_waiting(cx) { plod::send(cx, "[waiting]"); }
+    if plod::no_room(cx) { plod::send(cx, "[no_room]"); }
     if cx.kind == http::TIMEOUT { cx.state.use = Use.Echo; }
 }
 
@@ -96,6 +97,9 @@ fn main() {
     print(upgraded(app, "/ask", "after", [plod::Wake { sent: "again", data: data }]));
     // A route can tell it waits already before it asks.
     print(upgraded(app, "/ask", "after", [plod::Wake { sent: "check", data: data }]));
+    // goose-http's TIMEOUT at once, for want of a timer, which plod::no_room
+    // tells from the wait's own.
+    print(upgraded(app, "/ask", "after", [plod::Wake { sent: "during", timeout: true, early: true }]));
 
     let n = http::mail_take(box) { key, tag, bytes => };
     print("jobs sent: ", n);

@@ -854,8 +854,9 @@ Decided (2026-12-20): an exchange's address is one, shared by `http::wake` of a 
 stream and a lane's reply to its ask, and Plod doesn't tell the two apart. A wake
 that comes while the exchange asks is taken for the reply, and a reply that comes
 after its ask's `TIMEOUT`, to a route that waits again, for what that wait waits for.
-The reference states it as a rule: a stream whose address others hold takes it out
-before it asks, or doesn't ask. goose-http's reserved waits (P-l) will give each wait
+The reference states it as a rule: a stream asks only before it gives out its
+address, since wakes already queued for it still come after it is taken out of a
+list. goose-http's reserved waits (P-l) will give each wait
 its own address, booked before the job is sent, so a reply can only reach the wait
 that asked for it, and a refusal for want of a timer comes before the job is sent.
 Plod drops the rule then. This rejected, for this release, telling replies from wakes
@@ -870,8 +871,10 @@ and a route that owns its waits checks `plod::no_room` first.
 Decided (2026-12-20): a successful `plod::ask` clears the mark of a pause before
 `plod::begin`, so an ask after such a pause that a wake ended gets its own 504 at its
 `TIMEOUT`, not the pause's. `plod::pause(cx, ms)` fails with 500 `already_waiting`
-when the route already waits, as the form with `u` does: after an ask in the same
-call, it replaced the ask's wait.
+after an ask in the same call, whose wait it replaced, losing the reply's time limit;
+a second pause in a call still sets the time again, as in v0.5.35, since a stream
+that pauses twice loses nothing. Rejected: refusing any pause while the route
+waits, as the form with `u` does, which would break that.
 
 Decided (2026-10-23): `plod::try_ask` is `plod::ask` that returns its refusal at
 admission, where `plod::ask` answers it with 503. It returns `http::SENT`, or why the

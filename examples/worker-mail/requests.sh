@@ -43,6 +43,11 @@ before_beat() {
     fi
 }
 req GET /health
+# A stream that reconnects before the first note starts from the journal's
+# start.
+listen early 11
+hang_up early
+shown early
 # Two streams wait, each with its first frame in. A note wakes both, before
 # their first heartbeat (setup.sh: a second), whichever workers they are on.
 listen first
@@ -58,6 +63,7 @@ seen second 'second note'
 hang_up first
 hang_up second
 req POST /notes -d ''
+req POST /notes --data-binary "$(printf 'a\rb')"
 before_beat first 'first note'
 before_beat second 'first note'
 shown first

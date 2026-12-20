@@ -805,15 +805,15 @@ and the request state holds the route's progress.
 
 | The route called | The case function gets `cx.kind` | Plod handles |
 |---|---|---|
-| `plod::ask` | `http::WAKE`, at the lane's mark, with the job and its answer in `cx.reply`; on an upgraded connection, also `http::BODY` per arrival during the wait, and `http::TIMEOUT` | a refusal; a value's pieces, collected for one `WAKE`; `TIMEOUT`: 504 `timeout`, or 503 `unavailable` with `Retry-After: 1` for goose-http's `TIMEOUT` at once, with no timer free; except on an upgraded connection, whose route gets either |
+| `plod::ask` | `http::WAKE`, at the lane's mark, with the job and its answer in `cx.reply`; on an upgraded connection, also `http::BODY` per arrival during the wait, and `http::TIMEOUT` | a refusal; a value's pieces, collected for one `WAKE`; `TIMEOUT`: 504 `timeout`, or 503 `unavailable` with `Retry-After: 1` for goose-http's `TIMEOUT` at once, with no timer free, which comes after the job is sent, so the job may have run; except on an upgraded connection, whose route gets either. A wake of the exchange's address, or a late reply, during the ask is taken for the reply ([interim rules](#44-worker-mail)) |
 | `plod::body_in_pieces` | `http::BODY` per piece, in `cx.body`; then `http::END`; or `http::CLOSED` | the limit: 413 |
 | `plod::begin` | `http::MORE`; `http::CLOSED` | a `HEAD` request: no calls |
 | `plod::pause`, before `plod::begin` | `http::TIMEOUT`; `http::WAKE` for an `http::wake` of its address | goose-http's `TIMEOUT` at once, with no timer free: 503 `unavailable` with `Retry-After: 1` |
 | `plod::pause`, after `plod::begin` | `http::TIMEOUT`, the response still open; `http::WAKE` for an `http::wake` of its address; `http::CLOSED` if the client goes first | goose-http's `TIMEOUT` at once, with no timer free: the response ends, then `CLOSED` |
-| `plod::own_waits`, then a wait of goose-http's, such as `http::wait_socket` | `http::WAKE` when the socket is ready or mail comes, with the mail's bytes in `cx.reply`; `http::TIMEOUT`, goose-http's at once included, which `cx.no_room()` tells apart; `http::CLOSED` if the client goes during a wait | nothing: the route answers each; a wait it begins again at goose-http's `TIMEOUT` at once, by any call, `plod::ask` and `plod::pause` included, gets another at once, so the route checks `cx.no_room()` first |
+| `plod::own_waits`, then a wait of goose-http's, such as `http::wait_socket` | `http::WAKE` when the socket is ready or mail comes, with the mail's bytes in `cx.reply`; `http::TIMEOUT`, goose-http's at once included, which `cx.no_room()` tells apart; `http::CLOSED` if the client goes during a wait | nothing: the route answers each; a wait it begins again at goose-http's `TIMEOUT` at once, by any call, `plod::ask` and `plod::pause` included, can spin while no timer is free, so the route checks `cx.no_room()` first; a reply that comes after its ask's `TIMEOUT` is taken for the next wait's `WAKE` ([interim rules](#44-worker-mail)) |
 | `plod::after_pass` | `http::WAKE` once the worker's pass of events has been handled; `http::TIMEOUT` if the wake couldn't be queued; `http::CLOSED` if the client goes first | nothing: the route answers each |
 | `plod::file`, `plod::files` | `http::MORE`; `http::CLOSED`, both for `plod::send_file` | a range, as 206; 304, 416, and `HEAD`: no calls |
-| `plod::upgrade` | `http::BODY` per arrival; `http::CLOSED`; `http::DRAINED` after `http::after_drain` | |
+| `plod::upgrade` | `http::BODY` per arrival; `http::CLOSED`; `http::DRAINED` after `http::after_drain`; `http::TIMEOUT` of a wait it asks, goose-http's at once included, where a wait asked again can spin, and a late reply is taken for the next wait's `WAKE` ([interim rules](#44-worker-mail)) | |
 | `plod::ws_upgrade` | `http::BODY` per arrival and `http::CLOSED`, both for `plod::ws_read`; `http::DRAINED` after `http::after_drain` | pings, Closes, and frames the protocol forbids ([WebSocket](#43-websocket)) |
 | `plod::relay`, at a reply's first piece | none | the reply's later pieces |
 
@@ -824,15 +824,21 @@ passes its limit, when the route answers or fails before a body's `END`, when it
 fails with its response begun, or when Plod ends a paused response; and to a route
 that called `own_waits`, when the client goes during a wait. Anything the case function writes is discarded. A route that answers at the
 `END`, or calls `plod::end`, gets none, nor does one that only asked, or paused before a response.
+A client that shuts its sending side (`SHUT_WR`) after a whole plain HTTP/1.x request
+gets an answer written in the request's call, but not one the route defers with
+`plod::ask` or `plod::pause`: goose-http takes the shutdown as the client gone, as
+Node and nginx do by default, where Go's `net/http` answers, and the deferred answer
+goes nowhere ([goose-http v0.8.11](https://github.com/kaitk/goose-http/blob/main/CHANGELOG.md#v0811-2026-12-20)).
 A stream, as a Server-Sent Events response, ends in one of these ways: the client goes,
 Plod ends a pause with no timer free, or the route fails, which cuts the response
 short, and the route gets `CLOSED`; or the route calls `plod::end`, and gets nothing
 more. What the stream holds in the worker state, such as its place in a list, is
 released at its `CLOSED`, and before its own `plod::end`.
 
-A failure after a response has begun can't be answered: its head has already been sent. The route
-leaves the response unended, goose-http closes the connection, and the client sees the
-response cut short.
+A failure after a response has begun can't be answered: its head has already been sent.
+Plod cuts the response (`http::cut`): on HTTP/1.x goose-http closes the connection with
+the response unended, and on HTTP/2 and HTTP/3 it resets the stream, so the client sees
+the response cut short, never a part of it as the whole.
 
 | Call | Does | Fails with |
 |---|---|---|
@@ -841,7 +847,7 @@ response cut short.
 | `cx.pause(ms, u)` | With `u` in `cx.state.use`, pauses the route for `ms` milliseconds before a response has begun, as a long poll does: `TIMEOUT` comes after `ms` milliseconds, or `WAKE` sooner for an `http::wake` of the address it returns, as for `cx.pause(ms)`, and the case function answers or waits again. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, or with no mail slots, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers with 503 `unavailable` and `Retry-After: 1` without calling the handler. | 500 `already_waiting`; 500 `not_served` outside `plod::serve` and `serve_one` |
 | `cx.pause(ms)` | Pauses the response `plod::begin` began, for events sent over time such as Server-Sent Events: `TIMEOUT` comes after `ms` milliseconds, and the case function sends the next piece and pauses again, or ends. What was sent still goes out meanwhile, and no `MORE` comes until the pause ends; a `TIMEOUT` call that neither pauses nor ends gets `MORE` next. Call it in the route, or at `MORE`, `TIMEOUT`, or `WAKE`. Returns the stream's address, the same at each pause, which `http::wake(to, 0)` from the same worker ends the pause at with `WAKE` ([Worker mail](#44-worker-mail)). A wake is a doorbell: it may come with nothing new. The address is also where a lane's reply comes while the exchange asks, so a wake then is taken for the reply ([Worker mail](#44-worker-mail)). Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers by ending the response. | 500 `not_sending` without a response begun and open; 500 `already_waiting` after `plod::ask` in the same call, whose wait it would replace; 500 `not_served` outside `plod::serve` and `serve_one` |
 | `cx.own_waits(u)` | With `u` in `cx.state.use`, gives the route every event of the waits it begins itself with goose-http, as on a socket with `http::wait_socket`, or for mail with `http::later`, as a database pool does: the `WAKE`, the `TIMEOUT`, which Plod then doesn't answer, goose-http's at once with no timer free included, and the `CLOSED` of a client that goes during a wait, where the route gives back what it holds. It holds from the call to the end of the exchange, so a `plod::ask`'s `TIMEOUT` comes to the route too. Each wait needs `Config.mail_slots` and `max_waiting`, as `http::later`'s does. | 500 `not_served` outside `plod::serve` and `serve_one` |
-| `cx.no_room()` | At a `TIMEOUT`, whether it is goose-http's at once, for want of a timer (`http::NO_ROOM`: past `max_waiting`, or with no mail slots), rather than the wait's time limit passing; false at any other event. A route that owns its waits, or an upgraded connection's, gets both kinds. One that waits again at a `no_room` `TIMEOUT`, by any call, `plod::ask`, `cx.pause`, and `cx.after_pass` included, gets another at once, on the loop's next pass, and spins until a timer frees: it answers there, as with `cx.unavailable()`, 503 with `Retry-After`, or ends its response, and gives back what it holds. Stays true for the rest of the call, after `cx.end()` too. | |
+| `cx.no_room()` | At a `TIMEOUT`, whether it is goose-http's at once, for want of a timer (`http::NO_ROOM`: past `max_waiting`, or with no mail slots), rather than the wait's time limit passing; false at any other event. A route that owns its waits, or an upgraded connection's, gets both kinds. One that waits again at a `no_room` `TIMEOUT`, by any call, `plod::ask`, `cx.pause`, and `cx.after_pass` included, can get another at once, on the loop's next pass, and spin while no timer is free; on HTTP/3 the wait is ignored ([interim rules](#44-worker-mail)). It answers there, as with `cx.unavailable()`, 503 with `Retry-After`, or ends its response, and gives back what it holds. Stays true for the rest of the call, after `cx.end()` too. | |
 | `cx.after_pass(u, ms)` | `cx.own_waits(u)`, then a wake of the exchange itself, which goose-http delivers once the worker has handled the rest of its pass of events: every route that called it in the pass has run before the first `WAKE`, which can commit what they all wrote, as group commit does ([`examples/group-commit/`](../examples/group-commit/main.goose)). Mail that comes mid-pass delivers the wakes asked so far early, which splits a group. `TIMEOUT` after `ms`, 1,000 by default, only if the wake couldn't be queued. `serve_one` gives the `WAKE` only from its wakes. Needs `Config.mail_slots` and `max_waiting`. | 500 `not_served` outside `plod::serve` and `serve_one` |
 | `cx.send(data)` | `http::send`: the next piece, or raw bytes after an upgrade. | |
 | `cx.end(trailers)` | `http::end`: ends the response, with trailers when chunked, or closes an upgraded connection. The route gets no more calls. | |
@@ -957,8 +963,8 @@ plod::run(cfg, App { reports: reports }, worker);
 | `plod::lane(box, jobs) { u, a => ... }` | A lane thread's loop: the block gets each job, a `U` of `jobs`, a `plod::Jobs<U>`, and `a`, where its reply goes, in the order they came, until the lane is stopped and its box empty; then closes the box. A `return` in the block doesn't compile; `run` may return early. A job the block neither replies to nor fails refuses with 500 `no_reply`. | |
 | `plod::lane_job(jobs, bytes) { u, a => ... }` | One job of `plod::lane`, from a message's bytes: for a thread that writes its own loop, as one doing timed work between jobs does, and for a test that reads the job a route sent, with a `plod::Jobs<U> { .. }` of its own. `plod::lane_of<U>(box, mark)`, a lane of a box with no thread, and a `plod::Jobs<U>` literal passed here are for tests and hand-written loops: nothing checks their `U` against the lane's enum, as `plod::lane_open` checks a thread's. | |
 | `plod::lane_stop(lane)` | `http::lane_stop`: stops every box of `lane` and waits for its threads, each of which takes what its box holds first. A full box can't refuse the stop. Written as `defer plod::lane_stop(lane);` right after the open, so that it runs when `main` returns, after the workers. | |
-| `cx.ask(lane, job, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with the lane's mark in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`, every box is full, or the lane is stopped; 500 `job_too_long`, before the job is sent, when the job is longer than a slot of the lane's box, which no retry admits; 500 `job_too_large`, before the job is sent, when the job and its 4-byte length don't fit one message of the reply; 500 `already_waiting` |
-| `cx.try_ask(lane, job, ms, most)` | `plod::ask`, except that a job it can't admit doesn't fail the route. Returns `http::SENT` once the job is sent, the route waiting as `plod::ask` leaves it, or else why not, with nothing sent or promised and `cx.state.use` as it was: `plod::NO_BUDGET` when the gather budget can't promise `most`, `http::FULL` when every box is full, `http::STALE` once the lane is stopped, or `http::TOO_LONG` for a job longer than a slot. goose-http's `TIMEOUT` at once, with no timer free, comes after the handler returns, as for `plod::ask`. | 500 `job_too_large`; 500 `already_waiting` |
+| `cx.ask(lane, job, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with the lane's mark in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`, every box is full, or the lane is stopped; 500 `job_too_long`, before the job is sent, when the job is longer than a slot of the lane's box, which no retry admits; 500 `job_too_large`, before the job is sent, when the job and its 4-byte length don't fit one message of the reply; 500 `already_waiting`. The 503 for want of a timer comes after the job is sent: the job may have run, so a write a client retries is idempotent, as with a key the client sends, until goose-http's reserved waits refuse before the job is sent |
+| `cx.try_ask(lane, job, ms, most)` | `plod::ask`, except that a job it can't admit doesn't fail the route. Returns `http::SENT` once the job is sent, the route waiting as `plod::ask` leaves it, or else why not, with nothing sent or promised and `cx.state.use` as it was: `plod::NO_BUDGET` when the gather budget can't promise `most`, `http::FULL` when every box is full, `http::STALE` once the lane is stopped, or `http::TOO_LONG` for a job longer than a slot. goose-http's `TIMEOUT` at once, with no timer free, comes after the handler returns, as for `plod::ask`, when the job is already sent and may have run. | 500 `job_too_large`; 500 `already_waiting` |
 | `a.reply_value(v)` | On the lane: replies `v`, a flat value, after the job, in pieces of the worker's message size, each marked as a value's, which the worker collects whole before the `resume` runs. A piece that finds the worker's box full waits for room, a millisecond at a time, until the route's wait ends. Returns false once the route has gone. | The route: 502 `reply_too_large` past the `most` its `plod::ask` gave |
 | `plod::reply(a, data)` | On the lane: replies `data` after the job, in pieces of the worker's message size, for `plod::relay`, waiting for room as `plod::reply_value` does. Returns false once the route has gone. | |
 | `a.fail(status, code)` | On the lane: refuses the job, which fails the route with `status` and `code` before its `resume` runs, waiting for room as `plod::reply_value` does. A domain's `check(e, x)` that calls `x.fail(...)` serves a route's `cx` and a lane's `a` alike. | |
@@ -1089,7 +1095,10 @@ cx.sse_comment("alive");
 cx.pause(15000);
 ```
 
-At each timeout, send the next event or a heartbeat and pause again. A stream that
+At each timeout, send the next event or a heartbeat, and pause again at the `MORE` that
+follows once the client has taken it: a stream that pauses again at once keeps writing
+heartbeats to a client that has stopped reading, as an HTTP/2 stream whose window stays
+shut, without bound. A stream that
 another thread's writes wake, such as a database's writer's, gets a `WAKE` through the
 worker's mail ([Worker mail](#44-worker-mail)). The existing
 [later-call rules](#4-later-calls) apply, including timer capacity and `CLOSED` when
@@ -1106,8 +1115,9 @@ arguments are the event's name, its data, then its id:
 cx.sse_event("note", text, str(row));
 ```
 
-A stream's pause takes one of the worker's `Config.max_waiting` timers for as long as
-the stream lasts. goose-http tells a pause there is no timer free only after the
+A paused stream holds one of the worker's `Config.max_waiting` timers while it waits;
+one catching up through `MORE` holds none, so counting open streams, as below, is the
+safe bound. goose-http tells a pause there is no timer free only after the
 handler returns, by when the stream's head has gone, so Plod can't answer that stream
 503: it ends the stream, which the browser reconnects after its retry delay, which
 `cx.sse_retry(ms)` at the start sets, and the browser chooses without it. A server that
@@ -1167,8 +1177,9 @@ Once the connection closes, from either side, the case function gets `CLOSED`, w
 on a lane gets the frames in the mark's `resume`, as for [`plod::upgrade`](#4-later-calls).
 Its `TIMEOUT` comes to the case function too, goose-http's at once with no timer free
 included: there `cx.no_room()` is true, and the case function closes the connection or
-goes on without waiting, since a wait asked there, `plod::ask`'s included, gets another
-`TIMEOUT` at once.
+goes on without waiting, since a wait asked there, `plod::ask`'s included, can spin. A
+reply that comes after its ask's `TIMEOUT` is taken for the next wait's event
+([the two interim rules](#44-worker-mail)).
 A route that publishes to a client that may read slowly calls
 `http::after_drain(cx.out)` after a batch, and sends the next one when the case function
 gets `http::DRAINED`
@@ -1208,7 +1219,7 @@ still point into (spec §5.1).
 | `plod::serve(cfg, app, fresh, handle, resume, mail)` | `plod::serve(cfg, app, fresh, handle, resume)`, and `mail(app, tag, data)` for each message to the worker's address. The call belongs to no request: it answers nothing, and `data` lasts until it returns. `plod::serve_epoll` has the same form, and `plod.tls` and `plod.h3` have it with their servers before `handle`. |
 | `http::worker_address()` | The worker's address, from a route or `mail`, while its loop runs: a route hands it to the lane, as in a job. Before the loop, in the `thread_fn`, it is an address every send finds `STALE`. |
 | `cx.pause(ms)`, `cx.pause(ms, u)` | Return the route's address, the same at each pause of the exchange, for the worker to keep in `app` ([Later calls](#4-later-calls)). |
-| `http::wake(to, 0)` | From the worker that serves `to`, wakes that route with `http::WAKE` once the call that asked returns. `http::STALE` for a route that has ended or doesn't wait. A worker queues up to 512 wakes outside its box; past them in one pass, a wake is a message in the box, and `http::FULL` when the box is full. |
+| `http::wake(to, 0)` | From the worker that serves `to`, wakes that route with `http::WAKE` once the call that asked returns. `http::STALE` for a route that has ended or doesn't wait. A worker holds up to 512 of its own wakes not yet delivered outside its box; past them, a wake is a message in the box, and `http::FULL` when the box is full. |
 
 A worker has an address only with `Config.mail_slots` and `max_waiting` set: both are 0
 by default, and a send to a worker without them returns `http::STALE`. The forms of
@@ -1228,19 +1239,31 @@ A stream ends at its client's going, when Plod ends a pause with no timer free, 
 its own failure, which cuts it short, and then gets `CLOSED`, where it takes its
 address out of `app`; or at its own `plod::end`, which gives no `CLOSED`, so it takes
 its address out before it ([Later calls](#4-later-calls)). Keep the address that
-`cx.pause` returns, in the request state, for that: a later call that doesn't pause
-has no other way to it.
+`cx.pause` returns in the request state for that, or read it from
+`cx.out.stream.later`, which holds it for the whole exchange.
 
-**A stream that others wake doesn't ask while they can.** An exchange has one address:
+**A stream asks only before it gives out its address.** An exchange has one address:
 the one `cx.pause` returns is also the one a lane's reply comes back to while the
 exchange asks (`plod::ask`). Until goose-http gives each wait an address of its own, a
 wake that comes during an ask is taken for the reply, and fails the route with 502
-`bad_reply`, or, with a reply's tag bits, is read as one. So a stream whose address is
-in a list that wakes it takes the address out of the list before it asks, and adds it
-again at its next pause, or doesn't ask. The same holds for a reply that comes late,
-after its ask's `TIMEOUT`, to a route that then waits again, as one that owns its waits
-or an upgraded connection's does: it is taken for what that wait waits for. The
-example's stream asks only before its first pause, while no list holds its address.
+`bad_reply`, or, with a reply's tag bits, is read as one. Taking the address out of the
+list that wakes it isn't enough: wakes already sent to it, queued in the worker or
+on their way, still come, and one of them can end the ask. So a stream asks only
+before its address is in any list, as the example's does at its first call, or
+while it is sure no wake for it is outstanding. A reply that comes late, after its
+ask's `TIMEOUT`, to a route that then waits again, as one that owns its waits or an
+upgraded connection's does, is taken for what that wait waits for in the same way.
+
+**A wait asked again at goose-http's `TIMEOUT` for want of a timer can spin.** At a
+`TIMEOUT` where `cx.no_room()` is true, a route that waits again, by `http::later`,
+`http::wait_socket`, `plod::ask`, `cx.pause`, or `cx.after_pass`, can get another such
+`TIMEOUT` at once, pass after pass, while no timer is free. It answers or ends there
+instead. On HTTP/3, goose-http gives that `TIMEOUT` once, in the same pass, and
+ignores a wait asked again there: the route gets no later call for it. There too it
+answers or ends.
+
+Both rules end with goose-http's reserved waits, which book a wait's timer and an
+address of its own before the job is sent.
 
 [`examples/worker-mail`](../examples/worker-mail/main.goose) keeps notes in a journal
 on a lane that mails each worker after each note, and streams them with their ids,
@@ -1279,7 +1302,7 @@ another shape, as the end of this section shows:
 | 413 | `payload_too_large` | `plod::body`, `plod::body_in_pieces`, `plod::take` of a schema type, and the form extractors: a body over the limit |
 | 415 | `unsupported_media_type` | `plod::take` of a schema type: a JSON body sent as another media type; the form extractors: a body that isn't `application/x-www-form-urlencoded`; the multipart extractors: a body that isn't `multipart/form-data` with a usable boundary; `plod::grpc_message`: a request that isn't a gRPC call |
 | 426 | `upgrade_required`, with `Connection: Upgrade` and `Upgrade: websocket`, or `Sec-WebSocket-Version: 13` | `plod::ws_upgrade`: a request that doesn't ask for a WebSocket, or asks for another version |
-| 500 | `already_waiting` | `plod::ask` or `cx.pause(ms, u)` while the route waits already, as at an upgraded connection's `BODY` during a wait |
+| 500 | `already_waiting` | `plod::ask` or `cx.pause(ms, u)` while the route waits already, as at an upgraded connection's `BODY` during a wait; `cx.pause(ms)` after `plod::ask` in the same call |
 | 500 | `body_already_read` | `plod::body_in_pieces` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, or `plod::body` after `plod::body_in_pieces` |
 | 500 | `body_too_late` | `plod::body`, `plod::body_in_pieces`, and the extractors that read the body, at a later call than the request's, as in a `resume` |
 | 500 | `file_unreadable` | `plod::file`: a file that couldn't be opened for another reason |

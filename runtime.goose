@@ -424,6 +424,8 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
     // A pause's own goes to H below, as a WAKE does, so that the handler is
     // inlined at one call here, and so does every TIMEOUT of a route that
     // owns its waits, and its CLOSED where on_later doesn't give it one.
+    // PAUSED can outlive a pause that a WAKE ended: plod::ask clears it, and
+    // a wait of the route's own, as http::later, keeps the pause's TIMEOUT.
     if ev.kind == http::TIMEOUT {
         let paused = (st.ex.mode & PAUSED) != 0;
         let no_room = (ev.tag & http::NO_ROOM) != 0;
@@ -863,8 +865,7 @@ fn end_wait<S>(st: Slot<S>&, out: http::Reply, status: i32, code: const u8[:], c
     if !out.stream.open {
         write_error(o, st.state, status, code, "", -1, "", "", retry_after);
     } else if cut {
-        out.stream.open = false;
-        out.keep_alive = false;
+        http::cut(out);
     }
     settle_kept(st.ex, o, from);
     drop_kept(st.ex);
@@ -970,8 +971,9 @@ inline fn route<S, A, F>(cx: Cx<S, A, http::Router>&) { F(); }
 
 // The route around F. The first answer wins: a failure after the handler
 // wrote an answer leaves it as it is, and one with a response open, its head
-// sent, cuts it short: the response stays unended and the connection closes,
-// so the client sees it end early. routed can't take an answer back, since
+// sent, cuts it short (http::cut): HTTP/1.x closes the connection with the
+// response unended, and HTTP/2 and HTTP/3 reset the stream, so the client
+// never takes a partial body for a whole one. routed can't take an answer back, since
 // shrinking the write buffer is refused while a slice of the request is live
 // (spec §5.1: a parameter's slices may point into any array of their type).
 inline fn routed<F>(cx) {
@@ -982,8 +984,7 @@ inline fn routed<F>(cx) {
         // the body, unanswered, or a call that answered first (plod.grpc).
         if f.status == 0 {
         } else if cx.out.stream.open {
-            cx.out.stream.open = false;
-            cx.out.keep_alive = false;
+            http::cut(cx.out);
         } else if cx.out.buf.len == mark {
             write_error(cx.out, cx.state, f.status, f.code, f.detail, f.at, "", f.challenge,
                         if f.retry { RETRY_AFTER } else { "" });

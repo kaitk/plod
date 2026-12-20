@@ -78,7 +78,7 @@ fn handle(cx) {
         };
         cx.post("/notes") {
             let text = plod::body(cx, 64);
-            guard text.len > 0 && find(text, "\n") < 0 else { cx.fail(422, "one_line"); }
+            guard text.len > 0 && find(text, "\n") < 0 && find(text, "\r") < 0 else { cx.fail(422, "one_line"); }
             var t: u8[..64] = "";
             t.append(text);
             cx.ask(cx.app.setup.notes, Notes.Add { text: t });
@@ -126,7 +126,8 @@ fn go_on(cx) {
 // Sends each whole note in the next BATCH bytes of the journal past the
 // stream's place, and moves its place past them. True when there was none,
 // or the read failed: the next wake or heartbeat tries again from the same
-// place.
+// place. A file read per wake keeps the example short: a real store would
+// keep its recent tail in memory.
 fn caught_up(cx) -> bool {
     var text: u8[>..] = [];
     let n = read_file(cx.app.setup.journal.path, cx.state.at, BATCH, text);
@@ -159,7 +160,10 @@ fn resume(u: Notes.Listen, cx) {
 
 fn resume(u: Notes.Add, cx) { cx.json_bytes(201, str("{\"id\":", cx.answer<Added>().id, "}")); }
 
-// A wake, or MORE, catches up; a heartbeat sends a comment first. A client
+// A wake, or MORE, catches up; a heartbeat sends a comment, and the stream
+// pauses again only at the MORE that says the client took it, so a client
+// that stops reading, as an HTTP/2 stream whose window stays shut, isn't
+// sent heartbeats without bound. A client
 // that goes, or a pause past Config.max_waiting, which Plod ends, gives
 // CLOSED: the stream's count and address go. The stream never ends itself,
 // which would give no CLOSED.
@@ -176,7 +180,10 @@ fn resume(u: Use.Stream, cx) {
         }
         return;
     }
-    if cx.kind == http::TIMEOUT { cx.sse_comment("heartbeat"); }
+    if cx.kind == http::TIMEOUT {
+        cx.sse_comment("heartbeat");
+        return;
+    }
     go_on(cx);
 }
 
@@ -246,6 +253,10 @@ fn main() {
         // next, and one longer than BATCH would hold a stream in place.
         guard whole_notes(text) else { write_stderr("JOURNAL ends in part of a note, or has one too long\n"); exit(2); }
         journal.bytes = n;
+    } else {
+        // An empty journal, so a stream that reconnects before the first
+        // note reads it from the start, rather than fail to read it.
+        guard write_file(path, "") else { write_stderr("JOURNAL can't be made\n"); exit(2); }
     }
     var heartbeat: i64     = 15000;
     var beat:      u8[>..] = [];

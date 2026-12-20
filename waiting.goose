@@ -96,10 +96,15 @@ fn is_waiting(cx) -> bool { cx.out.stream.waiting }
 // which a second job's reply would share. Needs
 // Config.mail_slots and max_waiting: past max_waiting, or without them,
 // goose-http has no room for the wait, and the route gets 503 unavailable
-// with Retry-After at once. On an upgraded connection, the mark's resume gets
-// the client's bytes as BODY while it waits, and TIMEOUT in place of 504 or
-// 503. Under serve, the reply is promised most bytes of the worker's gather
-// budget (Config) while the route waits, a reply_value's pieces collected
+// with Retry-After at once, after the job is sent: the job may have run, so
+// a write a client retries is idempotent. On an upgraded connection, the
+// mark's resume gets the client's bytes as BODY while it waits, and TIMEOUT
+// in place of 504 or 503; asked again at a no_room TIMEOUT, the wait can
+// spin. The reply comes to the exchange's one address, which a wake of a
+// paused stream and a reply after an earlier ask's TIMEOUT share, and either
+// is taken for it (docs/reference.md, "Worker mail"). Under serve, the
+// reply is promised most bytes of the worker's gather budget (Config)
+// while the route waits, a reply_value's pieces collected
 // within them: a budget that can't promise them fails the route with 503
 // unavailable and Retry-After before the job is sent, and a reply_value
 // past them gets 502 reply_too_large.
@@ -121,7 +126,8 @@ let NO_BUDGET: i32 = 4;
 // than a slot. The route then answers its own way, or pauses and asks
 // again, as a Tina handler decides what follows a send to a full mailbox.
 // goose-http's lack of a timer past max_waiting still comes after the
-// handler returns, as for ask. Fails as ask does with 500 job_too_large and
+// handler returns, as for ask, with the job sent, and the same address
+// rule holds. Fails as ask does with 500 job_too_large and
 // 500 already_waiting.
 fn try_ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 = REPLY_LIMIT) -> i32 {
     if is_waiting(cx) { fail(cx, 500, "already_waiting"); }

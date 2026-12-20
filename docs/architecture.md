@@ -245,8 +245,8 @@ once its box is stopped and empty, so the jobs queued before the stop are still 
 A lane can also mail a worker itself, at its own address, as a writer does after a
 commit that the worker's streams wait for. `plod::serve` given a `mail` function after
 `handle` and `resume` calls it with the worker state and the message, and the worker
-wakes its own streams with `http::wake`, which takes no slot of its box
-([Worker mail](reference.md#44-worker-mail)).
+wakes its own streams with `http::wake`, which takes no slot of its box while fewer
+than 512 of its wakes wait to be delivered ([Worker mail](reference.md#44-worker-mail)).
 
 An abort in any thread, worker or lane, ends the process, as an abort in Goose does; a
 service manager, such as systemd, Docker, or Kubernetes, restarts it

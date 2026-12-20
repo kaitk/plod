@@ -1,6 +1,10 @@
 GET /health 200 ok
+GET /events early:
+retry: 2000
+
 POST /notes 201 {"id":11}
 POST /notes 201 {"id":23}
+POST /notes 422 {"error":"one_line"}
 POST /notes 422 {"error":"one_line"}
 GET /events first: first note, before its first heartbeat
 GET /events second: first note, before its first heartbeat

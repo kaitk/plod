@@ -10,7 +10,7 @@ import expect from "../";
 
 enum Jobs { Slow }
 
-enum Use { None, Socket, Asked }
+enum Use { None, Socket, Stream, Asked }
 
 struct St { use: Use = Use.None, wakes: i64 = 0 }
 
@@ -44,6 +44,15 @@ fn resume(u: Use.Socket, cx) {
     }
 }
 
+// A stream that ends at goose-http's TIMEOUT at once: no_room holds after
+// plod::end.
+fn resume(u: Use.Stream, cx) {
+    if cx.kind == http::TIMEOUT && plod::no_room(cx) {
+        plod::end(cx);
+        if plod::no_room(cx) { cx.app.log.append("E "); }
+    }
+}
+
 fn resume(u: Use.Asked, cx) {
     format(cx.app.log, "A", cx.kind, " ");
     resume(plod::job<Jobs>(cx), cx);
@@ -59,6 +68,12 @@ fn handle(cx) {
     plod::routes(cx) { cx =>
         plod::get(cx, "/socket") {
             plod::own_waits(cx, Use.Socket);
+            http::later(cx.out, 50);
+        };
+        plod::get(cx, "/stream") {
+            plod::begin(cx, 200, "text/plain", -1, Use.Stream);
+            plod::own_waits(cx, Use.Stream);
+            plod::send(cx, "x");
             http::later(cx.out, 50);
         };
         plod::get(cx, "/ask") { plod::ask(cx, cx.app.to, Jobs.Slow); };
@@ -95,6 +110,12 @@ fn main() {
     expect::same(expect::status_of(early), "HTTP/1.1 503 Service Unavailable", "early status");
     assert(find(early, "\r\nRetry-After: 1\r\n") >= 0);
     expect::same(log, "N ", "early's calls");
+
+    // A stream that ends there: no_room still holds after plod::end.
+    log.clear();
+    let ended = req("/stream", [plod::Wake { timeout: true, early: true }]);
+    assert(ends_with(ended, "\r\n1\r\nx\r\n0\r\n\r\n"));
+    expect::same(log, "E ", "no_room after end");
 
     // A client that goes during the wait: CLOSED, whose answer goes nowhere,
     // and serve_one's 500 for a route that never answered.

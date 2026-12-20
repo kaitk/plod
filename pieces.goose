@@ -85,9 +85,9 @@ fn begin<S, A, R>(cx: Cx<S, A, R>&, status: i32, content_type: const u8[:], leng
 // Config.mail_slots and max_waiting, as plod::ask does. Past max_waiting,
 // goose-http has no timer for the pause, and gives TIMEOUT at once, tagged
 // http::NO_ROOM: Plod ends the response, and the handler gets CLOSED. 500
-// not_sending without a response begun and open, 500 already_waiting when
-// the route waits already, as after plod::ask, and 500 not_served outside
-// serve and serve_one.
+// not_sending without a response begun and open, 500 already_waiting after
+// a plod::ask in the same call, whose wait it would replace, and 500
+// not_served outside serve and serve_one.
 //
 // Returns the stream's address, the same at each pause of the response:
 // http::wake(to, 0) on the worker, as from its mail function (serve's M),
@@ -102,7 +102,9 @@ fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64) -> http::MailAddress {
     var x .= cx.ex;
     guard x else { fail(cx, 500, "not_served"); }
     guard (x.mode & SENDING) != 0 && cx.out.stream.open else { fail(cx, 500, "not_sending"); }
-    if is_waiting(cx) { fail(cx, 500, "already_waiting"); }
+    // A second pause in a call resets the time, as v0.5.35's did; one after
+    // an ask would replace the ask's wait.
+    if is_waiting(cx) && (x.mode & ASKED) != 0 { fail(cx, 500, "already_waiting"); }
     return http::later(cx.out, ms);
 }
 
@@ -145,8 +147,9 @@ fn own_waits<S, A, R>(cx: Cx<S, A, R>&, u) {
 // rather than a wait's time limit passing. A route that owns its waits
 // (plod::own_waits), or an upgraded connection's, gets both: one that waits
 // again at a no_room TIMEOUT, by any call, plod::ask and plod::pause
-// included, gets another at once, on the loop's next pass, without end, so
-// it answers or ends there, and gives back what it holds. Stays true for the
+// included, can get another at once, on the loop's next pass, and spin while
+// no timer is free (HTTP/3 ignores such a wait), so it answers or ends
+// there, and gives back what it holds. Stays true for the
 // rest of that call, after plod::end too. False at any other event, and
 // outside serve and serve_one.
 fn no_room(cx) -> bool {

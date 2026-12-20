@@ -37,12 +37,17 @@ Changed:
   `job_too_large`. It answered 503 `unavailable`, which tells a client to retry a
   request that fails every time ([reference](docs/reference.md#41-lanes)).
 - `plod::pause(cx, ms)` after `plod::ask` in the same call fails with 500
-  `already_waiting`, as the form with `u` does; it replaced the ask's wait.
+  `already_waiting`; it replaced the ask's wait. A second pause in a call still sets
+  the time again.
 
 Fixed:
 
 - An ask after a pause before `plod::begin` that a wake ended got the pause's
   `TIMEOUT` rather than its own 504.
+- A route that fails with its response begun has it cut with `http::cut`: HTTP/2 and
+  HTTP/3 reset the stream, where they ended it as if whole, and HTTP/1.1 closes the
+  connection, as before.
+- `test/httparena/spec.goose` declares goose-http `v0.8.11`, as the entry does.
 
 ## v0.5.35 (2026-12-20)
 
