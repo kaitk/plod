@@ -125,6 +125,18 @@ fn own_waits<S, A, R>(cx: Cx<S, A, R>&, u) {
     x.mode |= OWNED;
 }
 
+// Whether this call's http::TIMEOUT is goose-http's at once, for want of a
+// timer (http::NO_ROOM: past Config.max_waiting, or with no mail slots),
+// rather than a wait's time limit passing. A route that owns its waits
+// (plod::own_waits), or an upgraded connection's, gets both: one that waits
+// again at a no_room TIMEOUT gets another at once, on the loop's next pass,
+// without end, so it answers or ends there, and gives back what it holds.
+// False at any other event, and outside serve and serve_one.
+fn no_room(cx) -> bool {
+    var x .= cx.ex;
+    return x && cx.kind == http::TIMEOUT && (x.mode & ROOMLESS) != 0;
+}
+
 // Calls the route again with http::WAKE, in u's case function, once the
 // worker has handled the rest of this pass's events: every route that called
 // after_pass in the pass has run before the first WAKE, so the first can

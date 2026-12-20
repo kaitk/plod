@@ -698,6 +698,26 @@ timer. `rest::serve_one` takes a `Wake { timeout: true }` as the pause's time co
 `early: true` as goose-http's `TIMEOUT` at once; a pause with no wake left is a client
 that goes.
 
+Decided (2026-12-20): an event's id is a third argument, `plod::sse_event(cx, event,
+data, id)` and `plod::sse_json(cx, v, event, id)`, beside the forms without one. A
+stream that resumes from `Last-Event-ID` needs it, and Axum's `Event::id` and the
+browser's own `lastEventId` treat it as text. An empty id clears the browser's
+(HTML's event stream parsing), so it is refused, as an id with CR, LF, or NUL is, and
+the call returns false without writing, as for a name with a line break. Rejected:
+an `id` parameter that defaults to `""` for none, where an empty value given by
+mistake would silently mean no id; and a form that writes `id:` alone to clear it,
+which no stream has needed.
+
+Decided (2026-12-20): a stream that finds no timer free past `Config.max_waiting` still
+ends, after its head, rather than getting 503. goose-http books a wait's timer after
+the handler returns, so a refusal before the head needs a way to reserve the timer
+before `plod::begin`, which goose-http lacks; refusing there is goose-http's change
+first. Until then a program bounds its streams below `max_waiting` itself and answers
+past the bound with `plod::unavailable`, and `plod::sse_retry` sets how soon a stream
+that ends is retried. Rejected: pausing before `plod::begin` and beginning at that
+pause's `TIMEOUT`, which costs every stream a pass and still can't keep the timer for
+the pause after.
+
 Decided (2026-10-21), extending the 2026-10-16 entry above: `rest::pause(cx, ms, u)`
 pauses a route before its response has begun, with `u` in `cx.state.use`, so a route can
 wait on the worker's timer table and then answer a normal response, as HttpArena's
@@ -757,6 +777,24 @@ their answers, and a paused route gets no `CLOSED`. This rejected:
 - `plod::pause` before the wait, which sets `PAUSED` for its `TIMEOUT` only: it gives
   no `CLOSED`, and the socket's wait replaces its timer.
 - A field in `Cx` or `Exchange`, which a bit of `mode` makes unneeded.
+
+Decided (2026-12-20), extending the entry above: `plod::no_room(cx)` tells a route that
+owns its waits, or an upgraded connection's, that its `TIMEOUT` is goose-http's at
+once, tagged `http::NO_ROOM`, rather than its wait's time limit. Without it, a route
+that waits again at every `TIMEOUT`, as a stream with a heartbeat does, gets another
+at once, a pass after another, and spins until a timer frees. A bit of
+`Exchange.mode`, `ROOMLESS`, set at each `TIMEOUT` from its tag, holds it, and
+`no_room` reads it only at a `TIMEOUT`, so it costs nothing on the request path and
+survives every context Plod builds, `plod::routes`' and `on_later`'s included. This
+rejected:
+
+- A field in `Cx` for the tag, which every request would carry for the routes that
+  own their waits.
+- Answering `NO_ROOM` for the route, as for `plod::pause`: the route holds what the
+  wait was for, such as a database connection or a write that a group commit may
+  already have made, and decides what the client is told.
+- Refusing a wait begun at a `no_room` `TIMEOUT` after the handler returns: a check
+  after every owned call, for what one test in the route says plainly.
 
 Decided (2026-11-14): group commit is the application's, on one call,
 `plod::after_pass(cx, u, ms)`: `plod::own_waits(cx, u)`, `http::later(cx.out, ms)`,

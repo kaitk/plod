@@ -28,6 +28,24 @@ fn sse_event(cx, event: const u8[:], data: const u8[:]) -> bool {
     return true;
 }
 
+// One complete event with an id, which the browser sends back as
+// Last-Event-ID when it reconnects. An id that is empty, which would clear
+// the browser's, or holds CR, LF, or NUL, which the browser would ignore,
+// writes nothing and returns false, as a name with CR or LF does.
+fn sse_event(cx, event: const u8[:], data: const u8[:], id: const u8[:]) -> bool {
+    guard id.len > 0 && position(id, '\r') < 0 && position(id, '\n') < 0 && position(id, 0 as u8) < 0 else {
+        return false;
+    }
+    guard position(event, '\r') < 0 && position(event, '\n') < 0 else { return false; }
+    var frame: u8[>..] = [];
+    format(frame, "id: ", id, "\n");
+    if event.len > 0 { format(frame, "event: ", event, "\n"); }
+    sse_lines(frame, "data: ", data);
+    frame.push('\n');
+    send(cx, frame);
+    return true;
+}
+
 fn sse_data(cx, data: const u8[:]) { sse_event(cx, "", data); }
 
 // The same format overload plod::json uses must write JSON for v.
@@ -35,6 +53,12 @@ fn sse_json(cx, v, event: const u8[:] = "") -> bool {
     var data: u8[>..] = [];
     format(data, v);
     return sse_event(cx, event, data);
+}
+
+fn sse_json(cx, v, event: const u8[:], id: const u8[:]) -> bool {
+    var data: u8[>..] = [];
+    format(data, v);
+    return sse_event(cx, event, data, id);
 }
 
 // A comment keeps the connection active without dispatching an event.

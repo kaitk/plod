@@ -805,7 +805,7 @@ and the request state holds the route's progress.
 | `plod::begin` | `http::MORE`; `http::CLOSED` | a `HEAD` request: no calls |
 | `plod::pause`, before `plod::begin` | `http::TIMEOUT` | goose-http's `TIMEOUT` at once, with no timer free: 503 `unavailable` with `Retry-After: 1` |
 | `plod::pause`, after `plod::begin` | `http::TIMEOUT`, the response still open; `http::CLOSED` if the client goes first | goose-http's `TIMEOUT` at once, with no timer free: the response ends, then `CLOSED` |
-| `plod::own_waits`, then a wait of goose-http's, such as `http::wait_socket` | `http::WAKE` when the socket is ready or mail comes, with the mail's bytes in `cx.reply`; `http::TIMEOUT`, goose-http's at once included; `http::CLOSED` if the client goes during a wait | nothing: the route answers each |
+| `plod::own_waits`, then a wait of goose-http's, such as `http::wait_socket` | `http::WAKE` when the socket is ready or mail comes, with the mail's bytes in `cx.reply`; `http::TIMEOUT`, goose-http's at once included, which `cx.no_room()` tells apart; `http::CLOSED` if the client goes during a wait | nothing: the route answers each |
 | `plod::after_pass` | `http::WAKE` once the worker's pass of events has been handled; `http::TIMEOUT` if the wake couldn't be queued; `http::CLOSED` if the client goes first | nothing: the route answers each |
 | `plod::file`, `plod::files` | `http::MORE`; `http::CLOSED`, both for `plod::send_file` | a range, as 206; 304, 416, and `HEAD`: no calls |
 | `plod::upgrade` | `http::BODY` per arrival; `http::CLOSED`; `http::DRAINED` after `http::after_drain` | |
@@ -831,6 +831,7 @@ response cut short.
 | `cx.pause(ms, u)` | With `u` in `cx.state.use`, pauses the route for `ms` milliseconds before a response has begun: `TIMEOUT` comes after `ms` milliseconds, and the case function answers or waits again. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, or with no mail slots, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers with 503 `unavailable` and `Retry-After: 1` without calling the handler. | 500 `already_waiting`; 500 `not_served` outside `plod::serve` and `serve_one` |
 | `cx.pause(ms)` | Pauses the response `plod::begin` began, for events sent over time such as Server-Sent Events: `TIMEOUT` comes after `ms` milliseconds, and the case function sends the next piece and pauses again, or ends. What was sent still goes out meanwhile, and no `MORE` comes until the pause ends; a `TIMEOUT` call that neither pauses nor ends gets `MORE` next. Call it in the route, or at `MORE` or `TIMEOUT`. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers by ending the response. | 500 `not_sending` without a response begun and open; 500 `not_served` outside `plod::serve` and `serve_one` |
 | `cx.own_waits(u)` | With `u` in `cx.state.use`, gives the route every event of the waits it begins itself with goose-http, as on a socket with `http::wait_socket`, or for mail with `http::later`, as a database pool does: the `WAKE`, the `TIMEOUT`, which Plod then doesn't answer, goose-http's at once with no timer free included, and the `CLOSED` of a client that goes during a wait, where the route gives back what it holds. It holds from the call to the end of the exchange, so a `plod::ask`'s `TIMEOUT` comes to the route too. Each wait needs `Config.mail_slots` and `max_waiting`, as `http::later`'s does. | 500 `not_served` outside `plod::serve` and `serve_one` |
+| `cx.no_room()` | At a `TIMEOUT`, whether it is goose-http's at once, for want of a timer (`http::NO_ROOM`: past `max_waiting`, or with no mail slots), rather than the wait's time limit passing; false at any other event. A route that owns its waits, or an upgraded connection's, gets both kinds. One that waits again at a `no_room` `TIMEOUT` gets another at once, on the loop's next pass, without end: it answers there, as with 503 and `Retry-After`, or ends its response, and gives back what it holds. | |
 | `cx.after_pass(u, ms)` | `cx.own_waits(u)`, then a wake of the exchange itself, which goose-http delivers once the worker has handled the rest of its pass of events: every route that called it in the pass has run before the first `WAKE`, which can commit what they all wrote, as group commit does ([`examples/group-commit/`](../examples/group-commit/main.goose)). Mail that comes mid-pass delivers the wakes asked so far early, which splits a group. `TIMEOUT` after `ms`, 1,000 by default, only if the wake couldn't be queued. `serve_one` gives the `WAKE` only from its wakes. Needs `Config.mail_slots` and `max_waiting`. | 500 `not_served` outside `plod::serve` and `serve_one` |
 | `cx.send(data)` | `http::send`: the next piece, or raw bytes after an upgrade. | |
 | `cx.end(trailers)` | `http::end`: ends the response, with trailers when chunked, or closes an upgraded connection. The route gets no more calls. | |
@@ -1051,8 +1052,10 @@ calls. Each helper below sends one complete frame through `plod::send`:
 | Call | Sends |
 |---|---|
 | `cx.sse_event(event, data)` | A named event, with one `data:` line per line of `data`, then a blank line. An empty name uses the browser's default event type. Returns `false` without writing for a name containing CR or LF. |
+| `cx.sse_event(event, data, id)` | The same, with an `id:` line first: the browser keeps the id, and sends the last one back as `Last-Event-ID` when it reconnects. Returns `false` without writing for an empty id, which would clear the browser's, or one containing CR, LF, or NUL, which the browser would ignore. |
 | `cx.sse_data(data)` | An unnamed data event. |
 | `cx.sse_json(v, event)` | JSON from `v`'s `format` overload, as data in the named event. `event` defaults to `""`. Returns the same boolean as `sse_event`. |
+| `cx.sse_json(v, event, id)` | The same, with an id, as `sse_event` writes it. |
 | `cx.sse_comment(text)` | A comment for a heartbeat, with one `:` line per line of `text`. `text` defaults to `""`. Comments dispatch no event. |
 | `cx.sse_retry(ms)` | The browser's reconnect delay in milliseconds. Returns `false` without writing for a negative delay. Zero is allowed. |
 
@@ -1075,6 +1078,16 @@ At each timeout, send the next event or a heartbeat and pause again. The existin
 [later-call rules](#4-later-calls) apply, including timer capacity and `CLOSED` when
 the client leaves. The helpers keep no stream state of their own and add no work to
 requests that don't call them.
+
+A stream's pause takes one of the worker's `Config.max_waiting` timers for as long as
+the stream lasts. goose-http tells a pause there is no timer free only after the
+handler returns, by when the stream's head has gone, so Plod can't answer that stream
+503: it ends the stream, which the browser reconnects after its retry delay, 3 seconds
+by default. A server that streams counts its open streams in the worker state, keeps
+the count below `max_waiting` with room for its other waits, and answers a stream past
+it with `cx.unavailable()`, 503 `unavailable` with `Retry-After: 1`, before
+`plod::sse_begin`. `cx.sse_retry(ms)` at the start sets the delay a stream that ends is
+retried after.
 
 ### 4.3 WebSocket
 
@@ -1172,7 +1185,7 @@ another shape, as the end of this section shows:
 | 501 | `not_implemented` | `plod::routes` and `plod::otherwise`: a method HTTP doesn't define; `plod::ws_upgrade` on an HTTP/2 stream |
 | 502 | `bad_reply` | `plod::job`, `plod::answer`, and `plod::relay`: a reply that doesn't hold its job, or a value of the type read |
 | 502 | `reply_too_large` | `plod::ask`: a reply of `plod::reply_value`, in pieces, past the `most` the ask gave ([Lanes](#41-lanes)) |
-| 503 | `unavailable`, with `Retry-After: 1` | `plod::body`, `plod::take` of a schema type, and the form extractors: a body past the worker's gather budget ([Extractors](#3-extractors)); `plod::ask`: a reply past it, every box of the lane full, or the lane stopped ([Lanes](#41-lanes)); `plod::cors` and `plod::timed`: fields kept for a later answer past it; `plod::ask` and `cx.pause(ms, u)`: no timer free ([Later calls](#4-later-calls)) |
+| 503 | `unavailable`, with `Retry-After: 1` | `plod::body`, `plod::take` of a schema type, and the form extractors: a body past the worker's gather budget ([Extractors](#3-extractors)); `plod::ask`: a reply past it, every box of the lane full, or the lane stopped ([Lanes](#41-lanes)); `plod::cors` and `plod::timed`: fields kept for a later answer past it; `plod::ask` and `cx.pause(ms, u)`: no timer free ([Later calls](#4-later-calls)); `cx.unavailable()`, a route's own refusal for load, as at a `cx.no_room()` `TIMEOUT` |
 
 The generated router answers 404, 405, 501, and `bad_path` as `plod::otherwise` does,
 through `plod::no_route`, `plod::no_method`, and `plod::not_found`. Each takes the status

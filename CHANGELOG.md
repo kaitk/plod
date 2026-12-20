@@ -5,6 +5,19 @@ Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that 
 
 ## Unreleased
 
+Added:
+
+- `cx.no_room()`: at a `TIMEOUT`, whether it is goose-http's at once, for want of a
+  timer, rather than the wait's time limit. A route that owns its waits
+  (`plod::own_waits`) and waited again at every `TIMEOUT` spun while no timer was free;
+  it now answers at a `no_room` one ([reference](docs/reference.md#4-later-calls)).
+- `cx.unavailable()`, in the reference: 503 `unavailable` with `Retry-After: 1`, for a
+  route's own refusal for load ([reference](docs/reference.md#5-errors)).
+- `cx.sse_event(event, data, id)` and `cx.sse_json(v, event, id)`: an event with an
+  id, which the browser sends back as `Last-Event-ID` when it reconnects. An empty id,
+  or one with CR, LF, or NUL, writes nothing and returns false
+  ([reference](docs/reference.md#42-server-sent-events)).
+
 Changed:
 
 - `plod::ask` answers a job longer than a slot of the lane's box with 500

@@ -1,8 +1,8 @@
 // plod::own_waits: a route that waits itself, as on a socket, gets the WAKE,
-// the TIMEOUT, goose-http's TIMEOUT at once included, and the CLOSED of a
-// client that goes, in its resume, while a lane's wait still gets Plod's
-// 504. serve_one gives a wait no socket, so the route waits with
-// http::later, the wait http::wait_socket begins too.
+// the TIMEOUT, goose-http's TIMEOUT at once included, which plod::no_room
+// tells apart, and the CLOSED of a client that goes, in its resume, while a
+// lane's wait still gets Plod's 504. serve_one gives a wait no socket, so
+// the route waits with http::later, the wait http::wait_socket begins too.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.11";
 import plod from "../../";
@@ -22,6 +22,7 @@ fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 // The first WAKE waits again, as a query does between its socket's steps.
 fn resume(u: Use.Socket, cx) {
     if cx.kind == http::WAKE {
+        assert(!plod::no_room(cx));
         format(cx.app.log, "W", cx.reply, " ");
         cx.state.wakes++;
         if cx.state.wakes == 1 {
@@ -30,6 +31,11 @@ fn resume(u: Use.Socket, cx) {
             plod::text(cx, 200, str("woke ", cx.reply));
         }
     } else if cx.kind == http::TIMEOUT {
+        // goose-http's at once: waiting again would get it again at once.
+        guard !plod::no_room(cx) else {
+            cx.app.log.append("N ");
+            plod::unavailable(cx);
+        }
         cx.app.log.append("T ");
         plod::json_bytes(cx, 200, "{\"items\":[],\"count\":0}");
     } else if cx.kind == http::CLOSED {
@@ -82,11 +88,13 @@ fn main() {
     expect::same(expect::body_of(late), "{\"items\":[],\"count\":0}", "timeout body");
     expect::same(log, "W1 T ", "timeout's calls");
 
-    // And goose-http's TIMEOUT at once, with no timer free, in place of 503.
+    // And goose-http's TIMEOUT at once, with no timer free, in place of 503,
+    // which plod::no_room tells from the wait's own.
     log.clear();
     let early = req("/socket", [plod::Wake { timeout: true, early: true }]);
-    expect::same(expect::status_of(early), "HTTP/1.1 200 OK", "early status");
-    expect::same(log, "T ", "early's calls");
+    expect::same(expect::status_of(early), "HTTP/1.1 503 Service Unavailable", "early status");
+    assert(find(early, "\r\nRetry-After: 1\r\n") >= 0);
+    expect::same(log, "N ", "early's calls");
 
     // A client that goes during the wait: CLOSED, whose answer goes nowhere,
     // and serve_one's 500 for a route that never answered.

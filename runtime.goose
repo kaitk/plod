@@ -177,7 +177,9 @@ let RETRY_AFTER = "1";
 // ASKED says the exchange holds a promise for the reply plod::ask waits for,
 // which collects a reply_value's pieces (collect_reply). PAUSED says the
 // route paused before beginning a response (plod::pause), and OWNED that it
-// gets its waits' TIMEOUT and CLOSED itself (plod::own_waits).
+// gets its waits' TIMEOUT and CLOSED itself (plod::own_waits). ROOMLESS says
+// the last TIMEOUT was goose-http's at once, tagged http::NO_ROOM, for
+// plod::no_room to read at that TIMEOUT.
 let GATHERING: u16 = 1;
 let RECEIVING: u16 = 2;
 let SENDING:   u16 = 4;
@@ -189,6 +191,7 @@ let CODED:     u16 = 64;
 let ASKED:     u16 = 128;
 let PAUSED:    u16 = 256;
 let OWNED:     u16 = 512;
+let ROOMLESS:  u16 = 1024;
 
 // What serve keeps of a request past the handler's first call. run is a run
 // of the worker's gather pool: a body gathered for plod::body, the head
@@ -365,7 +368,8 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
     if ev.kind == http::TIMEOUT {
         let paused = (st.ex.mode & PAUSED) != 0;
         let no_room = (ev.tag & http::NO_ROOM) != 0;
-        st.ex.mode &= ~PAUSED;
+        st.ex.mode &= ~(PAUSED | ROOMLESS);
+        if no_room { st.ex.mode |= ROOMLESS; }
         guard (paused && !no_room) || (st.ex.mode & OWNED) != 0 else {
             let refused = paused || no_room;
             drop_reply(st.ex);
@@ -920,8 +924,9 @@ fn fail(cx, status: i32, code: const u8[:]) {
     return [Failure { status: status, at: -1, code: str(code), detail: "", challenge: "" }] from attempt;
 }
 
-// Leaves the enclosing route with 503 unavailable and Retry-After, for what
-// the worker's gather budget can't promise, or a lane can't take now.
+// Leaves the enclosing route with 503 unavailable and Retry-After, for load:
+// what the worker's gather budget can't promise, a lane can't take now, or a
+// route's own bound, as on its streams, refuses.
 fn unavailable(cx) {
     return [Failure { status: 503, at: -1, code: str("unavailable"), detail: "", challenge: "", retry: true }]
         from attempt;

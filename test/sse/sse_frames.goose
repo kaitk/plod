@@ -22,6 +22,18 @@ fn main() {
         assert(!plod::sse_event(cx, "bad\revent", "ignored"));
         plod::sse_data(cx, "\nevent: still data");
     }, "data: \ndata: event: still data\n\n", "field injection");
+    expect::same(frame() { cx =>
+        assert(plod::sse_event(cx, "note", "first", "41"));
+        assert(plod::sse_event(cx, "", "second", "42"));
+    }, "id: 41\nevent: note\ndata: first\n\nid: 42\ndata: second\n\n", "ids");
+    expect::same(frame() { cx =>
+        assert(!plod::sse_event(cx, "note", "ignored", ""));
+        assert(!plod::sse_event(cx, "note", "ignored", "4\n2"));
+        assert(!plod::sse_event(cx, "note", "ignored", "4\r2"));
+        assert(!plod::sse_event(cx, "note", "ignored", "4\x002"));
+        assert(!plod::sse_event(cx, "bad\nevent", "ignored", "42"));
+        assert(plod::sse_json(cx, Update { text: "ok", n: 9 }, "update", "43"));
+    }, "id: 43\nevent: update\ndata: {\"text\":\"ok\",\"n\":9}\n\n", "ids refused, and JSON with an id");
     expect::same(frame() { cx => plod::sse_comment(cx); }, ": \n\n", "empty heartbeat");
     expect::same(frame() { cx => plod::sse_comment(cx, "alive\r\nretry: 0\n"); },
                  ": alive\n: retry: 0\n: \n\n", "comment lines");
