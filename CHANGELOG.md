@@ -3,7 +3,11 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.5.35 (2026-12-20)
+
+goose-http `v0.8.11`, which sends whole responses to a client that shuts its side, and
+`Retry-After` on `plod::ask`'s 503s. Built with Goose `v2026.6`; goose-hash `v0.0.8`,
+and goose-compress `v0.1.7` and goose-tls `v0.0.10` as before.
 
 Changed:
 
@@ -11,6 +15,11 @@ Changed:
   503 `unavailable`, as it answers the gather budget's refusal. A program that called
   `plod::try_ask` to add the header can call `plod::ask`
   ([reference](docs/reference.md#41-lanes)).
+- goose-http `v0.8.11`: `http::serve` sends the whole responses to a plain HTTP/1.x
+  client that shuts its side after its requests, and then closes; it dropped them.
+- goose-hash `v0.0.8`, from `v0.0.6`, which `plod.jwt` and `plod.websocket` declare: a
+  program that imports either declares the same tag. It adds scrypt, wipes HMAC's and
+  PBKDF2's secrets, and links one more C file, `shim/wipe.c`.
 
 ## v0.5.34 (2026-12-20)
 
