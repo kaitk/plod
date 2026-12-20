@@ -7,38 +7,38 @@ import plod from "../../../";
 
 // Runs F with the request's X-Tenant, or fails with 400 tenant_required.
 inline fn resolve_tenant<F>(cx) {
-    let id, has = plod::header(cx, "X-Tenant");
-    guard has else { plod::fail(cx, 400, "tenant_required"); }
+    let id, has = cx.header("X-Tenant");
+    guard has else { cx.fail(400, "tenant_required"); }
     F(id);
 }
 
 // The routes that need the token and a tenant: one level for a scope.
 inline fn member_routes<F>(cx) {
-    plod::bearer(cx) { token =>
-        guard token == "secret" else { plod::invalid_token(cx); }
+    cx.bearer() { token =>
+        guard token == "secret" else { cx.invalid_token(); }
         resolve_tenant(cx) { tenant => F(tenant); };
     };
 }
 
 fn handle(cx) {
     // Around every route, so that every answer gets the timing and CORS fields.
-    plod::timed(cx) {
-        plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) {
+    cx.timed() {
+        cx.cors(plod::Cors { origins: "https://app.example", .. }) {
             // The routes, with the middleware that can fail inside each scope.
-            plod::routes(cx) { cx =>
-                plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-                plod::scope(cx, "/v1") {
+            cx.routes() { cx =>
+                cx.get("/health") { cx.text(200, "ok"); };
+                cx.scope("/v1") {
                     // Every route under /v1 needs a tenant.
                     resolve_tenant(cx) { tenant => v1(cx, tenant); };
                 };
-                plod::scope(cx, "/admin") {
+                cx.scope("/admin") {
                     // Every route under /admin needs the token.
-                    plod::bearer(cx) { token =>
-                        guard token == "secret" else { plod::invalid_token(cx); }
+                    cx.bearer() { token =>
+                        guard token == "secret" else { cx.invalid_token(); }
                         admin(cx);
                     };
                 };
-                plod::scope(cx, "/v2") {
+                cx.scope("/v2") {
                     // The token and a tenant, as the member_routes stack.
                     member_routes(cx) { tenant => v1(cx, tenant); };
                 };
@@ -48,11 +48,11 @@ fn handle(cx) {
 }
 
 fn v1(cx, tenant: const u8[:]) {
-    plod::get(cx, "/projects") { plod::text(cx, 200, str("the projects of ", tenant)); };
+    cx.get("/projects") { cx.text(200, str("the projects of ", tenant)); };
 }
 
 fn admin(cx) {
-    plod::post(cx, "/reindex") { plod::text(cx, 202, "reindexing"); };
+    cx.post("/reindex") { cx.text(202, "reindexing"); };
 }
 
 thread_fn worker(cfg: http::Config) {

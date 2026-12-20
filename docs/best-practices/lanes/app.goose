@@ -33,17 +33,17 @@ struct Hasher { users: const auth::User[:] }
 struct App { writer: plod::Lane<Writes, Use>, reports: plod::Lane<Reports, Use>, hasher: plod::Lane<Hashes, Use> }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::scope(cx, "/auth") { auth::routes(cx); };
-        plod::scope(cx, "/entries") { entries::routes(cx); };
-        plod::scope(cx, "/reports") { reports::routes(cx); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.scope("/auth") { auth::routes(cx); };
+        cx.scope("/entries") { entries::routes(cx); };
+        cx.scope("/reports") { reports::routes(cx); };
     };
 }
 
 // Each mark's resume: the reply carries its job back, which resume
 // dispatches on again, to the domain's resume for that job.
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Write, cx) { resume(plod::job<Writes>(cx), cx); }
-fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
-fn resume(u: Use.Hash, cx) { resume(plod::job<Hashes>(cx), cx); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
+fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
+fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
+fn resume(u: Use.Hash, cx) { resume(cx.job<Hashes>(), cx); }

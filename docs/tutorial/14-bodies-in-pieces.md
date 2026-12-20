@@ -11,7 +11,7 @@ covers how goose-http reads a body this way.
 
 ## A body read in pieces
 
-`plod::body_in_pieces(cx, limit, u)` takes the body in pieces, up to `limit` bytes. Like
+`cx.body_in_pieces(limit, u)` takes the body in pieces, up to `limit` bytes. Like
 `plod::ask`, it keeps what the route waits on in the request's state: `u`, a variant
 of the program's `Use` enum, in `cx.state.use`. The route returns without an answer.
 From
@@ -23,7 +23,7 @@ From
 fn attach(cx, project: i64) {
     let id = cx.app.next;
     // Returns at once, reading nothing; the pieces come to resume(Use.Attachment).
-    plod::body_in_pieces(cx, limit_of(project), Use.Attachment { project: project, id: id });
+    cx.body_in_pieces(limit_of(project), Use.Attachment { project: project, id: id });
     // Accepted: take the id, and name the file the pieces go to.
     cx.app.next++;
     cx.state.part_path = str(cx.app.dir, "/", project, "-", id, ".part");
@@ -37,7 +37,7 @@ leaves the route only if it refuses the body. No piece arrives before the route 
 even if the body came with its head. After the call, the route can still set the state
 it needs for the pieces, such as `part_path` here.
 
-The routes are `plod::route_before_body(cx, "POST", pattern)`, not `plod::post`, which
+The routes are `cx.route_before_body("POST", pattern)`, not `plod::post`, which
 gathers the body before its block: there `plod::body_in_pieces` fails with 500
 `body_already_read`. `plod::route_before_body` runs its block before the body is read.
 
@@ -45,14 +45,14 @@ gathers the body before its block: there `plod::body_in_pieces` fails with 500
 <summary>The routes, which check the project first</summary>
 
 ```rust
-        plod::route_before_body(cx, "POST", "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
-        plod::route_before_body(cx, "POST", "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
+        cx.route_before_body("POST", "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
+        cx.route_before_body("POST", "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
 ```
 
 ```rust
 fn project(cx) -> i64 {
-    let id = plod::param_int(cx, "id");
-    guard id >= 1 && id <= PROJECTS else { plod::fail(cx, 404, "project_not_found"); }
+    let id = cx.param_int("id");
+    guard id >= 1 && id <= PROJECTS else { cx.fail(404, "project_not_found"); }
     return id;
 }
 
@@ -85,7 +85,7 @@ sequenceDiagram
 fn resume(u: Use.Attachment, cx) {
     if cx.kind == http::BODY {
         store(cx, cx.body);
-        guard cx.state.stored else { plod::fail(cx, 500, "not_stored"); }
+        guard cx.state.stored else { cx.fail(500, "not_stored"); }
     } else if cx.kind == http::END {
         keep(cx, u.project, u.id, "");
     } else if cx.kind == http::CLOSED {
@@ -185,7 +185,7 @@ parts. goose-http's `http::each_part` reads a multipart form a piece at a time, 
 starts it, or answers 415 for a body of another type:
 
 ```rust
-    guard http::start_multipart(cx.req, cx.state.form) else { plod::fail(cx, 415, "unsupported_media_type"); }
+    guard http::start_multipart(cx.req, cx.state.form) else { cx.fail(415, "unsupported_media_type"); }
 ```
 
 Each piece then goes through `each_part`, which calls its block with each part's head,
@@ -211,13 +211,13 @@ fn resume(u: Use.Form, cx) {
                 End => { cx.state.part = NO_PART; },
             }
         };
-        guard ok else { plod::fail(cx, 400, "invalid_multipart"); }
-        guard cx.state.stored else { plod::fail(cx, 500, "not_stored"); }
+        guard ok else { cx.fail(400, "invalid_multipart"); }
+        guard cx.state.stored else { cx.fail(500, "not_stored"); }
     } else if cx.kind == http::END {
         // The body has all come; a form cut short lacks its closing boundary.
         guard http::multipart_done(cx.state.form) else {
             delete_file(cx.state.part_path);
-            plod::fail(cx, 400, "invalid_multipart");
+            cx.fail(400, "invalid_multipart");
         }
         keep(cx, u.project, u.id, cx.state.note);
     } else if cx.kind == http::CLOSED {

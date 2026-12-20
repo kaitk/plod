@@ -36,11 +36,11 @@ fn main() {
     var all: entries::Entry[>..] = [];
     var w = Writer { entries: all };
     let input = entries::CreateInput { project: 1, started: 1767250800, stopped: 1767254400 };
-    let made = plod::play(a.writer, Writes.EntryCreate { input: input }) { u, a => run(u, w, a); };
-    print("created: ", answer(expect::request("POST", "/entries", FORM), [plod::wake(made)]));
+    let made = a.writer.play(Writes.EntryCreate { input: input }) { u, a => run(u, w, a); };
+    print("created: ", answer(expect::request("POST", "/entries", FORM), [made.wake()]));
     let future = entries::CreateInput { project: 1, started: 1767250800, stopped: 4102444800 };
-    let late = plod::play(a.writer, Writes.EntryCreate { input: future }) { u, a => run(u, w, a); };
-    print("refused: ", answer(expect::request("POST", "/entries", FORM), [plod::wake(late)]));
+    let late = a.writer.play(Writes.EntryCreate { input: future }) { u, a => run(u, w, a); };
+    print("refused: ", answer(expect::request("POST", "/entries", FORM), [late.wake()]));
     empty_box();
     print("no reply in time: ", answer(expect::request("POST", "/entries", FORM), [plod::Wake { timeout: true }]));
     empty_box();

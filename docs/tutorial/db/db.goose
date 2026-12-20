@@ -6,7 +6,7 @@
 // other, so that a statement changed in a page can't pass unnoticed.
 //
 //   var c = db::open(20);
-//   let p, found = db::fetch_one<db::Project>(c, "SELECT * FROM projects WHERE id = $1", [id]);
+//   let p, found = c.fetch_one<db::Project>("SELECT * FROM projects WHERE id = $1", [id]);
 namespace db;
 
 import std;

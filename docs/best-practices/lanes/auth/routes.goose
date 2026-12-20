@@ -10,15 +10,15 @@ import auth.errors;
 import auth.rules;
 
 fn routes(cx) {
-    plod::post(cx, "/session") { sign_in(cx); };
+    cx.post("/session") { sign_in(cx); };
 }
 
 // Signing in. On the worker: read the form, and ask the hasher lane.
 fn sign_in(cx) {
-    let email = plod::form_req(cx, "email");
-    let password = plod::form_req(cx, "password");
+    let email = cx.form_req("email");
+    let password = cx.form_req("password");
     // Returns at once; at the reply, the worker calls resume(u: Hashes.AuthPassword, cx).
-    plod::ask(cx, cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
+    cx.ask(cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
 }
 
 // The rows a query of the users table returns, in place of a database. Ada's
@@ -32,13 +32,13 @@ let USERS = [
 fn ::run(u: Hashes.AuthPassword, h: Hasher&, a) {
     let user, err = auth::signed_in(h.users, u.email, u.password);
     auth::check(err, a);
-    plod::reply_value(a, user);
+    a.reply_value(user);
 }
 
 // On the worker: the route's second wait, on the writer lane: at the reply,
 // resume(u: Writes.AuthSession, cx).
 fn ::resume(u: Hashes.AuthPassword, cx) {
-    plod::ask(cx, cx.app.writer, Writes.AuthSession { user: plod::answer<i64>(cx) });
+    cx.ask(cx.app.writer, Writes.AuthSession { user: cx.answer<i64>() });
 }
 
 // On the writer lane: one write. The writer's sessions stand in for the
@@ -46,8 +46,8 @@ fn ::resume(u: Hashes.AuthPassword, cx) {
 fn ::run(u: Writes.AuthSession, w: Writer&, a) {
     let s = auth::Session { id: w.sessions.len + 1, user: u.user };
     w.sessions.push(s);
-    plod::reply_value(a, s);
+    a.reply_value(s);
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.AuthSession, cx) { plod::json(cx, 201, plod::answer<auth::Session>(cx)); }
+fn ::resume(u: Writes.AuthSession, cx) { cx.json(201, cx.answer<auth::Session>()); }

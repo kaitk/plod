@@ -17,29 +17,29 @@ enum Use { None, Echo }
 struct St { use: Use = Use.None, bytes: i64 = 0 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::get(cx, "/echo") { echo(cx); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.get("/echo") { echo(cx); };
     };
 }
 
 fn echo(cx) {
     // Only a request that asks to switch to "echo"; any other gets 426.
-    guard http::upgrade_of(cx.req) == "echo" else { plod::fail(cx, 426, "upgrade_required"); }
+    guard http::upgrade_of(cx.req) == "echo" else { cx.fail(426, "upgrade_required"); }
     // Answers 101. From here the connection is the route's: the client's
     // bytes come to resume(Use.Echo) as BODY, and plod::send writes raw.
-    plod::upgrade(cx, "echo", Use.Echo);
+    cx.upgrade("echo", Use.Echo);
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
 // Each piece of the client's bytes, back as they are.
 fn resume(u: Use.Echo, cx) {
     if cx.kind == http::BODY {
         cx.state.bytes += cx.body.len;
-        plod::send(cx, cx.body);
+        cx.send(cx.body);
         // plod::end closes an upgraded connection.
-        if find(cx.body, "bye") >= 0 { plod::end(cx); }
+        if find(cx.body, "bye") >= 0 { cx.end(); }
     } else if cx.kind == http::CLOSED {
         // The client closed first; a route that ends gets no CLOSED.
         write_stderr(str("echo: the client closed after ", cx.state.bytes, " bytes\n"));

@@ -188,10 +188,10 @@ while the hasher works. From [`lanes/auth/routes.goose`](lanes/auth/routes.goose
 
 ```rust
 fn sign_in(cx) {
-    let email = plod::form_req(cx, "email");
-    let password = plod::form_req(cx, "password");
+    let email = cx.form_req("email");
+    let password = cx.form_req("password");
     // Returns at once; at the reply, the worker calls resume(u: Hashes.AuthPassword, cx).
-    plod::ask(cx, cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
+    cx.ask(cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
 }
 ```
 
@@ -206,7 +206,7 @@ does with a route's `cx`, and the route answers 401 before its `resume` runs:
 fn ::run(u: Hashes.AuthPassword, h: Hasher&, a) {
     let user, err = auth::signed_in(h.users, u.email, u.password);
     auth::check(err, a);
-    plod::reply_value(a, user);
+    a.reply_value(user);
 }
 ```
 
@@ -297,9 +297,9 @@ with 500 `no_reply`, which no one waits for here:
 // On the reports lane: the query, then the rule that sums. A report whose
 // client has gone isn't run.
 fn ::run(u: Reports.ReportTotals, r: Reader&, a) {
-    guard plod::still_wanted(a) else { return; }
+    guard a.still_wanted() else { return; }
     if u.ms > 0 { sleep_ms(u.ms); }
-    plod::reply_value(a, reports::totals(r.entries, u.project));
+    a.reply_value(reports::totals(r.entries, u.project));
 }
 ```
 
@@ -316,10 +316,10 @@ the `resume` for the job. From [`lanes/app.goose`](lanes/app.goose):
 ```rust
 // Each mark's resume: the reply carries its job back, which resume
 // dispatches on again, to the domain's resume for that job.
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Write, cx) { resume(plod::job<Writes>(cx), cx); }
-fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
-fn resume(u: Use.Hash, cx) { resume(plod::job<Hashes>(cx), cx); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
+fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
+fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
+fn resume(u: Use.Hash, cx) { resume(cx.job<Hashes>(), cx); }
 ```
 
 A job's `resume` gets the job as the route sent it, so what it needs from the request
@@ -351,11 +351,11 @@ fn ::run(u: Writes.EntryCreate, w: Writer&, a) {
     let e, err = entries::new_entry(u.input, w.entries.len + 1, time() as i64);
     entries::check(err, a);
     w.entries.push(e);
-    plod::reply_value(a, e);
+    a.reply_value(e);
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.EntryCreate, cx) { plod::json(cx, 201, plod::answer<entries::Entry>(cx)); }
+fn ::resume(u: Writes.EntryCreate, cx) { cx.json(201, cx.answer<entries::Entry>()); }
 ```
 
 `plod::answer<T>` fails the route with 502 `bad_reply` for a reply that isn't a `T`, so
@@ -404,7 +404,7 @@ hasher's `run`:
 // On the worker: the route's second wait, on the writer lane: at the reply,
 // resume(u: Writes.AuthSession, cx).
 fn ::resume(u: Hashes.AuthPassword, cx) {
-    plod::ask(cx, cx.app.writer, Writes.AuthSession { user: plod::answer<i64>(cx) });
+    cx.ask(cx.app.writer, Writes.AuthSession { user: cx.answer<i64>() });
 }
 
 // On the writer lane: one write. The writer's sessions stand in for the
@@ -412,11 +412,11 @@ fn ::resume(u: Hashes.AuthPassword, cx) {
 fn ::run(u: Writes.AuthSession, w: Writer&, a) {
     let s = auth::Session { id: w.sessions.len + 1, user: u.user };
     w.sessions.push(s);
-    plod::reply_value(a, s);
+    a.reply_value(s);
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.AuthSession, cx) { plod::json(cx, 201, plod::answer<auth::Session>(cx)); }
+fn ::resume(u: Writes.AuthSession, cx) { cx.json(201, cx.answer<auth::Session>()); }
 ```
 
 </details>
@@ -501,11 +501,11 @@ reaches the route, and its admission is never given back. The HttpArena entry's
 ([`bench/httparena/plod/app.goose`](../../bench/httparena/plod/app.goose)):
 
 ```text
-guard admitted < admission else { plod::fail(cx, 503, "busy"); }
-plod::own_waits(cx, Use.None);
-let sent = plod::try_ask(cx, caches[owner % caches.len], job, 5000, REPLY_SLOT);
-guard sent != http::TOO_LONG else { plod::fail(cx, 500, "job_too_long"); }
-guard sent == http::SENT else { plod::fail(cx, 503, "unavailable"); }
+guard admitted < admission else { cx.fail(503, "busy"); }
+cx.own_waits(Use.None);
+let sent = cx.try_ask(caches[owner % caches.len], job, 5000, REPLY_SLOT);
+guard sent != http::TOO_LONG else { cx.fail(500, "job_too_long"); }
+guard sent == http::SENT else { cx.fail(503, "unavailable"); }
 admitted++;
 ```
 
@@ -516,12 +516,12 @@ refusal before the mark's `resume` runs, so the count can't wait for the `resume
 entry's `on_call`:
 
 ```text
-if plod::resumed(cx) {
+if cx.resumed() {
     match cx.state.use {
         Cache => { admitted--; },
         _ => {},
     }
-    plod::on_reply(cx) { resume(cx.state.use, cx); };
+    cx.on_reply() { resume(cx.state.use, cx); };
 }
 ```
 
@@ -565,7 +565,7 @@ it. The entry's lane:
 
 ```text
 fn reply_to(a, v) {
-    if plod::try_reply(a, v) == http::TOO_LONG { plod::try_refuse(a, 500, "reply_too_long"); }
+    if a.try_reply(v) == http::TOO_LONG { a.try_refuse(500, "reply_too_long"); }
 }
 ```
 

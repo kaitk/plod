@@ -46,35 +46,35 @@ struct St {
 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::get(cx, "/v1/projects/:id/tasks.csv") { export_tasks(cx, project(cx)); };
-        plod::get(cx, "/v1/projects/:id/files/*name") { download(cx, project(cx)); };
-        plod::get(cx, "/v1/projects/:id/progress") { progress(cx, project(cx)); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.get("/v1/projects/:id/tasks.csv") { export_tasks(cx, project(cx)); };
+        cx.get("/v1/projects/:id/files/*name") { download(cx, project(cx)); };
+        cx.get("/v1/projects/:id/progress") { progress(cx, project(cx)); };
     };
 }
 
 fn project(cx) -> i64 {
-    let id = plod::param_int(cx, "id");
-    guard id >= 1 && id <= PROJECTS else { plod::fail(cx, 404, "project_not_found"); }
+    let id = cx.param_int("id");
+    guard id >= 1 && id <= PROJECTS else { cx.fail(404, "project_not_found"); }
     return id;
 }
 
 // GET /v1/projects/:id/tasks.csv: the header now, and the rows as the
 // client takes them.
 fn export_tasks(cx, project: i64) {
-    plod::begin(cx, 200, "text/csv; charset=utf-8", -1, Use.Export { project: project });
-    plod::send(cx, "id,title,assignee\n");
+    cx.begin(200, "text/csv; charset=utf-8", -1, Use.Export { project: project });
+    cx.send("id,title,assignee\n");
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
 fn resume(u: Use.Export, cx) {
     guard cx.kind == http::MORE else { return; }   // CLOSED: the state holds nothing to release
     var piece: u8[>..] = [];
     cx.state.next = tasks_csv(piece, cx.app.tasks, u.project, cx.state.next, ROWS_PER_PIECE);
-    plod::send(cx, piece);
-    if cx.state.next < 0 { plod::end(cx); }
+    cx.send(piece);
+    if cx.state.next < 0 { cx.end(); }
 }
 
 // Appends to out up to n of project's tasks from tasks[from], as CSV rows,
@@ -99,20 +99,20 @@ fn download(cx, project: i64) {
     var path: u8[>..] = [];
     // The name as sent: file_path decodes it, and plod::param would too.
     guard http::file_path(str(cx.app.files, "/", project), http::param(cx.router, "name"), path) else {
-        plod::fail(cx, 400, "bad_path");
+        cx.fail(400, "bad_path");
     }
-    plod::file(cx, path, cx.state.file, Use.Download);
+    cx.file(path, cx.state.file, Use.Download);
 }
 
-fn resume(u: Use.Download, cx) { plod::send_file(cx, cx.state.file); }
+fn resume(u: Use.Download, cx) { cx.send_file(cx.state.file); }
 
 // GET /v1/projects/:id/progress?n=N: the project's task count as Server-Sent
 // Events, PROGRESS_MS apart; N of them, or without N until the client goes.
 fn progress(cx, project: i64) {
-    let n, given = plod::query_int(cx, "n");
-    guard !given || n > 0 else { plod::fail(cx, 400, "invalid_n"); }
+    let n, given = cx.query_int("n");
+    guard !given || n > 0 else { cx.fail(400, "invalid_n"); }
     cx.state.left = if given { n } else { -1 };
-    plod::begin(cx, 200, "text/event-stream", -1, Use.Progress { project: project });
+    cx.begin(200, "text/event-stream", -1, Use.Progress { project: project });
     progress_event(cx, project);
 }
 
@@ -125,9 +125,9 @@ fn resume(u: Use.Progress, cx) {
 // last.
 fn progress_event(cx, project: i64) {
     cx.state.events++;
-    plod::send(cx, str("id: ", cx.state.events, "\ndata: {\"tasks\":", count(cx.app.tasks, project), "}\n\n"));
+    cx.send(str("id: ", cx.state.events, "\ndata: {\"tasks\":", count(cx.app.tasks, project), "}\n\n"));
     if cx.state.left > 0 { cx.state.left--; }
-    if cx.state.left == 0 { plod::end(cx); } else { plod::pause(cx, PROGRESS_MS); }
+    if cx.state.left == 0 { cx.end(); } else { cx.pause(PROGRESS_MS); }
 }
 
 fn count(tasks: const Task[:], project: i64) -> i64 {

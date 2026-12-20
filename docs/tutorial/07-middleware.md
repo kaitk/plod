@@ -7,19 +7,19 @@ has three, and you can write your own the same way. From
 ```rust
 fn handle(cx) {
     // Around every route, so that every answer gets the timing and CORS fields.
-    plod::timed(cx) {
-        plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) {
+    cx.timed() {
+        cx.cors(plod::Cors { origins: "https://app.example", .. }) {
             // The routes, with the middleware that can fail inside each scope.
-            plod::routes(cx) { cx =>
-                plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-                plod::scope(cx, "/v1") {
+            cx.routes() { cx =>
+                cx.get("/health") { cx.text(200, "ok"); };
+                cx.scope("/v1") {
                     // Every route under /v1 needs a tenant.
                     resolve_tenant(cx) { tenant => v1(cx, tenant); };
                 };
-                plod::scope(cx, "/admin") {
+                cx.scope("/admin") {
                     // Every route under /admin needs the token.
-                    plod::bearer(cx) { token =>
-                        guard token == "secret" else { plod::invalid_token(cx); }
+                    cx.bearer() { token =>
+                        guard token == "secret" else { cx.invalid_token(); }
                         admin(cx);
                     };
                 };
@@ -52,8 +52,8 @@ scope, not around one route among others.
 options of their own:
 
 ```rust
-            plod::scope(cx, "/v1") { plod::compressed(cx) { cx => events(cx); }; };
-            plod::scope(cx, "/archive") { plod::compressed(cx, ARCHIVE) { cx => events(cx); }; };
+            cx.scope("/v1") { cx.compressed() { cx => events(cx); }; };
+            cx.scope("/archive") { cx.compressed(ARCHIVE) { cx => events(cx); }; };
 ```
 
 Middleware that can fail, such as `bearer` and `resolve_tenant`, goes inside
@@ -72,8 +72,8 @@ The program's own middleware is `resolve_tenant`:
 
 ```rust
 inline fn resolve_tenant<F>(cx) {
-    let id, has = plod::header(cx, "X-Tenant");
-    guard has else { plod::fail(cx, 400, "tenant_required"); }
+    let id, has = cx.header("X-Tenant");
+    guard has else { cx.fail(400, "tenant_required"); }
     F(id);
 }
 ```
@@ -94,8 +94,8 @@ token check and `resolve_tenant`:
 
 ```rust
 inline fn member_routes<F>(cx) {
-    plod::bearer(cx) { token =>
-        guard token == "secret" else { plod::invalid_token(cx); }
+    cx.bearer() { token =>
+        guard token == "secret" else { cx.invalid_token(); }
         resolve_tenant(cx) { tenant => F(tenant); };
     };
 }
@@ -104,7 +104,7 @@ inline fn member_routes<F>(cx) {
 A scope uses it as one level:
 
 ```rust
-                plod::scope(cx, "/v2") {
+                cx.scope("/v2") {
                     // The token and a tenant, as the member_routes stack.
                     member_routes(cx) { tenant => v1(cx, tenant); };
                 };
@@ -140,7 +140,7 @@ does with `timed`:
 
 ```rust
     http::exit_on_error(plod::serve(cfg, app) { cx =>
-        plod::timed(cx) { handle(cx); };
+        cx.timed() { handle(cx); };
     });
 ```
 

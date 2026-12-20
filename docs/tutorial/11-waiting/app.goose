@@ -31,42 +31,42 @@ struct St { use: Use = Use.None }
 struct App { conn: db::Conn&, db: plod::Lane<DbJob, Use> }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::scope(cx, "/v1") { v1(cx); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.scope("/v1") { v1(cx); };
     };
 }
 
 fn v1(cx) {
-    plod::get(cx, "/in-place/projects/:id") {
+    cx.get("/in-place/projects/:id") {
         // Blocks the worker, and every connection it holds, for the query.
-        let id = plod::param_int(cx, "id");
-        let p, found = db::fetch_one<db::Project>(cx.app.conn, "SELECT * FROM projects WHERE id = $1", [id]);
-        guard found else { plod::fail(cx, 404, "project_not_found"); }
-        plod::json(cx, 200, project_of(p));
+        let id = cx.param_int("id");
+        let p, found = cx.app.conn.fetch_one<db::Project>("SELECT * FROM projects WHERE id = $1", [id]);
+        guard found else { cx.fail(404, "project_not_found"); }
+        cx.json(200, project_of(p));
     };
-    plod::get(cx, "/projects/:id") { plod::ask(cx, cx.app.db, DbJob.Project { id: plod::param_int(cx, "id") }); };
-    plod::put(cx, "/projects/:id/tasks/:task/assignee") {
-        let user = plod::header_req(cx, "X-User");
-        let assignee = plod::query_int_req(cx, "user");
+    cx.get("/projects/:id") { cx.ask(cx.app.db, DbJob.Project { id: cx.param_int("id") }); };
+    cx.put("/projects/:id/tasks/:task/assignee") {
+        let user = cx.header_req("X-User");
+        let assignee = cx.query_int_req("user");
         // Returns at once; the reply comes to resume(u: DbJob.Assign, cx).
-        plod::ask(cx, cx.app.db, DbJob.Assign {
-            project: plod::param_int(cx, "id"), task: plod::param_int(cx, "task"),
-            user:    plod::int_of(cx, user, "X-User"), assignee: assignee,
+        cx.ask(cx.app.db, DbJob.Assign {
+            project: cx.param_int("id"), task: cx.param_int("task"),
+            user:    cx.int_of(user, "X-User"), assignee: assignee,
         });
     };
 }
 
 // The resume case functions: one per Use variant, and one per job, when
 // the reply comes.
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
 // The database's reply carries its job back: resume again on it.
-fn resume(u: Use.Db, cx) { resume(plod::job<DbJob>(cx), cx); }
+fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
 
 fn resume(u: DbJob.Project, cx) {
-    let p = plod::answer<db::Project>(cx);
-    plod::json(cx, 200, project_of(p));
+    let p = cx.answer<db::Project>();
+    cx.json(200, project_of(p));
 }
 
-fn resume(u: DbJob.Assign, cx) { plod::json(cx, 200, plod::answer<Assigned>(cx)); }
+fn resume(u: DbJob.Assign, cx) { cx.json(200, cx.answer<Assigned>()); }

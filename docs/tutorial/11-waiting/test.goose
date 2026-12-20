@@ -13,7 +13,7 @@ import .app;
 
 // What the lane replied: "answered", or the refusal's status and code.
 fn expect(p: plod::Played, want: const u8[:]) {
-    let status, code = plod::refusal(p);
+    let status, code = p.refusal();
     let got = if status == 0 { str("answered") } else { str(status, " ", code) };
     if got != want { print("got:  ", got, "\nwant: ", want); assert(false); }
 }
@@ -23,7 +23,7 @@ fn expect(got: const u8[:], want: const u8[:]) {
 }
 
 fn assignee(c: db::Conn&, task: i64) -> i64 {
-    let ts = db::fetch_all<db::Task>(c, "SELECT * FROM tasks WHERE project = $1 ORDER BY id", [1]);
+    let ts = c.fetch_all<db::Task>("SELECT * FROM tasks WHERE project = $1 ORDER BY id", [1]);
     return ts[task - 1].assignee;
 }
 
@@ -44,12 +44,12 @@ fn main() {
     var app = App { conn: c, db: plod::lane_of<DbJob>(box, Use.Db) };
 
     // The use cases, played as the lane runs them, on the test's connection.
-    expect(plod::play(app.db, DbJob.Assign { project: 1, task: 3, user: 1, assignee: 2 }) { u, a => run(u, c, a); },
+    expect(app.db.play(DbJob.Assign { project: 1, task: 3, user: 1, assignee: 2 }) { u, a => run(u, c, a); },
            "answered");
     assert(assignee(c, 3) == 2);
-    expect(plod::play(app.db, DbJob.Assign { project: 1, task: 4, user: 3, assignee: 2 }) { u, a => run(u, c, a); },
+    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 3, assignee: 2 }) { u, a => run(u, c, a); },
            "403 not_a_member");
-    expect(plod::play(app.db, DbJob.Assign { project: 1, task: 4, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
+    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
            "409 assignee_not_a_member");
     assert(assignee(c, 4) == 0);
 
@@ -78,15 +78,15 @@ fn main() {
     // The resume case functions, given the replies the lane would send:
     // played by a block of the test's own, which needs no database. Each
     // route still sends its job, so the test empties the box after them.
-    let done = plod::play(app.db, DbJob.Assign { project: 1, task: 5, user: 1, assignee: 2 }) { u, a =>
-        plod::reply_value(a, Assigned { task: 5, assignee: 2 });
+    let done = app.db.play(DbJob.Assign { project: 1, task: 5, user: 1, assignee: 2 }) { u, a =>
+        a.reply_value(Assigned { task: 5, assignee: 2 });
     };
-    expect(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [plod::wake(done)]),
+    expect(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [done.wake()]),
            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 23\r\n\r\n{\"task\":5,\"assignee\":2}");
-    let missing = plod::play(app.db, DbJob.Assign { project: 1, task: 9, user: 1, assignee: 2 }) { u, a =>
-        plod::fail(a, 404, "task_not_found");
+    let missing = app.db.play(DbJob.Assign { project: 1, task: 9, user: 1, assignee: 2 }) { u, a =>
+        a.fail(404, "task_not_found");
     };
-    expect(body_of(answer(put("/v1/projects/1/tasks/9/assignee?user=2", user1), [plod::wake(missing)])),
+    expect(body_of(answer(put("/v1/projects/1/tasks/9/assignee?user=2", user1), [missing.wake()])),
            "{\"error\":\"task_not_found\"}");
     assert(http::mail_take(box) { key, tag, bytes => } == 2);
     expect(body_of(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [plod::Wake { timeout: true }])),

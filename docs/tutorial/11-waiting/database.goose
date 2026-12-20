@@ -8,32 +8,32 @@ import db;
 import .app;
 
 fn run(u: DbJob.Project, c: db::Conn&, a) {
-    let p, found = db::fetch_one<db::Project>(c, "SELECT * FROM projects WHERE id = $1", [u.id]);
-    guard found else { plod::fail(a, 404, "project_not_found"); }
-    plod::reply_value(a, p);
+    let p, found = c.fetch_one<db::Project>("SELECT * FROM projects WHERE id = $1", [u.id]);
+    guard found else { a.fail(404, "project_not_found"); }
+    a.reply_value(p);
 }
 
 // Assigns a task, for a user who is a member of its project, to another
 // member: four statements in one transaction.
 fn run(u: DbJob.Assign, c: db::Conn&, a) {
-    db::begin(c);
+    c.begin();
 
     // The project exists.
-    let p, found = db::fetch_one<db::Project>(c, "SELECT * FROM projects WHERE id = $1", [u.project]);
-    guard found else { db::rollback(c); plod::fail(a, 404, "project_not_found"); }
+    let p, found = c.fetch_one<db::Project>("SELECT * FROM projects WHERE id = $1", [u.project]);
+    guard found else { c.rollback(); a.fail(404, "project_not_found"); }
 
     // The user asking is one of its members, and so is the assignee.
-    let m, member = db::fetch_one<db::Member>(c, "SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.user]);
-    guard member else { db::rollback(c); plod::fail(a, 403, "not_a_member"); }
-    let n, assignable = db::fetch_one<db::Member>(c, "SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.assignee]);
-    guard assignable else { db::rollback(c); plod::fail(a, 409, "assignee_not_a_member"); }
+    let m, member = c.fetch_one<db::Member>("SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.user]);
+    guard member else { c.rollback(); a.fail(403, "not_a_member"); }
+    let n, assignable = c.fetch_one<db::Member>("SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.assignee]);
+    guard assignable else { c.rollback(); a.fail(409, "assignee_not_a_member"); }
 
     // The task is in the project: the update changes one row, or none.
-    let rows = db::execute(c, "UPDATE tasks SET assignee = $1 WHERE id = $2 AND project = $3", [u.assignee, u.task, u.project]);
-    guard rows == 1 else { db::rollback(c); plod::fail(a, 404, "task_not_found"); }
+    let rows = c.execute("UPDATE tasks SET assignee = $1 WHERE id = $2 AND project = $3", [u.assignee, u.task, u.project]);
+    guard rows == 1 else { c.rollback(); a.fail(404, "task_not_found"); }
 
-    db::commit(c);
-    plod::reply_value(a, Assigned { task: u.task, assignee: u.assignee });
+    c.commit();
+    a.reply_value(Assigned { task: u.task, assignee: u.assignee });
 }
 
 // The lane's thread: it owns the connection, and takes jobs from its box one

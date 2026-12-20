@@ -70,14 +70,14 @@ type Cx = plod::Cx<St, App, http::Router>;
 
 // The request's user, looked up on the first call in a request.
 fn user(cx: Cx&) -> User& {
-    return plod::once(cx.state.user) { lookup(cx) };
+    return cx.state.user.once() { lookup(cx) };
 }
 ```
 
 ```rust
-        plod::get(cx, "/me") {
-            guard user(cx).name != "mallory" else { plod::fail(cx, 403, "forbidden"); }
-            plod::text(cx, 200, str(user(cx).name, ", lookups so far: ", cx.app.lookups));
+        cx.get("/me") {
+            guard user(cx).name != "mallory" else { cx.fail(403, "forbidden"); }
+            cx.text(200, str(user(cx).name, ", lookups so far: ", cx.app.lookups));
         };
 ```
 

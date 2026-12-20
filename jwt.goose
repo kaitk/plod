@@ -214,7 +214,7 @@ fn claim(out: u8[>..]&, name: const u8[:], value: const u8[:]) {
 // Runs F(t) with the request's bearer token verified by jwt_verify, t its
 // claims. A request without a bearer token fails as plod::bearer does, and
 // one jwt_verify refuses with 401 invalid_token. Checks of the program's
-// own, such as a jti it has revoked, call plod::invalid_token(cx) in F. It
+// own, such as a jti it has revoked, call cx.invalid_token() in F. It
 // goes inside plod::route, as bearer does.
 inline fn jwt_bearer<F>(cx, keys: const JwtKey[:], check: JwtCheck = JwtCheck { .. }) {
     bearer(cx) { token =>

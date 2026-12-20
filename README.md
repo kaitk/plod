@@ -114,8 +114,8 @@ import http from "github.com/kaitk/goose-http@v0.8.9";
 import plod from "github.com/kaitk/plod@v0.5.33";
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/hello/:name") { plod::text(cx, 200, str("Hello, ", plod::param(cx, "name"))); };
+    cx.routes() { cx =>
+        cx.get("/hello/:name") { cx.text(200, str("Hello, ", cx.param("name"))); };
     };
 }
 
@@ -167,12 +167,12 @@ flowchart LR
 ```
 
 - **Routes are code.** Goose has no function values to store in a table, so a route is a
-  call that matches a method and a path and runs its block, `plod::get(cx, "/p") { ... }`,
-  a scope is a block that owns a prefix, `plod::scope(cx, "/v1") { ... }`, and a
+  call that matches a method and a path and runs its block, `cx.get("/p") { ... }`,
+  a scope is a block that owns a prefix, `cx.scope("/v1") { ... }`, and a
   generated router uses a `match`. Unmatched requests receive 404, 405, or an
   `OPTIONS` response
   ([routes](docs/reference.md#1-context-and-routes)).
-- **One context.** Every call takes `cx`: the request, the response being written,
+- **One context.** Every call is on `cx`: the request, the response being written,
   worker state, and request state.
 - **Middleware is a block** around the routes it applies to. It compiles into the
   handler, so a layer adds no function call ([middleware](docs/reference.md#2-middleware)).

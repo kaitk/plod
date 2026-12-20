@@ -15,21 +15,25 @@ route's call chain answers the request and leaves the route. From
 
 ```rust
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/hello/:name") { hello(cx, plod::param(cx, "name")); };
+    cx.routes() { cx =>
+        cx.get("/hello/:name") { hello(cx, cx.param("name")); };
     };
 }
 
 fn hello(cx, name: const u8[:]) {
-    plod::text(cx, 200, greeting(cx, name));
+    cx.text(200, greeting(cx, name));
 }
 
 fn greeting(cx, name: const u8[:]) -> u8[>..] {
     // Answers 400, and leaves every caller up to the route around hello.
-    guard name.len <= 20 else { plod::fail(cx, 400, "name_too_long"); }
+    guard name.len <= 20 else { cx.fail(400, "name_too_long"); }
     return str("hello, ", name);
 }
 ```
+
+Plod's calls are functions that take `cx` first, and Goose lets a function be called on
+its first argument: `cx.text(200, s)` is `plod::text(cx, 200, s)`. The pages write the
+call the first way, and name the function as `plod::text`.
 
 `greeting` returns a string, not a `Result`, and `hello` doesn't check anything. When
 the name is too long, `plod::fail` leaves through Goose's `return ... from`, straight

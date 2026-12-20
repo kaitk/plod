@@ -48,9 +48,8 @@ The same store in `narrowed(r: http::Router&)`, which `scope` calls, is accepted
 
 Three other checks for task 015, on the same commit, each refused as the spec says:
 
-- `cx.text(...)` for `plod::text(cx, ...)` from a program's namespace: UFCS looks in the
-  caller's namespace, not the type's
-  ([findings](../../docs/goose-findings.md#ufcs-doesnt-reach-the-namespace-of-the-receivers-type)).
+- `cx.text(...)` for `plod::text(cx, ...)` from a program's namespace: UFCS looked in the
+  caller's namespace, not the type's. Accepted since release `v2026.4`.
 - `let v: T = plod::take(cx)`: "cannot infer all generic parameters", so `T` stays
   explicit, `plod::take<T>(cx)`.
 - `return plod::route(cx) { ... };`: "cannot return a valueless expression"

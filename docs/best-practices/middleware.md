@@ -17,12 +17,12 @@ resulting state. From [`middleware/middleware.goose`](middleware/middleware.goos
 // Runs F with the user the bearer token names, or fails with 401.
 inline fn authenticate<F>(cx) {
     // The token, or 401 for a request that has none.
-    plod::bearer(cx) { token =>
+    cx.bearer() { token =>
         var user: i64 = 0;
         for s in SESSIONS {
             if s.token == token { user = s.user; }
         }
-        guard user != 0 else { plod::invalid_token(cx); }
+        guard user != 0 else { cx.invalid_token(); }
         // F is the block the caller gave: the next middleware, or the route.
         F(users::User { id: user });
     };
@@ -42,8 +42,8 @@ From [`middleware/middleware.goose`](middleware/middleware.goose):
 // header names, or fails with 403 not_a_member. A scope's prefix can't hold
 // a parameter yet, so the organization's id comes from a header.
 inline fn resolve_organization<F>(cx, user: users::User) {
-    let value = plod::header_req(cx, "X-Organization");
-    let organization = plod::int_of(cx, value, "X-Organization");
+    let value = cx.header_req("X-Organization");
+    let organization = cx.int_of(value, "X-Organization");
     var member = false;
     for s in SESSIONS {
         if s.user == user.id && s.organization == organization { member = true; }
@@ -121,9 +121,9 @@ Middleware that every answer gets, such as `timed` and `cors`, goes once around
 From [`middleware/main.goose`](middleware/main.goose):
 
 ```rust
-    plod::timed(cx) {
-        plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) {
-            plod::routes(cx) { cx =>
+    cx.timed() {
+        cx.cors(plod::Cors { origins: "https://app.example", .. }) {
+            cx.routes() { cx =>
 ```
 
 ## 5.5 Where middleware and stacks live

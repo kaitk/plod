@@ -9,4 +9,4 @@ enum Error { None, BadCredentials }
 // Fails with e's status and code, or returns for Error.None: x is a route's
 // cx, or on a lane, the job's a, which fails the route that asked.
 fn check(e: Error.None, x) {}
-fn check(e: Error.BadCredentials, x) { plod::fail(x, 401, "invalid_credentials"); }
+fn check(e: Error.BadCredentials, x) { x.fail(401, "invalid_credentials"); }

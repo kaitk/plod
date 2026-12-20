@@ -45,34 +45,34 @@ fn format(out: u8[>..]&, l: const Listing&) {
 let ARCHIVE = http::Compression { level: 9, zstd: false, .. };
 
 fn handle(cx) {
-    plod::timed(cx) {
-        plod::routes(cx) { cx =>
-            plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
+    cx.timed() {
+        cx.routes() { cx =>
+            cx.get("/health") { cx.text(200, "ok"); };
             // goose-http's defaults: level 1, zstd offered, from 256 bytes.
-            plod::scope(cx, "/v1") { plod::compressed(cx) { cx => events(cx); }; };
-            plod::scope(cx, "/archive") { plod::compressed(cx, ARCHIVE) { cx => events(cx); }; };
+            cx.scope("/v1") { cx.compressed() { cx => events(cx); }; };
+            cx.scope("/archive") { cx.compressed(ARCHIVE) { cx => events(cx); }; };
         };
     };
 }
 
 // The routes under /v1 and /archive.
 fn events(cx) {
-    plod::get(cx, "/events") {
-        var limit, has_limit = plod::query_int(cx, "limit");
+    cx.get("/events") {
+        var limit, has_limit = cx.query_int("limit");
         if !has_limit { limit = 50; }
-        guard limit >= 0 && limit <= EVENTS else { plod::fail(cx, 400, "invalid_limit"); }
-        plod::json(cx, 200, Listing { limit: limit });
+        guard limit >= 0 && limit <= EVENTS else { cx.fail(400, "invalid_limit"); }
+        cx.json(200, Listing { limit: limit });
     };
-    plod::get(cx, "/export") {
-        var limit, has_limit = plod::query_int(cx, "limit");
+    cx.get("/export") {
+        var limit, has_limit = cx.query_int("limit");
         if !has_limit { limit = EVENTS; }
-        guard limit >= 0 && limit <= EVENTS else { plod::fail(cx, 400, "invalid_limit"); }
-        plod::begin(cx, 200, "application/x-ndjson", -1, Use.Export { limit: limit });
+        guard limit >= 0 && limit <= EVENTS else { cx.fail(400, "invalid_limit"); }
+        cx.begin(200, "application/x-ndjson", -1, Use.Export { limit: limit });
     };
-    plod::get(cx, "/events/:id") {
-        let id = plod::param_int(cx, "id");
-        guard id >= 1 && id <= EVENTS else { plod::fail(cx, 404, "event_not_found"); }
-        plod::json(cx, 200, Event { id: id });
+    cx.get("/events/:id") {
+        let id = cx.param_int("id");
+        guard id >= 1 && id <= EVENTS else { cx.fail(404, "event_not_found"); }
+        cx.json(200, Event { id: id });
     };
 }
 
@@ -89,7 +89,7 @@ struct St {
     next: i64 = 0,   // the export's next event
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
 // The next events of the export, a line each, and the end after the last.
 // It runs outside plod::compressed: the response keeps the coding it began
@@ -103,8 +103,8 @@ fn resume(u: Use.Export, cx) {
         format(piece, Event { id: cx.state.next });
         piece.push('\n');
     }
-    plod::send(cx, piece);
-    if cx.state.next == u.limit { plod::end(cx); }
+    cx.send(piece);
+    if cx.state.next == u.limit { cx.end(); }
 }
 
 thread_fn worker(cfg: http::Config) {

@@ -11,8 +11,8 @@ import projects.errors;
 import projects.rules;
 
 fn routes(cx, member: members::Member) {
-    plod::get(cx, "") { list(cx, member); };
-    plod::post(cx, "") { create(cx, member); };
+    cx.get("") { list(cx, member); };
+    cx.post("") { create(cx, member); };
 }
 
 fn list(cx, member: members::Member) {
@@ -20,13 +20,13 @@ fn list(cx, member: members::Member) {
     for p in cx.app.projects {
         if p.organization == member.organization { mine.push(p); }
     }
-    plod::json(cx, 200, mine);
+    cx.json(200, mine);
 }
 
 fn create(cx, member: members::Member) {
-    let name = plod::form_req(cx, "name");
+    let name = cx.form_req("name");
     let project, err = new_project(CreateInput { name: name }, member, cx.app.projects.len + 1);
     check(err, cx);
     cx.app.projects.push(project);
-    plod::json(cx, 201, project);
+    cx.json(201, project);
 }

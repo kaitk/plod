@@ -3,6 +3,13 @@
 - Write Goose the way the pinned release's `samples/` and `stdlib/` do: flat data,
   references into growing arrays, `return ... from` for errors, untyped parameters for
   generics.
+- In docs, examples, and programs, call Plod's functions on their first argument:
+  `cx.text(200, s)`, `cx.take<T>()`, `a.reply_value(v)`, `p.wake()`. Prose names the
+  function with its namespace, `plod::text`. These stay qualified: `plod::body` and
+  `plod::reply`, whose argument has a field of that name; a function named after its
+  argument's type, such as `plod::lane_stop` or `plod::pb_int32`; and goose-http's and
+  std's functions, as their own docs write them. `test/` and the generator's output keep
+  the qualified form, so the suite compiles both (2026-12-20).
 - Look in std before writing a small helper: `ascii::is_digit`, `ascii::hex_value`,
   `trim`, and the rest of `docs/stdlib.md`. A helper std lacks has one copy per
   repository, not one per module (2026-12-18).

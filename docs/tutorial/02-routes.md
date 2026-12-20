@@ -22,9 +22,9 @@ and the routes after it don't match them. From [`02-routes`](02-routes/main.goos
 
 ```rust
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::scope(cx, "/v1") { v1(cx); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.scope("/v1") { v1(cx); };
     };
 }
 ```
@@ -38,17 +38,17 @@ are plain calls, not handler arguments as in Actix or Axum:
 
 ```rust
 fn v1(cx) {
-    plod::get(cx, "/projects") {
-        let q, has_q = plod::query(cx, "q");
-        let archived, has_archived = plod::query_bool(cx, "archived");
-        let limit, has_limit = plod::query_int(cx, "limit");
-        plod::json(cx, 200, Listing { q: q, archived: archived, limit: if has_limit { limit } else { 10 } });
+    cx.get("/projects") {
+        let q, has_q = cx.query("q");
+        let archived, has_archived = cx.query_bool("archived");
+        let limit, has_limit = cx.query_int("limit");
+        cx.json(200, Listing { q: q, archived: archived, limit: if has_limit { limit } else { 10 } });
     };
-    plod::get(cx, "/projects/:id") { plod::json(cx, 200, find_project(cx, plod::param_int(cx, "id"))); };
-    plod::get(cx, "/me") {
-        let user = plod::header_req(cx, "X-User");
-        let theme, has_theme = plod::cookie(cx, "theme");
-        plod::text(cx, 200, str(user, " likes ", if has_theme { theme } else { "light" }));
+    cx.get("/projects/:id") { cx.json(200, find_project(cx, cx.param_int("id"))); };
+    cx.get("/me") {
+        let user = cx.header_req("X-User");
+        let theme, has_theme = cx.cookie("theme");
+        cx.text(200, str(user, " likes ", if has_theme { theme } else { "light" }));
     };
 }
 ```

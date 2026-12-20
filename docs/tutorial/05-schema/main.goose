@@ -20,8 +20,8 @@ struct Upload { name: const u8[:], bytes: i64 }
 fn format(out: u8[>..]&, u: const Upload&) { plod::format_fields(out, u); }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::put(cx, "/uploads/:name") { upload(cx); };
+    cx.routes() { cx =>
+        cx.put("/uploads/:name") { upload(cx); };
         api::dispatch(cx);
     };
 }
@@ -30,14 +30,14 @@ fn handle(cx) {
 fn upload(cx) {
     app::security_token(cx);
     let data = plod::body(cx, UPLOAD_LIMIT);
-    plod::json(cx, 200, Upload { name: plod::param(cx, "name"), bytes: data.len });
+    cx.json(200, Upload { name: cx.param("name"), bytes: data.len });
 }
 
 thread_fn worker(cfg: http::Config) {
     var projects: api::Project[>..] = [];
     var app = app::App { projects: projects, token: "secret" };
     http::exit_on_error(plod::serve(cfg, app) { cx =>
-        plod::timed(cx) { handle(cx); };
+        cx.timed() { handle(cx); };
     });
 }
 

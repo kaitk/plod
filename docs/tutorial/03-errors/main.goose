@@ -23,11 +23,11 @@ fn plod::error_body(body: u8[>..]&, st: const St&, status: i32, code: const u8[:
 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/projects/:id") {
-            let id = plod::param_int(cx, "id");
-            guard id == 1 else { plod::fail(cx, 404, "project_not_found"); }
-            plod::text(cx, 200, "goose");
+    cx.routes() { cx =>
+        cx.get("/projects/:id") {
+            let id = cx.param_int("id");
+            guard id == 1 else { cx.fail(404, "project_not_found"); }
+            cx.text(200, "goose");
         };
     };
 }

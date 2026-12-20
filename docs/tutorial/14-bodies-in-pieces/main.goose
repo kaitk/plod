@@ -58,16 +58,16 @@ fn format(out: u8[>..]&, a: const Attached&) {
 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::route_before_body(cx, "POST", "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
-        plod::route_before_body(cx, "POST", "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.route_before_body("POST", "/v1/projects/:id/attachments") { attach(cx, project(cx)); };
+        cx.route_before_body("POST", "/v1/projects/:id/attachments/form") { attach_form(cx, project(cx)); };
     };
 }
 
 fn project(cx) -> i64 {
-    let id = plod::param_int(cx, "id");
-    guard id >= 1 && id <= PROJECTS else { plod::fail(cx, 404, "project_not_found"); }
+    let id = cx.param_int("id");
+    guard id >= 1 && id <= PROJECTS else { cx.fail(404, "project_not_found"); }
     return id;
 }
 
@@ -78,18 +78,18 @@ fn limit_of(project: i64) -> i64 { if project == 1 { LARGE_LIMIT } else { SMALL_
 fn attach(cx, project: i64) {
     let id = cx.app.next;
     // Returns at once, reading nothing; the pieces come to resume(Use.Attachment).
-    plod::body_in_pieces(cx, limit_of(project), Use.Attachment { project: project, id: id });
+    cx.body_in_pieces(limit_of(project), Use.Attachment { project: project, id: id });
     // Accepted: take the id, and name the file the pieces go to.
     cx.app.next++;
     cx.state.part_path = str(cx.app.dir, "/", project, "-", id, ".part");
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
 fn resume(u: Use.Attachment, cx) {
     if cx.kind == http::BODY {
         store(cx, cx.body);
-        guard cx.state.stored else { plod::fail(cx, 500, "not_stored"); }
+        guard cx.state.stored else { cx.fail(500, "not_stored"); }
     } else if cx.kind == http::END {
         keep(cx, u.project, u.id, "");
     } else if cx.kind == http::CLOSED {
@@ -111,19 +111,19 @@ fn keep(cx, project: i64, id: i64, note: const u8[:]) {
     if cx.state.size == 0 { write_file(cx.state.part_path, ""); }
     guard rename_file(cx.state.part_path, path) else {
         delete_file(cx.state.part_path);
-        plod::fail(cx, 500, "not_stored");
+        cx.fail(500, "not_stored");
     }
-    plod::json(cx, 201, Attached { project: project, id: id, size: cx.state.size, note: note });
+    cx.json(201, Attached { project: project, id: id, size: cx.state.size, note: note });
 }
 
 // POST /v1/projects/:id/attachments/form: a multipart form of a note and a
 // file, the file written a piece at a time as attach writes one.
 fn attach_form(cx, project: i64) {
     // Reads the Content-Type's boundary into the parser kept in the state.
-    guard http::start_multipart(cx.req, cx.state.form) else { plod::fail(cx, 415, "unsupported_media_type"); }
+    guard http::start_multipart(cx.req, cx.state.form) else { cx.fail(415, "unsupported_media_type"); }
     // Then as attach does: the pieces come later, to resume(Use.Form).
     let id = cx.app.next;
-    plod::body_in_pieces(cx, limit_of(project), Use.Form { project: project, id: id });
+    cx.body_in_pieces(limit_of(project), Use.Form { project: project, id: id });
     cx.app.next++;
     cx.state.part_path = str(cx.app.dir, "/", project, "-", id, ".part");
 }
@@ -146,13 +146,13 @@ fn resume(u: Use.Form, cx) {
                 End => { cx.state.part = NO_PART; },
             }
         };
-        guard ok else { plod::fail(cx, 400, "invalid_multipart"); }
-        guard cx.state.stored else { plod::fail(cx, 500, "not_stored"); }
+        guard ok else { cx.fail(400, "invalid_multipart"); }
+        guard cx.state.stored else { cx.fail(500, "not_stored"); }
     } else if cx.kind == http::END {
         // The body has all come; a form cut short lacks its closing boundary.
         guard http::multipart_done(cx.state.form) else {
             delete_file(cx.state.part_path);
-            plod::fail(cx, 400, "invalid_multipart");
+            cx.fail(400, "invalid_multipart");
         }
         keep(cx, u.project, u.id, cx.state.note);
     } else if cx.kind == http::CLOSED {

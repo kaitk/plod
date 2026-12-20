@@ -8,7 +8,7 @@ import common.members.structs;
 import teams.structs;
 
 fn routes(cx, member: members::Member) {
-    plod::get(cx, "") { list(cx, member); };
+    cx.get("") { list(cx, member); };
 }
 
 fn list(cx, member: members::Member) {
@@ -16,5 +16,5 @@ fn list(cx, member: members::Member) {
     for t in cx.app.teams {
         if t.organization == member.organization { mine.push(t); }
     }
-    plod::json(cx, 200, mine);
+    cx.json(200, mine);
 }

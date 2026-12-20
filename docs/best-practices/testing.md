@@ -139,8 +139,8 @@ box's two slots leave the next route a full box:
 
 ```rust
     let future = entries::CreateInput { project: 1, started: 1767250800, stopped: 4102444800 };
-    let late = plod::play(a.writer, Writes.EntryCreate { input: future }) { u, a => run(u, w, a); };
-    print("refused: ", answer(expect::request("POST", "/entries", FORM), [plod::wake(late)]));
+    let late = a.writer.play(Writes.EntryCreate { input: future }) { u, a => run(u, w, a); };
+    print("refused: ", answer(expect::request("POST", "/entries", FORM), [late.wake()]));
     empty_box();
     print("no reply in time: ", answer(expect::request("POST", "/entries", FORM), [plod::Wake { timeout: true }]));
 ```

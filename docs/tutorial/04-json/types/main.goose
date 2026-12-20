@@ -11,18 +11,18 @@ import .api_gen;
 struct App { projects: api::Project[>..]& }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::post(cx, "/projects") {
-            let body = plod::take<api::ProjectCreate>(cx);
+    cx.routes() { cx =>
+        cx.post("/projects") {
+            let body = cx.take<api::ProjectCreate>();
             let p .= cx.app.projects.push(api::Project {
                 id: cx.app.projects.len + 1, name: body.name, has_color: body.has_color, color: body.color,
             });
-            plod::json(cx, 201, p);
+            cx.json(201, p);
         };
-        plod::get(cx, "/projects/:id") {
-            let id = plod::param_int(cx, "id");
-            guard id >= 1 && id <= cx.app.projects.len else { plod::fail(cx, 404, "project_not_found"); }
-            plod::json(cx, 200, cx.app.projects[id - 1]);
+        cx.get("/projects/:id") {
+            let id = cx.param_int("id");
+            guard id >= 1 && id <= cx.app.projects.len else { cx.fail(404, "project_not_found"); }
+            cx.json(200, cx.app.projects[id - 1]);
         };
     };
 }

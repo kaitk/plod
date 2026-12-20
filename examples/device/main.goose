@@ -31,8 +31,8 @@ thread_fn worker(cfg: http::Config, b: app::Board) {
     var settings = api::Settings { name: "device", brightness: 0, interval_ms: 1000 };
     var app = app::App { board: b, settings: settings };
     http::exit_on_error(plod::serve(cfg, app) { cx =>
-        plod::timed(cx) {
-            plod::cors(cx, plod::Cors { origins: "https://fleet.example", methods: "GET, HEAD, PUT", .. }) {
+        cx.timed() {
+            cx.cors(plod::Cors { origins: "https://fleet.example", methods: "GET, HEAD, PUT", .. }) {
                 api::dispatch(cx);
             };
         };

@@ -16,9 +16,9 @@ import projects.routes;
 struct App { projects: projects::Project[>..]& }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::scope(cx, "/projects") { projects::routes(cx); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.scope("/projects") { projects::routes(cx); };
     };
 }
 

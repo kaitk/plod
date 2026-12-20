@@ -31,42 +31,42 @@ struct Count { project: i64, tasks: i64 }
 fn format(out: u8[>..]&, c: const Count&) { plod::format_fields(out, c); }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::post(cx, "/v1/projects/:id/tasks/import") { import_tasks(cx, project(cx)); };
-        plod::get(cx, "/v1/projects/:id/tasks") { count_tasks(cx, project(cx)); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.post("/v1/projects/:id/tasks/import") { import_tasks(cx, project(cx)); };
+        cx.get("/v1/projects/:id/tasks") { count_tasks(cx, project(cx)); };
     };
 }
 
 fn project(cx) -> i64 {
-    let id = plod::param_int(cx, "id");
-    guard id >= 1 && id <= PROJECTS else { plod::fail(cx, 404, "project_not_found"); }
+    let id = cx.param_int("id");
+    guard id >= 1 && id <= PROJECTS else { cx.fail(404, "project_not_found"); }
     return id;
 }
 
 fn count_tasks(cx, project: i64) {
     var n = 0;
     for t in cx.app.tasks { if t.project == project { n++; } }
-    plod::json(cx, 200, Count { project: project, tasks: n });
+    cx.json(200, Count { project: project, tasks: n });
 }
 
 // Each record is title,assignee. The whole body is checked before any task
 // is added, so a bad record adds none.
 fn import_tasks(cx, project: i64) {
-    let kind, has_kind = plod::header(cx, "Content-Type");
-    guard has_kind && starts_with(kind, "text/csv") else { plod::fail(cx, 415, "unsupported_media_type"); }
+    let kind, has_kind = cx.header("Content-Type");
+    guard has_kind && starts_with(kind, "text/csv") else { cx.fail(415, "unsupported_media_type"); }
     let text = plod::body(cx, IMPORT_LIMIT);
     var good = true;
     let ok = csv::each_record(text) { f =>
         if f.len != 2 || f[0].len < 1 || f[0].len > 128 || f[1].len > 32 { good = false; }
     };
-    guard ok && good else { plod::fail(cx, 400, "invalid_csv"); }
+    guard ok && good else { cx.fail(400, "invalid_csv"); }
     var n = 0;
     csv::each_record(text) { f =>
         cx.app.tasks.push(Task { project: project, title: f[0], assignee: f[1] });
         n++;
     };
-    plod::json(cx, 201, Imported { project: project, imported: n });
+    cx.json(201, Imported { project: project, imported: n });
 }
 
 thread_fn worker(cfg: http::Config) {

@@ -67,8 +67,8 @@ struct Played { tag: i32 = 0, data: u8[>..] = [] }
 // what it replied: an answer, a refusal for a plod::fail, or 500 no_reply
 // for neither. plod::still_wanted is true.
 //
-//   let p = plod::play(app.writer, Writes.EntryCreate { .. }) { u, a => run(u, w, a); };
-//   plod::serve_one(text, app, St { .. }, [plod::wake(p)]) { cx => ... };
+//   let p = app.writer.play(Writes.EntryCreate { .. }) { u, a => run(u, w, a); };
+//   plod::serve_one(text, app, St { .. }, [p.wake()]) { cx => ... };
 fn play<U, M, F>(lane: const Lane<U, M>&, job: U) -> Played {
     var p = Played { .. };
     var a = Asked<U> { job: job, played: p };

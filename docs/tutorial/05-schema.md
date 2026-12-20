@@ -52,20 +52,20 @@ order:
 So the handlers in [`app.goose`](05-schema/app.goose) are:
 
 ```rust
-fn health(cx) { plod::text(cx, 200, "ok"); }
+fn health(cx) { cx.text(200, "ok"); }
 
 fn list_projects(cx, q: api::ListProjectsParams) {
-    plod::json(cx, 200, Listing { app: cx.app, q: if q.has_q { q.q } else { "" }, limit: if q.has_limit { q.limit } else { 20 } });
+    cx.json(200, Listing { app: cx.app, q: if q.has_q { q.q } else { "" }, limit: if q.has_limit { q.limit } else { 20 } });
 }
 
 fn create_project(cx, user: const u8[:], body: const api::ProjectCreate&) {
     let p .= cx.app.projects.push(api::Project { id: cx.app.projects.len + 1, name: body.name, owner: user });
-    plod::json(cx, 201, p);
+    cx.json(201, p);
 }
 
 fn get_project(cx, id: i64) {
-    guard id <= cx.app.projects.len else { plod::fail(cx, 404, "project_not_found"); }
-    plod::json(cx, 200, cx.app.projects[id - 1]);
+    guard id <= cx.app.projects.len else { cx.fail(404, "project_not_found"); }
+    cx.json(200, cx.app.projects[id - 1]);
 }
 ```
 
@@ -89,7 +89,7 @@ bearer token and returns the user it belongs to:
 
 ```rust
 fn security_token(cx) -> const u8[:] {
-    guard plod::bearer_token(cx) == cx.app.token else { plod::invalid_token(cx); }
+    guard cx.bearer_token() == cx.app.token else { cx.invalid_token(); }
     return "ada";
 }
 ```
@@ -136,8 +136,8 @@ before it in the same `plod::routes` block. From
 
 ```rust
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::put(cx, "/uploads/:name") { upload(cx); };
+    cx.routes() { cx =>
+        cx.put("/uploads/:name") { upload(cx); };
         api::dispatch(cx);
     };
 }
@@ -146,7 +146,7 @@ fn handle(cx) {
 fn upload(cx) {
     app::security_token(cx);
     let data = plod::body(cx, UPLOAD_LIMIT);
-    plod::json(cx, 200, Upload { name: plod::param(cx, "name"), bytes: data.len });
+    cx.json(200, Upload { name: cx.param("name"), bytes: data.len });
 }
 ```
 

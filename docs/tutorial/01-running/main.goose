@@ -9,18 +9,18 @@ import http from "github.com/kaitk/goose-http@v0.8.9";
 import plod from "../../../";
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/hello/:name") { hello(cx, plod::param(cx, "name")); };
+    cx.routes() { cx =>
+        cx.get("/hello/:name") { hello(cx, cx.param("name")); };
     };
 }
 
 fn hello(cx, name: const u8[:]) {
-    plod::text(cx, 200, greeting(cx, name));
+    cx.text(200, greeting(cx, name));
 }
 
 fn greeting(cx, name: const u8[:]) -> u8[>..] {
     // Answers 400, and leaves every caller up to the route around hello.
-    guard name.len <= 20 else { plod::fail(cx, 400, "name_too_long"); }
+    guard name.len <= 20 else { cx.fail(400, "name_too_long"); }
     return str("hello, ", name);
 }
 

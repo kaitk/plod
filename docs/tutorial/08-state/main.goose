@@ -17,21 +17,21 @@ type Cx = plod::Cx<St, App, http::Router>;
 
 // The request's user, looked up on the first call in a request.
 fn user(cx: Cx&) -> User& {
-    return plod::once(cx.state.user) { lookup(cx) };
+    return cx.state.user.once() { lookup(cx) };
 }
 
 fn lookup(cx) -> User {
-    let name, has = plod::header(cx, "X-User");
-    guard has else { plod::fail(cx, 401, "unauthenticated"); }
+    let name, has = cx.header("X-User");
+    guard has else { cx.fail(401, "unauthenticated"); }
     cx.app.lookups++;
     return User { name: name };
 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/me") {
-            guard user(cx).name != "mallory" else { plod::fail(cx, 403, "forbidden"); }
-            plod::text(cx, 200, str(user(cx).name, ", lookups so far: ", cx.app.lookups));
+    cx.routes() { cx =>
+        cx.get("/me") {
+            guard user(cx).name != "mallory" else { cx.fail(403, "forbidden"); }
+            cx.text(200, str(user(cx).name, ", lookups so far: ", cx.app.lookups));
         };
     };
 }

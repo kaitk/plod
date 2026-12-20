@@ -24,20 +24,20 @@ let IMPORT_LIMIT: i64 = 256 * 1024;
 // Each record is title,assignee. The whole body is checked before any task
 // is added, so a bad record adds none.
 fn import_tasks(cx, project: i64) {
-    let kind, has_kind = plod::header(cx, "Content-Type");
-    guard has_kind && starts_with(kind, "text/csv") else { plod::fail(cx, 415, "unsupported_media_type"); }
+    let kind, has_kind = cx.header("Content-Type");
+    guard has_kind && starts_with(kind, "text/csv") else { cx.fail(415, "unsupported_media_type"); }
     let text = plod::body(cx, IMPORT_LIMIT);
     var good = true;
     let ok = csv::each_record(text) { f =>
         if f.len != 2 || f[0].len < 1 || f[0].len > 128 || f[1].len > 32 { good = false; }
     };
-    guard ok && good else { plod::fail(cx, 400, "invalid_csv"); }
+    guard ok && good else { cx.fail(400, "invalid_csv"); }
     var n = 0;
     csv::each_record(text) { f =>
         cx.app.tasks.push(Task { project: project, title: f[0], assignee: f[1] });
         n++;
     };
-    plod::json(cx, 201, Imported { project: project, imported: n });
+    cx.json(201, Imported { project: project, imported: n });
 }
 ```
 
@@ -58,27 +58,27 @@ with it whole, and the block runs then, once. The import route's checks, its pro
 and its `Content-Type`, and the tasks it adds all run once, with the complete body:
 
 ```rust
-        plod::post(cx, "/v1/projects/:id/tasks/import") { import_tasks(cx, project(cx)); };
+        cx.post("/v1/projects/:id/tasks/import") { import_tasks(cx, project(cx)); };
 ```
 
 ```rust
 fn project(cx) -> i64 {
-    let id = plod::param_int(cx, "id");
-    guard id >= 1 && id <= PROJECTS else { plod::fail(cx, 404, "project_not_found"); }
+    let id = cx.param_int("id");
+    guard id >= 1 && id <= PROJECTS else { cx.fail(404, "project_not_found"); }
     return id;
 }
 ```
 
 The code before the route, middleware included, runs at both calls. Plod's own
 middleware allows for that, and a program's must too. Middleware that changes state,
-such as a count of requests or an audit log, does so inside `plod::once(cx) { ... }`,
+such as a count of requests or an audit log, does so inside `cx.once() { ... }`,
 which runs its block at the request's first call alone. Call it before the
 middleware's own block, which still passes the request on at both calls.
-`plod::later_call(cx)` says whether a call is a later one
+`cx.later_call()` says whether a call is a later one
 ([reference](../reference.md#2-middleware)).
 
 A route that should answer before the body is read, such as an import into a project
-that doesn't exist, is `plod::route_before_body(cx, "POST", pattern)` instead: its block
+that doesn't exist, is `cx.route_before_body("POST", pattern)` instead: its block
 runs before the body is gathered, so a 404 there costs none of the 13 KB. Its
 `plod::body` then leaves the route until the body is whole, and the block runs again, so
 the code before `plod::body` runs twice and changes state only inside `plod::once`.

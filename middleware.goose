@@ -66,7 +66,7 @@ fn allow_origin(c: Cors, origin: const u8[:]) -> const u8[:] {
 // exchange, and serve adds them to that answer (keep_fields). Inside
 // plod::routes, F runs in plod::scoped.
 //
-//   plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) { ... };
+//   cx.cors(plod::Cors { origins: "https://app.example", .. }) { ... };
 inline fn cors<S, A, R, F>(cx: Cx<S, A, R>&, c: Cors) {   // a reference: the block sees the caller's cx.out
     guard !finished(cx) else { return; }
     let origin, has_origin = http::field_of(cx.req, "origin");
@@ -203,7 +203,7 @@ fn invalid_token(cx) {
 // with hash::equal or a password hash. A request without them fails with
 // 401 unauthenticated and WWW-Authenticate: Basic realm="<realm>",
 // charset="UTF-8"; realm holds no quote or backslash. The block refuses
-// them with plod::invalid_credentials(cx, realm). It goes inside
+// them with cx.invalid_credentials(realm). It goes inside
 // plod::route, as any code that fails does.
 inline fn basic<F>(cx, realm: const u8[:]) {
     let user, password, found = http::basic_auth(cx.req, cx.scratch);
@@ -223,7 +223,7 @@ fn basic_challenge(realm: const u8[:]) -> u8[>..] { str("Basic realm=\"", realm,
 // "X-API-Key", which the block checks. A request without it fails with 401
 // unauthenticated, without WWW-Authenticate, since an API key has no HTTP
 // authentication scheme; the block refuses a key with
-// plod::fail(cx, 401, "invalid_key"), or its own code. It goes inside
+// cx.fail(401, "invalid_key"), or its own code. It goes inside
 // plod::route.
 inline fn api_key<F>(cx, name: const u8[:]) {
     let key, found = http::field_of(cx.req, name);
@@ -345,7 +345,7 @@ inline fn may_match(path: const u8[:], pattern: const u8[:]) -> bool {
 // below don't name; a body left to gather by its plod::body runs F again
 // once it's whole.
 //
-//   plod::route_before_body(cx, "POST", "/uploads") { upload(cx); };
+//   cx.route_before_body("POST", "/uploads") { upload(cx); };
 inline fn route_before_body<S, A, F>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[:]) {
     if !cx.router.bad && may_match(cx.router.path, pattern) && on(cx, method, pattern) {
         taken(cx);
@@ -360,7 +360,7 @@ inline fn route_before_body<S, A, F>(cx: Cx<S, A, http::Router>&, method: const 
 // which runs at the handler's next call (gather_body). The route's own
 // limit, plod::body's, is checked once the body is whole.
 //
-//   plod::get(cx, "/projects/:id") { project(cx, plod::param_int(cx, "id")); };
+//   cx.get("/projects/:id") { project(cx, cx.param_int("id")); };
 inline fn get<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
     route_before_body(cx, "GET", pattern) { F(); };
 }
@@ -383,10 +383,10 @@ inline fn delete<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
 // does when F left the request unanswered, and takes it: the scope owns the
 // paths under prefix, and the routes after it don't match.
 //
-//   plod::routes(cx) { cx =>
-//       plod::get(cx, "/health") { ... };
-//       plod::scope(cx, "/v1") {
-//           plod::get(cx, "/projects") { ... };
+//   cx.routes() { cx =>
+//       cx.get("/health") { ... };
+//       cx.scope("/v1") {
+//           cx.get("/projects") { ... };
 //       };
 //   };
 inline fn scope<S, A, F>(cx: Cx<S, A, http::Router>&, prefix: const u8[:]) {
@@ -408,8 +408,8 @@ inline fn scope<S, A, F>(cx: Cx<S, A, http::Router>&, prefix: const u8[:]) {
 // parameter, or an empty name, aborts at the first request that reaches it;
 // the name runs to the pattern's end, so text after a parameter is its name.
 //
-//   plod::scope_param(cx, "/organizations/:org") { org =>
-//       plod::get(cx, "/entries") { list(cx, plod::path_int(cx, org, "org")); };
+//   cx.scope_param("/organizations/:org") { org =>
+//       cx.get("/entries") { list(cx, cx.path_int(org, "org")); };
 //   };
 inline fn scope_param<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
     if !cx.router.bad && may_match(cx.router.path, pattern) {

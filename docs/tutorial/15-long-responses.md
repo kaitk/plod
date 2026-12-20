@@ -8,7 +8,7 @@ covers how goose-http sends a response this way.
 
 ## A response sent in pieces
 
-`plod::begin(cx, status, content_type, length, u)` starts the response, with a length of
+`cx.begin(status, content_type, length, u)` starts the response, with a length of
 -1 when it isn't known yet, which sends it chunked. Like `plod::body_in_pieces`
 ([page 14](14-bodies-in-pieces.md)), it keeps a variant of `Use`, `u`, in the state,
 and later calls go to its case function.
@@ -19,8 +19,8 @@ The route can send the first piece at once with `plod::send`. From
 // GET /v1/projects/:id/tasks.csv: the header now, and the rows as the
 // client takes them.
 fn export_tasks(cx, project: i64) {
-    plod::begin(cx, 200, "text/csv; charset=utf-8", -1, Use.Export { project: project });
-    plod::send(cx, "id,title,assignee\n");
+    cx.begin(200, "text/csv; charset=utf-8", -1, Use.Export { project: project });
+    cx.send("id,title,assignee\n");
 }
 ```
 
@@ -33,8 +33,8 @@ fn resume(u: Use.Export, cx) {
     guard cx.kind == http::MORE else { return; }   // CLOSED: the state holds nothing to release
     var piece: u8[>..] = [];
     cx.state.next = tasks_csv(piece, cx.app.tasks, u.project, cx.state.next, ROWS_PER_PIECE);
-    plod::send(cx, piece);
-    if cx.state.next < 0 { plod::end(cx); }
+    cx.send(piece);
+    if cx.state.next < 0 { cx.end(); }
 }
 ```
 
@@ -73,7 +73,7 @@ alone, and no calls.
 
 ## Files
 
-`plod::file(cx, path, body, u)` answers with a file, with the statuses and fields of
+`cx.file(path, body, u)` answers with a file, with the statuses and fields of
 goose-http's
 [`http::serve_file`](https://github.com/kaitk/goose-http/blob/main/docs/api.md#files):
 200, 206 for a range, 304 when the client's copy is current, or 416. It fails with 404
@@ -89,9 +89,9 @@ fn download(cx, project: i64) {
     var path: u8[>..] = [];
     // The name as sent: file_path decodes it, and plod::param would too.
     guard http::file_path(str(cx.app.files, "/", project), http::param(cx.router, "name"), path) else {
-        plod::fail(cx, 400, "bad_path");
+        cx.fail(400, "bad_path");
     }
-    plod::file(cx, path, cx.state.file, Use.Download);
+    cx.file(path, cx.state.file, Use.Download);
 }
 ```
 
@@ -101,7 +101,7 @@ to `plod::send_file`, which sends the next piece of up to 64 KB at each `MORE`, 
 the response after the last, and closes the file at `CLOSED`:
 
 ```rust
-fn resume(u: Use.Download, cx) { plod::send_file(cx, cx.state.file); }
+fn resume(u: Use.Download, cx) { cx.send_file(cx.state.file); }
 ```
 
 ```text
@@ -119,17 +119,17 @@ GET /v1/projects/1/files/100%25.txt 200 done
 A client that watches a project gets its task count as
 [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html),
 one every 100 ms, over one response. The client takes each event at once, so `MORE`
-can't space them: `plod::pause(cx, ms)` pauses the response, and the case function is
+can't space them: `cx.pause(ms)` pauses the response, and the case function is
 called with `http::TIMEOUT` once `ms` milliseconds have passed, the response still open:
 
 ```rust
 // GET /v1/projects/:id/progress?n=N: the project's task count as Server-Sent
 // Events, PROGRESS_MS apart; N of them, or without N until the client goes.
 fn progress(cx, project: i64) {
-    let n, given = plod::query_int(cx, "n");
-    guard !given || n > 0 else { plod::fail(cx, 400, "invalid_n"); }
+    let n, given = cx.query_int("n");
+    guard !given || n > 0 else { cx.fail(400, "invalid_n"); }
     cx.state.left = if given { n } else { -1 };
-    plod::begin(cx, 200, "text/event-stream", -1, Use.Progress { project: project });
+    cx.begin(200, "text/event-stream", -1, Use.Progress { project: project });
     progress_event(cx, project);
 }
 
@@ -142,9 +142,9 @@ fn resume(u: Use.Progress, cx) {
 // last.
 fn progress_event(cx, project: i64) {
     cx.state.events++;
-    plod::send(cx, str("id: ", cx.state.events, "\ndata: {\"tasks\":", count(cx.app.tasks, project), "}\n\n"));
+    cx.send(str("id: ", cx.state.events, "\ndata: {\"tasks\":", count(cx.app.tasks, project), "}\n\n"));
     if cx.state.left > 0 { cx.state.left--; }
-    if cx.state.left == 0 { plod::end(cx); } else { plod::pause(cx, PROGRESS_MS); }
+    if cx.state.left == 0 { cx.end(); } else { cx.pause(PROGRESS_MS); }
 }
 ```
 

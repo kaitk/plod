@@ -33,11 +33,11 @@ struct App {
 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::post(cx, "/notes") {
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.post("/notes") {
             let text = plod::body(cx, 1024);
-            guard text.len > 0 && find(text, "\n") < 0 else { plod::fail(cx, 422, "one_line"); }
+            guard text.len > 0 && find(text, "\n") < 0 else { cx.fail(422, "one_line"); }
             // A note that won't fit commits the open transaction first.
             if cx.app.pending.len + text.len + 1 > cx.app.pending.cap { settle(cx.app, cx.app.gen); }
             begin(cx.app);
@@ -46,15 +46,15 @@ fn handle(cx) {
             cx.app.notes++;
             cx.state.gen = cx.app.gen;
             cx.state.id = cx.app.notes;
-            plod::after_pass(cx, Use.Written);
+            cx.after_pass(Use.Written);
         };
-        plod::get(cx, "/notes") {
+        cx.get("/notes") {
             var text: u8[>..] = [];
             read_file(cx.app.journal, text);
-            plod::text(cx, 200, text);
+            cx.text(200, text);
         };
-        plod::get(cx, "/stats") {
-            plod::json_bytes(cx, 200, str("{\"notes\":", cx.app.notes, ",\"commits\":", cx.app.commits, "}"));
+        cx.get("/stats") {
+            cx.json_bytes(200, str("{\"notes\":", cx.app.notes, ",\"commits\":", cx.app.commits, "}"));
         };
     };
 }
@@ -76,15 +76,15 @@ fn settle(app: App&, gen: i64) {
     app.pending.clear();
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
 // Every event settles the note's transaction: a client that goes, or a
 // TIMEOUT, must not leave it open.
 fn resume(u: Use.Written, cx) {
     settle(cx.app, cx.state.gen);
     guard cx.kind != http::CLOSED else { return; }
-    guard cx.app.failed != cx.state.gen else { plod::fail(cx, 500, "not_committed"); }
-    plod::json_bytes(cx, 201, str("{\"id\":", cx.state.id, "}"));
+    guard cx.app.failed != cx.state.gen else { cx.fail(500, "not_committed"); }
+    cx.json_bytes(201, str("{\"id\":", cx.state.id, "}"));
 }
 
 thread_fn worker(cfg: http::Config, journal: u8[..1024]) {

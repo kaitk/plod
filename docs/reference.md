@@ -37,15 +37,21 @@ fn main() {
 }
 ```
 
+Plod's calls are functions that take the context first, and Goose lets a function be
+called on its first argument: `cx.text(200, s)` is `plod::text(cx, 200, s)`. These pages
+write the call the first way, and name the function as `plod::text`. Two calls keep
+their namespace, because the argument has a field of the same name:
+`plod::body(cx, limit)`, and `plod::reply(a, data)` on a [lane](#41-lanes).
+
 The context is `plod::Cx<S, A, R>`: the request state, the worker state, and the
 router type. Its `req`, `body`, `out`, and `scratch` carry the request and response.
 It has `plod::NoRouter` outside a `plod::routes` block, including when a waiting route
 resumes. The block receives a context with an `http::Router`:
 
 ```rust
-plod::routes(cx) { cx =>
-    plod::get(cx, "/projects/:id") { show(cx, plod::param_int(cx, "id")); };
-    plod::delete(cx, "/projects/:id") { remove(cx, plod::param_int(cx, "id")); };
+cx.routes() { cx =>
+    cx.get("/projects/:id") { show(cx, cx.param_int("id")); };
+    cx.delete("/projects/:id") { remove(cx, cx.param_int("id")); };
 };
 ```
 
@@ -57,16 +63,16 @@ answers as `plod::otherwise` does: 404, 405 with `Allow`, OPTIONS, 501, and 400
 
 | Call | Does |
 |---|---|
-| `plod::get(cx, pattern) { ... }` | For a GET or HEAD on `pattern`, takes the request and runs the block |
+| `cx.get(pattern) { ... }` | For a GET or HEAD on `pattern`, takes the request and runs the block |
 | `plod::post`, `plod::put`, `plod::patch`, `plod::delete` | The same for their method; `post`, `put`, and `patch` gather the body before the block, which runs once with it whole ([Extractors](#3-extractors)) |
-| `plod::route_before_body(cx, method, pattern) { ... }` | The same for `method`, with the block run before the body is read: for a route that reads its body in pieces or answers before it ([Extractors](#3-extractors)), and for any other method, such as OPTIONS or a method of the program's own |
-| `plod::scope(cx, "/v1") { ... }` | For a path that starts with the prefix at a segment boundary, runs the block, whose routes match the rest of the path; then answers as `routes` does if the block didn't, and takes the request |
-| `plod::scope_param(cx, "/organizations/:org") { org => ... }` | `scope` for a prefix of literal segments that ends in one parameter. The block gets that segment, non-empty and still encoded, for `plod::path_str` and `plod::path_int`; `plod::param` can't read it. Parameter scopes nest. A pattern with no parameter, or an empty name, stops the program at the first request that reaches it; the name runs to the pattern's end |
-| `plod::route(cx) { ... }` | Inside `routes`, runs the block in its route; outside, opens a route of its own |
-| `plod::scoped(cx) { ... }` | Inside `routes`, runs the block as a route of its own, answers as `routes` does if the block didn't, and takes the request; after a route that finished with the request, does nothing; outside, runs the block. For middleware ([Middleware](#2-middleware)) |
-| `plod::on(cx, method, pattern)` | Whether the request is `method` on `pattern`, for an `if` of the program's own; it doesn't take the request |
-| `plod::otherwise(cx)` | Answers as `routes` does when no route answered, before the block ends; after a route that took the request, nothing |
-| `plod::untaken(cx)` | Whether no route has taken the request yet; always true outside `routes` |
+| `cx.route_before_body(method, pattern) { ... }` | The same for `method`, with the block run before the body is read: for a route that reads its body in pieces or answers before it ([Extractors](#3-extractors)), and for any other method, such as OPTIONS or a method of the program's own |
+| `cx.scope("/v1") { ... }` | For a path that starts with the prefix at a segment boundary, runs the block, whose routes match the rest of the path; then answers as `routes` does if the block didn't, and takes the request |
+| `cx.scope_param("/organizations/:org") { org => ... }` | `scope` for a prefix of literal segments that ends in one parameter. The block gets that segment, non-empty and still encoded, for `plod::path_str` and `plod::path_int`; `plod::param` can't read it. Parameter scopes nest. A pattern with no parameter, or an empty name, stops the program at the first request that reaches it; the name runs to the pattern's end |
+| `cx.route() { ... }` | Inside `routes`, runs the block in its route; outside, opens a route of its own |
+| `cx.scoped() { ... }` | Inside `routes`, runs the block as a route of its own, answers as `routes` does if the block didn't, and takes the request; after a route that finished with the request, does nothing; outside, runs the block. For middleware ([Middleware](#2-middleware)) |
+| `cx.on(method, pattern)` | Whether the request is `method` on `pattern`, for an `if` of the program's own; it doesn't take the request |
+| `cx.otherwise()` | Answers as `routes` does when no route answered, before the block ends; after a route that took the request, nothing |
+| `cx.untaken()` | Whether no route has taken the request yet; always true outside `routes` |
 
 A route that matches takes the request, and the routes and scopes after it don't match.
 Its block returns as any block does, so the code after the route runs, a middleware's
@@ -77,7 +83,7 @@ middleware around it.
 A pattern has literal segments, `:name` for one segment, and `*name` at the end for
 the rest of the path. A route that matches with another method adds its method to the
 `Allow` of the 405 and OPTIONS answers, across scopes. A guard is an `if` around the
-routes it guards, `if admin(cx) { plod::get(cx, "/admin") { ... }; }`: a request that
+routes it guards, `if admin(cx) { cx.get("/admin") { ... }; }`: a request that
 fails it gets 404, not 405. `get` and its kin, `scope`, `on`, `param`, `param_int`,
 and `otherwise` require that router's context, so calls outside the block fail to
 compile. A typed route helper
@@ -88,23 +94,23 @@ Generated handlers receive path parameters as
 arguments; pass those to helpers rather than read the last hand-written match.
 
 `cx.kind` identifies the event the handler is called for: `http::REQUEST` for a request,
-and the corresponding event for each later call ([Later calls](#4-later-calls)). `plod::resumed(cx)` is
+and the corresponding event for each later call ([Later calls](#4-later-calls)). `cx.resumed()` is
 true for every call after a request's first but the one with a gathered body, which is
-`http::REQUEST` too; `plod::later_call(cx)` is true for every one of them
+`http::REQUEST` too; `cx.later_call()` is true for every one of them
 ([Middleware](#2-middleware)).
 
 `plod::json` and `plod::json_bytes` answer `application/json`; `plod::text` answers
-`text/plain; charset=utf-8`. `plod::empty(cx,
-status)` answers without a body: 204 and 304 omit `Content-Length`, and other statuses write
-`Content-Length: 0`. `plod::bytes(cx, status, content_type, body)` answers `body` as it
+`text/plain; charset=utf-8`. `cx.empty(status)` answers
+without a body: 204 and 304 omit `Content-Length`, and other statuses write
+`Content-Length: 0`. `cx.bytes(status, content_type, body)` answers `body` as it
 is, under `content_type`, or with no `Content-Type` where that's empty.
 
 Each of the five also takes a block, which runs with the response's head open and
-writes fields of the route's own with `plod::field(cx, name, value)` or
+writes fields of the route's own with `cx.field(name, value)` or
 [`plod::set_cookie`](#12-cookies-out):
 
 ```rust
-plod::json(cx, 201, p) { plod::field(cx, "Location", str("/projects/", p.id)); };
+cx.json(201, p) { cx.field("Location", str("/projects/", p.id)); };
 ```
 
 `plod::field` returns whether it wrote the field: it writes nothing for a name or value
@@ -114,7 +120,7 @@ the request can't split the response. It also works between `plod::begin` and th
 block comes after the head began, so it leaves the response unended and closes the
 connection ([Errors](#5-errors)).
 
-`plod::bytes_with_trailers(cx, status, content_type, body) { t => ... }` answers as
+`cx.bytes_with_trailers(status, content_type, body) { t => ... }` answers as
 `plod::bytes` does, with trailers after the body, which the block adds with
 `plod::trailer(t, name, value)`. That returns whether it added one, as `plod::field`
 does. The block runs before anything is written, so a `plod::fail` inside it is
@@ -123,7 +129,7 @@ HTTP/3 send them as the fields after the body; HTTP/1.0 has no trailers, and get
 body alone, closing the connection after it:
 
 ```rust
-plod::bytes_with_trailers(cx, 200, "application/grpc", reply) { t =>
+cx.bytes_with_trailers(200, "application/grpc", reply) { t =>
     plod::trailer(t, "grpc-status", "0");
 };
 ```
@@ -157,7 +163,7 @@ writes both from a schema. It builds on Goose's `const for` over `fields<T>` (sp
 
 ### 1.2 Cookies out
 
-`plod::set_cookie(cx, cookie)` writes one `Set-Cookie` field through
+`cx.set_cookie(cookie)` writes one `Set-Cookie` field through
 `http::set_cookie`. Pass an `http::Cookie`, whose fields and validation are in
 [goose-http's cookie API](https://github.com/kaitk/goose-http/blob/v0.4.3/docs/api.md#helpers-for-apis).
 It returns `false` and writes nothing when goose-http refuses the cookie. Each call
@@ -168,13 +174,13 @@ Call it while the response's head is open: in the block of an answer
 first `plod::send` or `plod::end`:
 
 ```rust
-plod::json_bytes(cx, 200, "{\"ok\":true}") {
-    plod::set_cookie(cx, http::Cookie { name: "sid", value: id, path: "/",
+cx.json_bytes(200, "{\"ok\":true}") {
+    cx.set_cookie(http::Cookie { name: "sid", value: id, path: "/",
                                       secure: true, http_only: true, same_site: "Lax" });
 };
 ```
 
-`plod::clear_cookie(cx, cookie)` uses the same writer, with an empty value,
+`cx.clear_cookie(cookie)` uses the same writer, with an empty value,
 `Max-Age=0`, and an expiry at the Unix epoch. It preserves the other attributes and
 returns the same boolean. Pass the original name, path, and domain to remove the
 same cookie. Neither helper stores cookies or adds request state.
@@ -273,19 +279,19 @@ can have its own, and a public route none.
 
 | Call | Does |
 |---|---|
-| `plod::timed(cx) { ... }` | Adds `Server-Timing: app;dur=<ms>` with a 12-byte duration field padded with trailing spaces, and writes an access log line to standard error: method, target, status, bytes, milliseconds. `plod::timed(cx, false)` skips the log. |
-| `plod::cors(cx, plod::Cors { origins: "...", .. }) { ... }` | Adds the CORS fields to every answer inside, errors included, for an origin in `origins` (separated by spaces, or `*`). `*` answers `Access-Control-Allow-Origin: *` and never sends credentials, whatever `credentials` says, so a program that sends credentials lists its origins. Answers a preflight with 204 itself, and an origin not listed with 403 `origin_not_allowed`. Every answer has `Vary: Origin`, for a request without `Origin` and with `*` too, so that a cache doesn't give an answer without the fields to a request that needs them. `methods`, `headers`, `expose`, `max_age`, and `credentials` set the rest. Put it around `plod::routes` or in a scope: inside one route's block it never sees the preflight, an `OPTIONS` request, so browsers refuse every request that needs one. |
-| `plod::security_headers(cx, cfg) { ... }` | Adds a prepared security policy to every answer inside, errors included. HTML and API presets, configurable per scope: [Security headers](#22-security-headers). |
-| `plod::compressed(cx) { cx => ... }` | Compresses the answers inside, errors included, by the request's `Accept-Encoding`, with goose-http's gzip, deflate, and zstd. An optional module: [Compression](#21-compression). |
-| `plod::bearer(cx) { token => ... }` | Fails 401 `unauthenticated` with `WWW-Authenticate: Bearer` without a bearer token; `plod::invalid_token(cx)` refuses one. `plod::bearer_token(cx)` returns it, for a generated router's security check. |
-| `plod::jwt_bearer(cx, keys, check) { t => ... }` | `bearer`, with the token verified as an HS256 JWT and its claims in `t`. An optional module: [JWT](#23-jwt). |
-| `plod::basic(cx, realm) { user, password => ... }` | Fails 401 `unauthenticated` with `WWW-Authenticate: Basic realm="<realm>", charset="UTF-8"` without Basic credentials (RFC 7617); `plod::invalid_credentials(cx, realm)` refuses them, with the same challenge. They're decoded onto `cx.scratch`; compare the password with `hash::equal` or a password hash. `realm` holds no quote or backslash. |
-| `plod::api_key(cx, name) { key => ... }` | Fails 401 `unauthenticated` without the header field `name`, as `X-API-Key`, or with it empty. An API key has no HTTP authentication scheme, so the 401 has no `WWW-Authenticate`. Refuse a key with `plod::fail(cx, 401, "invalid_key")`, or a code of your own. |
-| `plod::cookie_auth(cx, name) { value => ... }` | The same for the cookie `name`, a session's id or a token. `plod::jwt_cookie(cx, name, keys, check) { t => ... }`, in [JWT](#23-jwt)'s module, verifies it as a JWT. |
-| `plod::require_role(cx, roles, role)` | Fails 403 `forbidden`, `detail` `role: <role>`, unless `roles` holds `role`. `roles` is the principal's, any array of strings, as a field of `cx.state` the block above filled in. Call it once for each role a route needs. |
-| `plod::require_any_role(cx, roles, ["a", "b"])` | Fails 403 `forbidden`, `detail` `role: a or b`, unless `roles` holds one of them. |
-| `plod::once(cx) { ... }` | Runs the block at the request's first call alone, for a middleware's side effects, such as a counter or an audit log: below. |
-| `plod::later_call(cx)` | Whether the handler is called after the request's first call: with a gathered body, or for a later event ([Later calls](#4-later-calls)). Outside `plod::serve` and `serve_one`, false for `http::REQUEST`. |
+| `cx.timed() { ... }` | Adds `Server-Timing: app;dur=<ms>` with a 12-byte duration field padded with trailing spaces, and writes an access log line to standard error: method, target, status, bytes, milliseconds. `cx.timed(false)` skips the log. |
+| `cx.cors(plod::Cors { origins: "...", .. }) { ... }` | Adds the CORS fields to every answer inside, errors included, for an origin in `origins` (separated by spaces, or `*`). `*` answers `Access-Control-Allow-Origin: *` and never sends credentials, whatever `credentials` says, so a program that sends credentials lists its origins. Answers a preflight with 204 itself, and an origin not listed with 403 `origin_not_allowed`. Every answer has `Vary: Origin`, for a request without `Origin` and with `*` too, so that a cache doesn't give an answer without the fields to a request that needs them. `methods`, `headers`, `expose`, `max_age`, and `credentials` set the rest. Put it around `plod::routes` or in a scope: inside one route's block it never sees the preflight, an `OPTIONS` request, so browsers refuse every request that needs one. |
+| `cx.security_headers(cfg) { ... }` | Adds a prepared security policy to every answer inside, errors included. HTML and API presets, configurable per scope: [Security headers](#22-security-headers). |
+| `cx.compressed() { cx => ... }` | Compresses the answers inside, errors included, by the request's `Accept-Encoding`, with goose-http's gzip, deflate, and zstd. An optional module: [Compression](#21-compression). |
+| `cx.bearer() { token => ... }` | Fails 401 `unauthenticated` with `WWW-Authenticate: Bearer` without a bearer token; `cx.invalid_token()` refuses one. `cx.bearer_token()` returns it, for a generated router's security check. |
+| `cx.jwt_bearer(keys, check) { t => ... }` | `bearer`, with the token verified as an HS256 JWT and its claims in `t`. An optional module: [JWT](#23-jwt). |
+| `cx.basic(realm) { user, password => ... }` | Fails 401 `unauthenticated` with `WWW-Authenticate: Basic realm="<realm>", charset="UTF-8"` without Basic credentials (RFC 7617); `cx.invalid_credentials(realm)` refuses them, with the same challenge. They're decoded onto `cx.scratch`; compare the password with `hash::equal` or a password hash. `realm` holds no quote or backslash. |
+| `cx.api_key(name) { key => ... }` | Fails 401 `unauthenticated` without the header field `name`, as `X-API-Key`, or with it empty. An API key has no HTTP authentication scheme, so the 401 has no `WWW-Authenticate`. Refuse a key with `cx.fail(401, "invalid_key")`, or a code of your own. |
+| `cx.cookie_auth(name) { value => ... }` | The same for the cookie `name`, a session's id or a token. `cx.jwt_cookie(name, keys, check) { t => ... }`, in [JWT](#23-jwt)'s module, verifies it as a JWT. |
+| `cx.require_role(roles, role)` | Fails 403 `forbidden`, `detail` `role: <role>`, unless `roles` holds `role`. `roles` is the principal's, any array of strings, as a field of `cx.state` the block above filled in. Call it once for each role a route needs. |
+| `cx.require_any_role(roles, ["a", "b"])` | Fails 403 `forbidden`, `detail` `role: a or b`, unless `roles` holds one of them. |
+| `cx.once() { ... }` | Runs the block at the request's first call alone, for a middleware's side effects, such as a counter or an audit log: below. |
+| `cx.later_call()` | Whether the handler is called after the request's first call: with a gathered body, or for a later event ([Later calls](#4-later-calls)). Outside `plod::serve` and `serve_one`, false for `http::REQUEST`. |
 
 `timed`, `cors`, `security_headers`, and `compressed` work on either side of
 `plod::routes`. Around it, every answer gets their fields, the 404s outside every
@@ -314,7 +320,7 @@ before `plod::routes` writes it, and a failure inside unwinds past it:
 inline fn audited<F>(cx) {
     let begun = clock_ns();
     let mark = cx.out.buf.len;
-    plod::scoped(cx) { F(); };
+    cx.scoped() { F(); };
     if cx.out.buf.len > mark {
         audit(cx.state, cx.req.method, cx.req.target, cx.out.stream.status, clock_ns() - begun);
     }
@@ -327,12 +333,12 @@ longer than goose-http's read buffer, 8 KB by default, once the body is gathered
 sends, or upgrades in pieces, when the handler runs its middleware around those calls
 too ([Later calls](#4-later-calls)). The middleware before the route runs again at each,
 since the route does its work inside the middleware's block. A side effect goes in
-`plod::once(cx) { ... }`, which runs its block at the request's first call alone:
+`cx.once() { ... }`, which runs its block at the request's first call alone:
 
 ```rust
 // Counts each request once, and each call to the handler.
 inline fn counted<F>(cx) {
-    plod::once(cx) { cx.app.requests++; };
+    cx.once() { cx.app.requests++; };
     cx.app.calls++;
     F();
 }
@@ -394,9 +400,9 @@ import plod from "github.com/kaitk/plod@<tag>";
 import plod.compression;
 
 fn handle(cx) {
-    plod::timed(cx) {
-        plod::compressed(cx) { cx =>
-            plod::routes(cx) { cx => ... };
+    cx.timed() {
+        cx.compressed() { cx =>
+            cx.routes() { cx => ... };
         };
     };
 }
@@ -472,8 +478,8 @@ Declare your own middleware that takes a block as `inline fn`, as Plod's own are
 
 ```rust
 inline fn resolve_tenant<F>(cx) {
-    let id, has = plod::header(cx, "X-Tenant");
-    guard has else { plod::fail(cx, 400, "tenant_required"); }
+    let id, has = cx.header("X-Tenant");
+    guard has else { cx.fail(400, "tenant_required"); }
     F(id);
 }
 ```
@@ -490,7 +496,7 @@ aardappel/goose#33).
 `plod::SecurityHeaders` options. In worker setup, pass each scope's options to
 `plod::prepare_security_headers(options)`, which validates them and writes the
 field bytes once into a `plod::SecurityFields`. Keep that value for the worker's
-life, and pass it to `plod::security_headers(cx, cfg) { ... }` by reference.
+life, and pass it to `cx.security_headers(cfg) { ... }` by reference.
 
 | Option | HTML | API | Values |
 |---|---|---|---|
@@ -539,7 +545,7 @@ let embed = plod::prepare_security_headers(embedded_options);
 Select one where the handler calls the middleware:
 
 ```rust
-plod::security_headers(cx, if starts_with(cx.req.target, "/embed") { embed } else { site }) {
+cx.security_headers(if starts_with(cx.req.target, "/embed") { embed } else { site }) {
     // Dispatch routes here.
 };
 ```
@@ -577,17 +583,17 @@ import plod.jwt;
 let KEYS = [plod::JwtKey { kid: "2026-10", secret: SECRET }];
 
 fn me(cx) {
-    plod::jwt_bearer(cx, KEYS, plod::JwtCheck { issuer: "plod", audience: "api" }) { t =>
-        guard !revoked(cx.app, t.jti) else { plod::invalid_token(cx); }
-        plod::text(cx, 200, t.sub);
+    cx.jwt_bearer(KEYS, plod::JwtCheck { issuer: "plod", audience: "api" }) { t =>
+        guard !revoked(cx.app, t.jti) else { cx.invalid_token(); }
+        cx.text(200, t.sub);
     };
 }
 ```
 
 | Call | Does |
 |---|---|
-| `plod::jwt_bearer(cx, keys, check) { t => ... }` | `plod::bearer` with the token verified by `jwt_verify`: no token fails 401 `unauthenticated`, and a token it refuses fails 401 `invalid_token`. Goes inside `plod::routes`, as `bearer` does. |
-| `plod::jwt_cookie(cx, name, keys, check) { t => ... }` | `plod::cookie_auth` with the cookie verified by `jwt_verify`: no cookie fails 401 `unauthenticated`, and a token it refuses 401 `invalid_token`, both without `WWW-Authenticate`. |
+| `cx.jwt_bearer(keys, check) { t => ... }` | `plod::bearer` with the token verified by `jwt_verify`: no token fails 401 `unauthenticated`, and a token it refuses fails 401 `invalid_token`. Goes inside `plod::routes`, as `bearer` does. |
+| `cx.jwt_cookie(name, keys, check) { t => ... }` | `plod::cookie_auth` with the cookie verified by `jwt_verify`: no cookie fails 401 `unauthenticated`, and a token it refuses 401 `invalid_token`, both without `WWW-Authenticate`. |
 | `plod::jwt_verify(token, keys, check) { t => ... }` | Runs the block with the token's claims, a `plod::Jwt`, and returns `plod::JwtError.None`; otherwise returns why not, without running the block. |
 | `plod::jwt_sign(out, key, claims, ttl) { p => ... }` | Appends a token signed with `key`. The block appends the program's own claims to the payload `p`, with `json::format_key` and json's writer, separated by commas. `{ p => }` adds none. |
 
@@ -617,7 +623,7 @@ as its last one, `aud` included.
 the token's `aud` when that's one string. `payload` is the payload's JSON, which the
 program reads its own claims from with `json::reader`. The strings are slices of a
 buffer that lasts as long as the block. Revoking a token is the program's check: look
-up `t.jti` in the block and call `plod::invalid_token(cx)`.
+up `t.jti` in the block and call `cx.invalid_token()`.
 
 `jwt_sign` writes `{"alg":"HS256","typ":"JWT"}`, with the key's `kid` when it has one.
 In the payload, `iat` is the clock where the claims have none, `nbf` is `iat`, `jti` is
@@ -640,22 +646,22 @@ returns. Otherwise the extractor returns the request's own bytes.
 
 | Call | Gives | Fails with `detail` |
 |---|---|---|
-| `plod::param(cx, "name")` | the path parameter, decoded | |
-| `plod::param_int(cx, "id")` | the path parameter as an `i64` | `id: integer` |
-| `plod::query(cx, "q")` | the query parameter, decoded with `+` as a space, and whether it's there | |
-| `plod::query_int(cx, "page")`, `plod::query_bool(cx, "all")` | an `i64` or a `bool` (`true`, `false`), and whether it's there | `page: integer`, `all: boolean` |
-| `plod::form(cx, "name")` | the field of an `application/x-www-form-urlencoded` body, decoded with `+` as a space, and whether it's there | `name: encoding`; 415 `unsupported_media_type` for another media type |
-| `plod::form_int(cx, "n")`, `plod::form_bool(cx, "on")` | an `i64` or a `bool` (`true`, `false`), and whether it's there | `n: integer`, `on: boolean` |
-| `plod::part(cx, "name")` | the text of a part of a `multipart/form-data` body, as sent, and whether it's there | 415 `unsupported_media_type` for another media type or a missing or unusable boundary; `body: multipart` for a body that isn't multipart |
-| `plod::part_int(cx, "n")`, `plod::part_bool(cx, "on")` | an `i64` or a `bool` (`true`, `false`), and whether it's there | `n: integer`, `on: boolean`, and `part`'s |
-| `plod::file_part(cx, "pic")` | a part's bytes, its filename (`""` without one), its content type (`application/octet-stream` without one), and whether it's there | `part`'s |
-| `plod::header(cx, "X-Request-Id")`, `plod::cookie(cx, "sid")` | the value, and whether it's there | |
-| `plod::int_of(cx, v, "name")`, `plod::bool_of(cx, v, "name")` | `v` as an `i64` or a `bool` | `name: integer`, `name: boolean` |
-| `plod::query_req(cx, "q")`, `plod::query_int_req(cx, "page")` | the value alone, of `query` or `query_int`, for a parameter the route can't do without | `q: required`, and the reader's |
-| `plod::form_req(cx, "name")`, `plod::form_int_req(cx, "n")` | the value alone, of `form` or `form_int` | `name: required`, and the reader's |
-| `plod::header_req(cx, "X-Request-Id")` | the value alone, of `header` | `X-Request-Id: required` |
-| `plod::require(cx, "q", found)` | | `q: required` |
-| `plod::take<T>(cx)` | a `T`, by `T`'s `from_request` overload | its own |
+| `cx.param("name")` | the path parameter, decoded | |
+| `cx.param_int("id")` | the path parameter as an `i64` | `id: integer` |
+| `cx.query("q")` | the query parameter, decoded with `+` as a space, and whether it's there | |
+| `cx.query_int("page")`, `cx.query_bool("all")` | an `i64` or a `bool` (`true`, `false`), and whether it's there | `page: integer`, `all: boolean` |
+| `cx.form("name")` | the field of an `application/x-www-form-urlencoded` body, decoded with `+` as a space, and whether it's there | `name: encoding`; 415 `unsupported_media_type` for another media type |
+| `cx.form_int("n")`, `cx.form_bool("on")` | an `i64` or a `bool` (`true`, `false`), and whether it's there | `n: integer`, `on: boolean` |
+| `cx.part("name")` | the text of a part of a `multipart/form-data` body, as sent, and whether it's there | 415 `unsupported_media_type` for another media type or a missing or unusable boundary; `body: multipart` for a body that isn't multipart |
+| `cx.part_int("n")`, `cx.part_bool("on")` | an `i64` or a `bool` (`true`, `false`), and whether it's there | `n: integer`, `on: boolean`, and `part`'s |
+| `cx.file_part("pic")` | a part's bytes, its filename (`""` without one), its content type (`application/octet-stream` without one), and whether it's there | `part`'s |
+| `cx.header("X-Request-Id")`, `cx.cookie("sid")` | the value, and whether it's there | |
+| `cx.int_of(v, "name")`, `cx.bool_of(v, "name")` | `v` as an `i64` or a `bool` | `name: integer`, `name: boolean` |
+| `cx.query_req("q")`, `cx.query_int_req("page")` | the value alone, of `query` or `query_int`, for a parameter the route can't do without | `q: required`, and the reader's |
+| `cx.form_req("name")`, `cx.form_int_req("n")` | the value alone, of `form` or `form_int` | `name: required`, and the reader's |
+| `cx.header_req("X-Request-Id")` | the value alone, of `header` | `X-Request-Id: required` |
+| `cx.require("q", found)` | | `q: required` |
+| `cx.take<T>()` | a `T`, by `T`'s `from_request` overload | its own |
 | `plod::body(cx, limit)` | the body, whole, of at most `limit` bytes (1 MB by default); a larger one in pieces with `plod::body_in_pieces` ([later calls](#4-later-calls)) | 413 `payload_too_large`; 503 `unavailable` past the worker's gather budget; 500 `body_too_late` at a later call than the request's |
 
 A query parameter, form field, or cookie that repeats gives its first value, and its
@@ -674,7 +680,7 @@ read as it arrives goes through goose-http's `http::each_part`
 piece at a time with `plod::body_in_pieces` ([tutorial](tutorial/14-bodies-in-pieces.md#a-multipart-form)).
 
 A program that builds its own `http::Router` can still pass it explicitly to
-`plod::param(cx, r, name)`, `plod::param_int(cx, r, name)`, and `plod::otherwise(cx, r)`.
+`cx.param(r, name)`, `cx.param_int(r, name)`, and `cx.otherwise(r)`.
 
 `plod::take<T>` reads any type with an overload declared in the `plod` namespace, as
 `fn plod::from_request(cx, v: const app::Session?) -> app::Session`. `v` is always null,
@@ -702,7 +708,7 @@ route does so for its `x-body-limit` ([generator](generator.md)). `http::Config`
 before any route runs, so a program with a larger limit raises it too: to
 `api::MAX_BODY` with a schema.
 
-`plod::route_before_body(cx, method, pattern) { ... }` runs its block before the body
+`cx.route_before_body(method, pattern) { ... }` runs its block before the body
 is read: the route for one that reads its body in pieces with `plod::body_in_pieces`,
 which fails with 500 `body_already_read` inside `post`, `put`, or `patch`, or that
 answers before its body, such as a 401, without gathering it. It is also the route for
@@ -743,17 +749,17 @@ in pieces. The budget also holds the replies `plod::ask` waits for
 request.
 
 ```rust
-plod::post(cx, "/projects") {
-    let body = plod::take<api::ProjectCreate>(cx);
-    let page, has_page = plod::query_int(cx, "page");
-    plod::json(cx, 201, create_project(cx, body, if has_page { page } else { 1 }));
+cx.post("/projects") {
+    let body = cx.take<api::ProjectCreate>();
+    let page, has_page = cx.query_int("page");
+    cx.json(201, create_project(cx, body, if has_page { page } else { 1 }));
 };
 ```
 
-`plod::once(cx.state.profile) { load_profile(...) }` computes a value on its first call
+`cx.state.profile.once() { load_profile(...) }` computes a value on its first call
 in a request and returns it from then on. The slot is a `plod::Once<T>` field of the
 request state, so each request starts with a fresh slot. Given the context rather than
-a slot, `plod::once(cx) { ... }` runs its block at the request's first call alone
+a slot, `cx.once() { ... }` runs its block at the request's first call alone
 ([Middleware](#2-middleware)).
 
 ## 4. Later calls
@@ -775,7 +781,7 @@ program that needs more around it writes itself:
 
 ```rust
 { cx =>
-    if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
+    if cx.resumed() { cx.on_reply() { resume(cx.state.use, cx); }; } else { handle(cx); }
 }
 ```
 
@@ -783,7 +789,7 @@ program that needs more around it writes itself:
 ([Testing](#6-testing)) take `handle` and `resume` the same way. The forms with
 HTTPS and HTTP/3 take the block.
 
-`plod::on_reply(cx) { ... }` is `plod::route` for a later call. It fails the route
+`cx.on_reply() { ... }` is `plod::route` for a later call. It fails the route
 with a lane's refusal before its block runs, and leaves `cx.state.use` as the route set
 it, so a `CLOSED` after an early answer reaches the variant that holds what to release.
 goose-http starts the request state afresh for each request. `cx.kind` says which
@@ -818,27 +824,27 @@ response cut short.
 
 | Call | Does | Fails with |
 |---|---|---|
-| `plod::body_in_pieces(cx, limit, u)` | With `u`, a variant of `Use`, in `cx.state.use`: the body in pieces as they arrive, up to `limit` bytes. A body that came whole with its head comes as one `BODY` and the `END`, and an empty one as the `END` alone. The code around it runs once. Called in a `plod::route_before_body` route, or outside `plod::routes`. | 413 `payload_too_large` for a `Content-Length` over `limit`, before the body is sent; a chunked body past it gets 413 and the connection closes. 500 `body_already_read` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, and `plod::body` after it. 500 `body_too_late` at a later call than the request's. 500 `not_served` outside `plod::serve` and `serve_one`. |
-| `plod::begin(cx, status, content_type, length, u)` | With `u` in `cx.state.use`, begins a response sent in pieces: `Content-Type` unless `content_type` is empty, and a `Content-Length` of `length`, or chunked for -1. `MORE` comes each time the client has taken what was sent; one that neither sends nor ends closes the connection. If the response begins while a body is being read, the body's pieces still arrive, followed by `MORE`. Inside `plod::compressed`, a response of a type worth compressing is compressed ([Compression](#21-compression)). | |
-| `plod::pause(cx, ms, u)` | With `u` in `cx.state.use`, pauses the route for `ms` milliseconds before a response has begun: `TIMEOUT` comes after `ms` milliseconds, and the case function answers or waits again. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, or with no mail slots, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers with 503 `unavailable` and `Retry-After: 1` without calling the handler. | 500 `already_waiting`; 500 `not_served` outside `plod::serve` and `serve_one` |
-| `plod::pause(cx, ms)` | Pauses the response `plod::begin` began, for events sent over time such as Server-Sent Events: `TIMEOUT` comes after `ms` milliseconds, and the case function sends the next piece and pauses again, or ends. What was sent still goes out meanwhile, and no `MORE` comes until the pause ends; a `TIMEOUT` call that neither pauses nor ends gets `MORE` next. Call it in the route, or at `MORE` or `TIMEOUT`. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers by ending the response. | 500 `not_sending` without a response begun and open; 500 `not_served` outside `plod::serve` and `serve_one` |
-| `plod::own_waits(cx, u)` | With `u` in `cx.state.use`, gives the route every event of the waits it begins itself with goose-http, as on a socket with `http::wait_socket`, or for mail with `http::later`, as a database pool does: the `WAKE`, the `TIMEOUT`, which Plod then doesn't answer, goose-http's at once with no timer free included, and the `CLOSED` of a client that goes during a wait, where the route gives back what it holds. It holds from the call to the end of the exchange, so a `plod::ask`'s `TIMEOUT` comes to the route too. Each wait needs `Config.mail_slots` and `max_waiting`, as `http::later`'s does. | 500 `not_served` outside `plod::serve` and `serve_one` |
-| `plod::after_pass(cx, u, ms)` | `plod::own_waits(cx, u)`, then a wake of the exchange itself, which goose-http delivers once the worker has handled the rest of its pass of events: every route that called it in the pass has run before the first `WAKE`, which can commit what they all wrote, as group commit does ([`examples/group-commit/`](../examples/group-commit/main.goose)). Mail that comes mid-pass delivers the wakes asked so far early, which splits a group. `TIMEOUT` after `ms`, 1,000 by default, only if the wake couldn't be queued. `serve_one` gives the `WAKE` only from its wakes. Needs `Config.mail_slots` and `max_waiting`. | 500 `not_served` outside `plod::serve` and `serve_one` |
-| `plod::send(cx, data)` | `http::send`: the next piece, or raw bytes after an upgrade. | |
-| `plod::end(cx, trailers)` | `http::end`: ends the response, with trailers when chunked, or closes an upgraded connection. The route gets no more calls. | |
-| `plod::file(cx, path, body, u, content_type)` | With `u` in `cx.state.use`, `http::serve_file`'s answer, with `ETag`, `Last-Modified`, and `Accept-Ranges`, and a type by `path`'s extension when `content_type` is empty. `body`, an `http::FileBody` in the request state, holds what's left to send. | 404 `file_not_found`, 403 `forbidden`, 500 `file_unreadable` |
-| `plod::files(cx, dir, name, body, u)` | In a route, `plod::file`'s answer for the file in `dir` that the path parameter `name` names, decoded once. A name that is empty or ends in `/` serves that directory's `index.html`. A copy beside the file, `NAME.br`, `NAME.zst`, or `NAME.gz`, goes in its place when the request's `Accept-Encoding` takes it, with `Content-Encoding` and the original's type (`http::open_precompressed`); each answer has `Vary: Accept-Encoding`. | 404 `file_not_found` also for a `.` or `..` segment, a backslash, a colon, or NUL in the decoded name; 403 `forbidden`, 500 `file_unreadable` |
-| `plod::cached_files(cx, dir, name, budget, body, u)` | `plod::files`'s answer, with files of up to 128 KB over TLS, h2, and HTTP/3, and up to 64 KB over plain HTTP/1.1, kept in memory, at most `budget` bytes of them in each worker's cache, and sent whole in the request's turn, with no `MORE` (`http::serve_cached`). Each request stats the file it serves, and each copy it tries, and reads the file again when its size, modification time, or inode changed, so a replaced file's next answer carries its new bytes. Larger files, and those past the budget, come from the disk as `plod::files` reads them. The process holds one copy of each version of a file, which every worker that caches it shares. | as `plod::files` |
-| `plod::send_file(cx, body)` | For the case function: at `MORE`, the next piece of up to 64 KB, and the end after the last; at `CLOSED`, closes the file. | |
-| `plod::upgrade(cx, protocol, u)` | With `u` in `cx.state.use`, `http::upgrade`'s 101. The client's bytes then come as `BODY`, with no `END` and no limit, and `plod::send` writes bytes as they are. `http::upgrade_of(cx.req)` is what the request asks to switch to. An HTTP/2 stream can't switch: goose-http answers it 501, and the route gets no calls. | |
+| `cx.body_in_pieces(limit, u)` | With `u`, a variant of `Use`, in `cx.state.use`: the body in pieces as they arrive, up to `limit` bytes. A body that came whole with its head comes as one `BODY` and the `END`, and an empty one as the `END` alone. The code around it runs once. Called in a `plod::route_before_body` route, or outside `plod::routes`. | 413 `payload_too_large` for a `Content-Length` over `limit`, before the body is sent; a chunked body past it gets 413 and the connection closes. 500 `body_already_read` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, and `plod::body` after it. 500 `body_too_late` at a later call than the request's. 500 `not_served` outside `plod::serve` and `serve_one`. |
+| `cx.begin(status, content_type, length, u)` | With `u` in `cx.state.use`, begins a response sent in pieces: `Content-Type` unless `content_type` is empty, and a `Content-Length` of `length`, or chunked for -1. `MORE` comes each time the client has taken what was sent; one that neither sends nor ends closes the connection. If the response begins while a body is being read, the body's pieces still arrive, followed by `MORE`. Inside `plod::compressed`, a response of a type worth compressing is compressed ([Compression](#21-compression)). | |
+| `cx.pause(ms, u)` | With `u` in `cx.state.use`, pauses the route for `ms` milliseconds before a response has begun: `TIMEOUT` comes after `ms` milliseconds, and the case function answers or waits again. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, or with no mail slots, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers with 503 `unavailable` and `Retry-After: 1` without calling the handler. | 500 `already_waiting`; 500 `not_served` outside `plod::serve` and `serve_one` |
+| `cx.pause(ms)` | Pauses the response `plod::begin` began, for events sent over time such as Server-Sent Events: `TIMEOUT` comes after `ms` milliseconds, and the case function sends the next piece and pauses again, or ends. What was sent still goes out meanwhile, and no `MORE` comes until the pause ends; a `TIMEOUT` call that neither pauses nor ends gets `MORE` next. Call it in the route, or at `MORE` or `TIMEOUT`. Needs `Config.mail_slots` and `max_waiting`: past `max_waiting`, goose-http has no timer and gives `TIMEOUT` at once, tagged `http::NO_ROOM`, which Plod answers by ending the response. | 500 `not_sending` without a response begun and open; 500 `not_served` outside `plod::serve` and `serve_one` |
+| `cx.own_waits(u)` | With `u` in `cx.state.use`, gives the route every event of the waits it begins itself with goose-http, as on a socket with `http::wait_socket`, or for mail with `http::later`, as a database pool does: the `WAKE`, the `TIMEOUT`, which Plod then doesn't answer, goose-http's at once with no timer free included, and the `CLOSED` of a client that goes during a wait, where the route gives back what it holds. It holds from the call to the end of the exchange, so a `plod::ask`'s `TIMEOUT` comes to the route too. Each wait needs `Config.mail_slots` and `max_waiting`, as `http::later`'s does. | 500 `not_served` outside `plod::serve` and `serve_one` |
+| `cx.after_pass(u, ms)` | `cx.own_waits(u)`, then a wake of the exchange itself, which goose-http delivers once the worker has handled the rest of its pass of events: every route that called it in the pass has run before the first `WAKE`, which can commit what they all wrote, as group commit does ([`examples/group-commit/`](../examples/group-commit/main.goose)). Mail that comes mid-pass delivers the wakes asked so far early, which splits a group. `TIMEOUT` after `ms`, 1,000 by default, only if the wake couldn't be queued. `serve_one` gives the `WAKE` only from its wakes. Needs `Config.mail_slots` and `max_waiting`. | 500 `not_served` outside `plod::serve` and `serve_one` |
+| `cx.send(data)` | `http::send`: the next piece, or raw bytes after an upgrade. | |
+| `cx.end(trailers)` | `http::end`: ends the response, with trailers when chunked, or closes an upgraded connection. The route gets no more calls. | |
+| `cx.file(path, body, u, content_type)` | With `u` in `cx.state.use`, `http::serve_file`'s answer, with `ETag`, `Last-Modified`, and `Accept-Ranges`, and a type by `path`'s extension when `content_type` is empty. `body`, an `http::FileBody` in the request state, holds what's left to send. | 404 `file_not_found`, 403 `forbidden`, 500 `file_unreadable` |
+| `cx.files(dir, name, body, u)` | In a route, `plod::file`'s answer for the file in `dir` that the path parameter `name` names, decoded once. A name that is empty or ends in `/` serves that directory's `index.html`. A copy beside the file, `NAME.br`, `NAME.zst`, or `NAME.gz`, goes in its place when the request's `Accept-Encoding` takes it, with `Content-Encoding` and the original's type (`http::open_precompressed`); each answer has `Vary: Accept-Encoding`. | 404 `file_not_found` also for a `.` or `..` segment, a backslash, a colon, or NUL in the decoded name; 403 `forbidden`, 500 `file_unreadable` |
+| `cx.cached_files(dir, name, budget, body, u)` | `plod::files`'s answer, with files of up to 128 KB over TLS, h2, and HTTP/3, and up to 64 KB over plain HTTP/1.1, kept in memory, at most `budget` bytes of them in each worker's cache, and sent whole in the request's turn, with no `MORE` (`http::serve_cached`). Each request stats the file it serves, and each copy it tries, and reads the file again when its size, modification time, or inode changed, so a replaced file's next answer carries its new bytes. Larger files, and those past the budget, come from the disk as `plod::files` reads them. The process holds one copy of each version of a file, which every worker that caches it shares. | as `plod::files` |
+| `cx.send_file(body)` | For the case function: at `MORE`, the next piece of up to 64 KB, and the end after the last; at `CLOSED`, closes the file. | |
+| `cx.upgrade(protocol, u)` | With `u` in `cx.state.use`, `http::upgrade`'s 101. The client's bytes then come as `BODY`, with no `END` and no limit, and `plod::send` writes bytes as they are. `http::upgrade_of(cx.req)` is what the request asks to switch to. An HTTP/2 stream can't switch: goose-http answers it 501, and the route gets no calls. | |
 
 `plod::files` mounts a directory under a route that ends in `*name`, and its case
 function is `plod::file`'s:
 
 ```rust
-plod::get(cx, "/static/*name") { plod::files(cx, "/data/static", "name", cx.state.file, Use.File); };
+cx.get("/static/*name") { cx.files("/data/static", "name", cx.state.file, Use.File); };
 
-fn resume(u: Use.File, cx) { plod::send_file(cx, cx.state.file); }
+fn resume(u: Use.File, cx) { cx.send_file(cx.state.file); }
 ```
 
 It reads the parameter as the path has it, still encoded, since a second decoding would
@@ -870,22 +876,22 @@ restores it otherwise. `plod::end` during the wait ends it and closes the connec
 `plod::ask` while the route waits already, as at a `BODY` during a wait, fails with 500
 `already_waiting`, which closes the connection: an exchange has one wait, whose reply a
 second job would share. A client can send at any time, so a route that asks at a `BODY`
-checks `plod::is_waiting(cx)` first.
+checks `cx.is_waiting()` first.
 
 ```rust
 fn resume(u: Use.Asked, cx) {
     if cx.kind == http::WAKE {
-        resume(plod::job<Asks>(cx), cx);   // the reply, with its job
+        resume(cx.job<Asks>(), cx);   // the reply, with its job
     } else if cx.kind == http::BODY {
-        plod::send(cx, cx.body);           // bytes during the wait
+        cx.send(cx.body);             // bytes during the wait
     } else if cx.kind == http::TIMEOUT {
-        plod::send(cx, "timeout");
-        cx.state.use = Use.Echo;           // the bytes after go to the upgrade's again
+        cx.send("timeout");
+        cx.state.use = Use.Echo;      // the bytes after go to the upgrade's again
     }
 }
 
 fn resume(u: Asks.Lookup, cx) {
-    plod::send(cx, plod::answer<Found>(cx).text);
+    cx.send(cx.answer<Found>().text);
     cx.state.use = Use.Echo;
 }
 ```
@@ -919,12 +925,12 @@ thread_fn reader(box: http::Box, jobs: plod::Jobs<Reports>) {
 
 fn run(u: Reports.Totals, r: Reader&, a) {
     let t = totals(r, u.project);
-    if t.entries == 0 { plod::fail(a, 404, "no_such_project"); }   // fails the route
-    plod::reply_value(a, t);
+    if t.entries == 0 { a.fail(404, "no_such_project"); }   // fails the route
+    a.reply_value(t);
 }
 
-fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
-fn resume(u: Reports.Totals, cx) { plod::json(cx, 200, plod::answer<Totals>(cx)); }
+fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
+fn resume(u: Reports.Totals, cx) { cx.json(200, cx.answer<Totals>()); }
 
 let reports = plod::lane_open<Reports>(http::LaneConfig { threads: 2, .. }, Use.Report, reader);
 defer plod::lane_stop(reports);
@@ -938,34 +944,34 @@ plod::run(cfg, App { reports: reports }, worker);
 | `plod::lane(box, jobs) { u, a => ... }` | A lane thread's loop: the block gets each job, a `U` of `jobs`, a `plod::Jobs<U>`, and `a`, where its reply goes, in the order they came, until the lane is stopped and its box empty; then closes the box. A job the block neither replies to nor fails refuses with 500 `no_reply`. | |
 | `plod::lane_job(jobs, bytes) { u, a => ... }` | One job of `plod::lane`, from a message's bytes: for a thread that writes its own loop, as one doing timed work between jobs does, and for a test that reads the job a route sent, with a `plod::Jobs<U> { .. }` of its own. `plod::lane_of<U>(box, mark)`, a lane of a box with no thread, and a `plod::Jobs<U>` literal passed here are for tests and hand-written loops: nothing checks their `U` against the lane's enum, as `plod::lane_open` checks a thread's. | |
 | `plod::lane_stop(lane)` | `http::lane_stop`: stops every box of `lane` and waits for its threads, each of which takes what its box holds first. A full box can't refuse the stop. Written as `defer plod::lane_stop(lane);` right after the open, so that it runs when `main` returns, after the workers. | |
-| `plod::ask(cx, lane, job, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with the lane's mark in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`; 503 `unavailable` when every box is full, the lane is stopped, or the job is longer than a slot; 500 `job_too_large`, before the job is sent, when the job and its 4-byte length don't fit one message of the reply; 500 `already_waiting` |
-| `plod::try_ask(cx, lane, job, ms, most)` | `plod::ask`, except that a job it can't admit doesn't fail the route. Returns `http::SENT` once the job is sent, the route waiting as `plod::ask` leaves it, or else why not, with nothing sent or promised and `cx.state.use` as it was: `plod::NO_BUDGET` when the gather budget can't promise `most`, `http::FULL` when every box is full, `http::STALE` once the lane is stopped, or `http::TOO_LONG` for a job longer than a slot. goose-http's `TIMEOUT` at once, with no timer free, comes after the handler returns, as for `plod::ask`. | 500 `job_too_large`; 500 `already_waiting` |
-| `plod::reply_value(a, v)` | On the lane: replies `v`, a flat value, after the job, in pieces of the worker's message size, each marked as a value's, which the worker collects whole before the `resume` runs. A piece that finds the worker's box full waits for room, a millisecond at a time, until the route's wait ends. Returns false once the route has gone. | The route: 502 `reply_too_large` past the `most` its `plod::ask` gave |
+| `cx.ask(lane, job, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with the lane's mark in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`; 503 `unavailable` when every box is full, the lane is stopped, or the job is longer than a slot; 500 `job_too_large`, before the job is sent, when the job and its 4-byte length don't fit one message of the reply; 500 `already_waiting` |
+| `cx.try_ask(lane, job, ms, most)` | `plod::ask`, except that a job it can't admit doesn't fail the route. Returns `http::SENT` once the job is sent, the route waiting as `plod::ask` leaves it, or else why not, with nothing sent or promised and `cx.state.use` as it was: `plod::NO_BUDGET` when the gather budget can't promise `most`, `http::FULL` when every box is full, `http::STALE` once the lane is stopped, or `http::TOO_LONG` for a job longer than a slot. goose-http's `TIMEOUT` at once, with no timer free, comes after the handler returns, as for `plod::ask`. | 500 `job_too_large`; 500 `already_waiting` |
+| `a.reply_value(v)` | On the lane: replies `v`, a flat value, after the job, in pieces of the worker's message size, each marked as a value's, which the worker collects whole before the `resume` runs. A piece that finds the worker's box full waits for room, a millisecond at a time, until the route's wait ends. Returns false once the route has gone. | The route: 502 `reply_too_large` past the `most` its `plod::ask` gave |
 | `plod::reply(a, data)` | On the lane: replies `data` after the job, in pieces of the worker's message size, for `plod::relay`, waiting for room as `plod::reply_value` does. Returns false once the route has gone. | |
-| `plod::fail(a, status, code)` | On the lane: refuses the job, which fails the route with `status` and `code` before its `resume` runs, waiting for room as `plod::reply_value` does. A domain's `check(e, x)` that calls `plod::fail(x, ...)` serves a route's `cx` and a lane's `a` alike. | |
-| `plod::try_reply(a, v)` | On the lane: `plod::reply_value` in one message, which never waits for room. Returns `http::SENT`, or why nothing was sent: `http::FULL` when the worker's box is full, `http::STALE` once the route has gone, or `http::TOO_LONG` when the job, its 4-byte length, and `v` don't fit one message. The job counts as answered either way, so a reply not sent leaves the route to its time limit, 504 `timeout`. | |
-| `plod::try_refuse(a, status, code)` | On the lane: `plod::fail` in one message, as `plod::try_reply` sends a reply, with its results; `code` is cut to fit. The `run` returns after it. | |
-| `plod::still_wanted(a)` | On the lane: whether the route still waits, for work worth skipping. A snapshot: the route can still go before the reply. | |
-| `plod::job<U>(cx)` | In the mark's `resume`: the job the reply carries back. | 500 `not_a_reply` at another event than `WAKE`; 502 `bad_reply` |
-| `plod::answer<T>(cx)` | In a job's `resume`: the value `plod::reply_value` replied, whole however many pieces it came in. | 502 `bad_reply` for a reply that isn't a `T`, as one `plod::reply` sent in pieces |
-| `plod::relay(cx, status, content_type)` | In a job's `resume`: answers with the bytes `plod::reply` replied after the job, whole, or chunked as the pieces come. | 502 `bad_reply` |
+| `a.fail(status, code)` | On the lane: refuses the job, which fails the route with `status` and `code` before its `resume` runs, waiting for room as `plod::reply_value` does. A domain's `check(e, x)` that calls `x.fail(...)` serves a route's `cx` and a lane's `a` alike. | |
+| `a.try_reply(v)` | On the lane: `plod::reply_value` in one message, which never waits for room. Returns `http::SENT`, or why nothing was sent: `http::FULL` when the worker's box is full, `http::STALE` once the route has gone, or `http::TOO_LONG` when the job, its 4-byte length, and `v` don't fit one message. The job counts as answered either way, so a reply not sent leaves the route to its time limit, 504 `timeout`. | |
+| `a.try_refuse(status, code)` | On the lane: `plod::fail` in one message, as `plod::try_reply` sends a reply, with its results; `code` is cut to fit. The `run` returns after it. | |
+| `a.still_wanted()` | On the lane: whether the route still waits, for work worth skipping. A snapshot: the route can still go before the reply. | |
+| `cx.job<U>()` | In the mark's `resume`: the job the reply carries back. | 500 `not_a_reply` at another event than `WAKE`; 502 `bad_reply` |
+| `cx.answer<T>()` | In a job's `resume`: the value `plod::reply_value` replied, whole however many pieces it came in. | 502 `bad_reply` for a reply that isn't a `T`, as one `plod::reply` sent in pieces |
+| `cx.relay(status, content_type)` | In a job's `resume`: answers with the bytes `plod::reply` replied after the job, whole, or chunked as the pieces come. | 502 `bad_reply` |
 
 `plod::try_ask` refuses at admission and leaves what follows to the route: it answers
 its own way, or pauses and asks again within a deadline it keeps in its variant. A
 refusal promises nothing and leaves the route not waiting, so it can pause:
 
 ```rust
-plod::get(cx, "/items/:id") {
-    let job = Looks.Item { id: plod::param_int(cx, "id") };
-    if plod::try_ask(cx, cx.app.items, job) != http::SENT {
-        plod::pause(cx, 5, Use.Retry { job: job, until: clock_ns() + 250000000 });
+cx.get("/items/:id") {
+    let job = Looks.Item { id: cx.param_int("id") };
+    if cx.try_ask(cx.app.items, job) != http::SENT {
+        cx.pause(5, Use.Retry { job: job, until: clock_ns() + 250000000 });
     }
 };
 
 fn resume(u: Use.Retry, cx) {
-    if plod::try_ask(cx, cx.app.items, u.job) == http::SENT { return; }
-    guard clock_ns() < u.until else { plod::fail(cx, 503, "busy"); }
-    plod::pause(cx, 5, u);
+    if cx.try_ask(cx.app.items, u.job) == http::SENT { return; }
+    guard clock_ns() < u.until else { cx.fail(503, "busy"); }
+    cx.pause(5, u);
 }
 ```
 
@@ -983,13 +989,13 @@ doesn't hold up the jobs of all the others; the reply it drops ends as that rout
 
 ```rust
 fn run(u: Looks.Item, c: Cache&, a) {
-    guard plod::still_wanted(a) else { return; }
+    guard a.still_wanted() else { return; }
     let row, found = look_up(c, u.id);
     guard found else {
-        plod::try_refuse(a, 404, "not_found");
+        a.try_refuse(404, "not_found");
         return;
     }
-    if plod::try_reply(a, row) == http::TOO_LONG { plod::try_refuse(a, 500, "reply_too_long"); }
+    if a.try_reply(row) == http::TOO_LONG { a.try_refuse(500, "reply_too_long"); }
 }
 ```
 
@@ -1035,32 +1041,32 @@ The best practices give each kind of slow work a lane, and grow one by threads
 
 ### 4.2 Server-Sent Events
 
-`plod::sse_begin(cx, u)` begins a 200 response through `plod::begin`, with `u` in
+`cx.sse_begin(u)` begins a 200 response through `plod::begin`, with `u` in
 `cx.state.use`. It sets `Content-Type: text/event-stream`, `Cache-Control: no-cache`,
 and `X-Accel-Buffering: no`. A HEAD request gets these fields and no body or later
 calls. Each helper below sends one complete frame through `plod::send`:
 
 | Call | Sends |
 |---|---|
-| `plod::sse_event(cx, event, data)` | A named event, with one `data:` line per line of `data`, then a blank line. An empty name uses the browser's default event type. Returns `false` without writing for a name containing CR or LF. |
-| `plod::sse_data(cx, data)` | An unnamed data event. |
-| `plod::sse_json(cx, v, event)` | JSON from `v`'s `format` overload, as data in the named event. `event` defaults to `""`. Returns the same boolean as `sse_event`. |
-| `plod::sse_comment(cx, text)` | A comment for a heartbeat, with one `:` line per line of `text`. `text` defaults to `""`. Comments dispatch no event. |
-| `plod::sse_retry(cx, ms)` | The browser's reconnect delay in milliseconds. Returns `false` without writing for a negative delay. Zero is allowed. |
+| `cx.sse_event(event, data)` | A named event, with one `data:` line per line of `data`, then a blank line. An empty name uses the browser's default event type. Returns `false` without writing for a name containing CR or LF. |
+| `cx.sse_data(data)` | An unnamed data event. |
+| `cx.sse_json(v, event)` | JSON from `v`'s `format` overload, as data in the named event. `event` defaults to `""`. Returns the same boolean as `sse_event`. |
+| `cx.sse_comment(text)` | A comment for a heartbeat, with one `:` line per line of `text`. `text` defaults to `""`. Comments dispatch no event. |
+| `cx.sse_retry(ms)` | The browser's reconnect delay in milliseconds. Returns `false` without writing for a negative delay. Zero is allowed. |
 
 Data and comments split LF, CRLF, and bare CR, including empty and trailing lines.
 Every line gets its prefix, so text containing newlines cannot inject another field.
 JSON uses the same writer as `plod::json`: give the struct a JSON `format` overload,
 hand-written, generated, or using `plod::format_fields` ([JSON writers](#11-json-from-a-structs-fields)).
 
-Pause between frames with `plod::pause(cx, ms)`, handle `http::TIMEOUT` in the
+Pause between frames with `cx.pause(ms)`, handle `http::TIMEOUT` in the
 variant's resume function, and finish with `plod::end`. Check HEAD before pausing:
 
 ```rust
-plod::sse_begin(cx, Use.Events);
+cx.sse_begin(Use.Events);
 if cx.out.head { return; }
-plod::sse_comment(cx, "alive");
-plod::pause(cx, 15000);
+cx.sse_comment("alive");
+cx.pause(15000);
 ```
 
 At each timeout, send the next event or a heartbeat and pause again. The existing
@@ -1086,17 +1092,17 @@ enum Use { None, Echo }
 struct St { use: Use = Use.None, ws: http::WebSocket = http::WebSocket { .. } }
 
 // in a route
-plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Echo); };
+cx.get("/ws") { cx.ws_upgrade(cx.state.ws, Use.Echo); };
 
 fn resume(u: Use.Echo, cx) {
-    plod::ws_read(cx, cx.state.ws) { op, data => http::ws_send(cx.out, op, data); };
+    cx.ws_read(cx.state.ws) { op, data => http::ws_send(cx.out, op, data); };
 }
 ```
 
 | Call | Does | Fails with |
 |---|---|---|
-| `plod::ws_upgrade(cx, ws, u, protocol)` | With `u` in `cx.state.use`, answers a request to open a WebSocket with 101 and `Sec-WebSocket-Accept`, as `plod::upgrade` does, `ws.limit`, 64 KiB by default, is the longest message it takes: while `ws` holds part of a message, a fragment or a frame split across reads, it's promised that many and `http::WS_SLACK` bytes of the worker's gather pool, under the budget `http::gather_budget` sets, and a message the budget can't hold closes the connection with 1013. With `protocol`, the 101 names it in `Sec-WebSocket-Protocol`; `http::field_of(cx.req, "sec-websocket-protocol")` gives those the client offered. | 426 `upgrade_required`, with `Connection: Upgrade` and `Upgrade: websocket`, or with `Sec-WebSocket-Version: 13` for another version; 400 `bad_handshake` for a method other than `GET`, a malformed `Sec-WebSocket-Key`, or a `protocol` that isn't a valid field value (`http::is_field`); 501 `not_implemented` on an HTTP/2 stream |
-| `plod::ws_read(cx, ws) { op, data => ... }` | For the case function: at `BODY`, reads the frames `cx.body` completes and runs the block with each whole message, `op` `http::WS_TEXT` or `http::WS_BINARY`, a message in fragments joined; `data` lasts until the block returns. At `CLOSED`, gives back what `ws` holds. Other kinds, such as `TIMEOUT`, are the case function's. | |
+| `cx.ws_upgrade(ws, u, protocol)` | With `u` in `cx.state.use`, answers a request to open a WebSocket with 101 and `Sec-WebSocket-Accept`, as `plod::upgrade` does, `ws.limit`, 64 KiB by default, is the longest message it takes: while `ws` holds part of a message, a fragment or a frame split across reads, it's promised that many and `http::WS_SLACK` bytes of the worker's gather pool, under the budget `http::gather_budget` sets, and a message the budget can't hold closes the connection with 1013. With `protocol`, the 101 names it in `Sec-WebSocket-Protocol`; `http::field_of(cx.req, "sec-websocket-protocol")` gives those the client offered. | 426 `upgrade_required`, with `Connection: Upgrade` and `Upgrade: websocket`, or with `Sec-WebSocket-Version: 13` for another version; 400 `bad_handshake` for a method other than `GET`, a malformed `Sec-WebSocket-Key`, or a `protocol` that isn't a valid field value (`http::is_field`); 501 `not_implemented` on an HTTP/2 stream |
+| `cx.ws_read(ws) { op, data => ... }` | For the case function: at `BODY`, reads the frames `cx.body` completes and runs the block with each whole message, `op` `http::WS_TEXT` or `http::WS_BINARY`, a message in fragments joined; `data` lasts until the block returns. At `CLOSED`, gives back what `ws` holds. Other kinds, such as `TIMEOUT`, are the case function's. | |
 
 A browser lets any page open a WebSocket to any server, and sends the server's cookies
 with the request, subject to their `SameSite`. A route that authenticates by cookie must
@@ -1131,15 +1137,15 @@ another shape, as the end of this section shows:
 
 | Status | Code | From |
 |---|---|---|
-| any | the code given | `plod::fail(cx, status, code)` in a route, or `plod::fail(a, status, code)` on a lane |
-| 400 | `invalid_body`, with `detail` and `at` | `plod::fail_body(cx, r)`, for a body a JSON reader refused |
+| any | the code given | `cx.fail(status, code)` in a route, or `a.fail(status, code)` on a lane |
+| 400 | `invalid_body`, with `detail` and `at` | `cx.fail_body(r)`, for a body a JSON reader refused |
 | 400 | `invalid_parameter`, with `detail` | the [extractors](#3-extractors), `plod::fail_param`, and the generated router: a parameter missing, malformed, or outside its schema, as `id: integer`, `q: required`, or `page: minimum` |
 | 400 | `bad_path` | `plod::routes` and `plod::otherwise`: a path with a dot-segment or an escaped control byte |
 | 400 | `bad_handshake` | `plod::ws_upgrade`: a method other than `GET`, a malformed `Sec-WebSocket-Key`, or a subprotocol that isn't a valid field value ([WebSocket](#43-websocket)) |
 | 401 | `unauthenticated`, with `WWW-Authenticate: Bearer` | `plod::bearer`: no bearer token |
-| 401 | `invalid_token`, with `WWW-Authenticate: Bearer error="invalid_token"` | `plod::invalid_token(cx)` |
+| 401 | `invalid_token`, with `WWW-Authenticate: Bearer error="invalid_token"` | `cx.invalid_token()` |
 | 401 | `unauthenticated`, with `WWW-Authenticate: Basic realm="<realm>", charset="UTF-8"` | `plod::basic`: no Basic credentials |
-| 401 | `invalid_credentials`, with the same challenge | `plod::invalid_credentials(cx, realm)` |
+| 401 | `invalid_credentials`, with the same challenge | `cx.invalid_credentials(realm)` |
 | 401 | `unauthenticated` | `plod::api_key`, `plod::cookie_auth`, and `plod::jwt_cookie`: no key or cookie, or an empty one |
 | 401 | `invalid_token` | `plod::jwt_cookie`: a token `jwt_verify` refuses |
 | 403 | `forbidden`, with `detail` | `plod::require_role` and `plod::require_any_role`: a role the principal lacks, as `role: admin` |
@@ -1151,7 +1157,7 @@ another shape, as the end of this section shows:
 | 413 | `payload_too_large` | `plod::body`, `plod::body_in_pieces`, `plod::take` of a schema type, and the form extractors: a body over the limit |
 | 415 | `unsupported_media_type` | `plod::take` of a schema type: a JSON body sent as another media type; the form extractors: a body that isn't `application/x-www-form-urlencoded`; the multipart extractors: a body that isn't `multipart/form-data` with a usable boundary; `plod::grpc_message`: a request that isn't a gRPC call |
 | 426 | `upgrade_required`, with `Connection: Upgrade` and `Upgrade: websocket`, or `Sec-WebSocket-Version: 13` | `plod::ws_upgrade`: a request that doesn't ask for a WebSocket, or asks for another version |
-| 500 | `already_waiting` | `plod::ask` or `plod::pause(cx, ms, u)` while the route waits already, as at an upgraded connection's `BODY` during a wait |
+| 500 | `already_waiting` | `plod::ask` or `cx.pause(ms, u)` while the route waits already, as at an upgraded connection's `BODY` during a wait |
 | 500 | `body_already_read` | `plod::body_in_pieces` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, or `plod::body` after `plod::body_in_pieces` |
 | 500 | `body_too_late` | `plod::body`, `plod::body_in_pieces`, and the extractors that read the body, at a later call than the request's, as in a `resume` |
 | 500 | `file_unreadable` | `plod::file`: a file that couldn't be opened for another reason |
@@ -1164,7 +1170,7 @@ another shape, as the end of this section shows:
 | 502 | `bad_reply` | `plod::job`, `plod::answer`, and `plod::relay`: a reply that doesn't hold its job, or a value of the type read |
 | 502 | `reply_too_large` | `plod::ask`: a reply of `plod::reply_value`, in pieces, past the `most` the ask gave ([Lanes](#41-lanes)) |
 | 503 | `unavailable` | `plod::ask`: every box of the lane is full, or the lane is stopped ([Lanes](#41-lanes)) |
-| 503 | `unavailable`, with `Retry-After: 1` | `plod::body`, `plod::take` of a schema type, and the form extractors: a body past the worker's gather budget ([Extractors](#3-extractors)); `plod::ask`: a reply past it; `plod::cors` and `plod::timed`: fields kept for a later answer past it; `plod::ask` and `plod::pause(cx, ms, u)`: no timer free ([Later calls](#4-later-calls)) |
+| 503 | `unavailable`, with `Retry-After: 1` | `plod::body`, `plod::take` of a schema type, and the form extractors: a body past the worker's gather budget ([Extractors](#3-extractors)); `plod::ask`: a reply past it; `plod::cors` and `plod::timed`: fields kept for a later answer past it; `plod::ask` and `cx.pause(ms, u)`: no timer free ([Later calls](#4-later-calls)) |
 
 The generated router answers 404, 405, 501, and `bad_path` as `plod::otherwise` does,
 through `plod::no_route`, `plod::no_method`, and `plod::not_found`. Each takes the status
@@ -1249,9 +1255,9 @@ using an instance it keeps in its request state.
 | `plod::serve_one(text, app, fresh, wakes, cfg) { cx => ... }` | The same, with `wakes`, a `plod::Wake` for each wait of a route that calls `plod::ask` or `plod::pause`, in order |
 | `plod::serve_one(text, app, fresh, wakes, cfg, handle, resume)` | The same, for a program whose `plod::serve` takes `handle` and `resume`; `wakes` and `cfg` are optional |
 | `plod::Wake { data, tag, timeout, early, sent }` | What a wait gets in place of the thread it asked: a reply of `data` with `tag`, as `plod::wake` gives them, or with `timeout: true`, the end of the wait, which is a `plod::pause`'s time come; with `early: true` as well, goose-http's `TIMEOUT` at once, tagged `http::NO_ROOM` for want of a timer (503 for `plod::ask` and before `plod::begin`, or the end of the response after it); on an upgraded connection, `sent` comes first, as one `http::BODY` during the wait |
-| `plod::play(lane, job) { u, a => ... }` | Runs `job`, a variant of `lane`'s enum, through the block, as `plod::lane` runs it, with no thread or mail, and returns its reply, a `plod::Played`: an answer, a refusal for a `plod::fail`, its code whole, or 500 `no_reply` for neither. `plod::still_wanted` is true. The block is the lane's own, `run(u, state, a)`, to test a use case, or a stand-in that replies what a test needs. |
-| `plod::wake(p)` | The `Wake` that gives a route what `p`, a `plod::Played`, replied |
-| `plod::refusal(p)` | The status and code of the refusal `p` replied, or 0 and `""` for an answer |
+| `lane.play(job) { u, a => ... }` | Runs `job`, a variant of `lane`'s enum, through the block, as `plod::lane` runs it, with no thread or mail, and returns its reply, a `plod::Played`: an answer, a refusal for a `plod::fail`, its code whole, or 500 `no_reply` for neither. `plod::still_wanted` is true. The block is the lane's own, `run(u, state, a)`, to test a use case, or a stand-in that replies what a test needs. |
+| `p.wake()` | The `Wake` that gives a route what `p`, a `plod::Played`, replied |
+| `p.refusal()` | The status and code of the refusal `p` replied, or 0 and `""` for an answer |
 
 A body that doesn't fit in `cfg.max_head` with its head comes in pieces of
 `cfg.max_head` bytes: gathered as the server gathers it, within the gather budget,
@@ -1410,26 +1416,26 @@ The messages are bytes, which `plod.protobuf` reads and writes:
 import plod.grpc;
 import plod.protobuf;
 
-plod::routes(cx) { cx =>
-    plod::post(cx, "/benchmark.BenchmarkService/GetSum") {
-        var r = plod::pb_reader(plod::grpc_message(cx, plod::body(cx)));
+cx.routes() { cx =>
+    cx.post("/benchmark.BenchmarkService/GetSum") {
+        var r = plod::pb_reader(cx.grpc_message(plod::body(cx)));
         ... // read the request
         guard r.error.len == 0 else {
-            plod::grpc_status(cx, plod::GRPC_INVALID_ARGUMENT, plod::pb_error_text(r));
+            cx.grpc_status(plod::GRPC_INVALID_ARGUMENT, plod::pb_error_text(r));
             return;
         }
-        plod::grpc_reply(cx) { out => plod::pb_put_int32(out, 1, sum); };
+        cx.grpc_reply() { out => plod::pb_put_int32(out, 1, sum); };
     };
-    plod::grpc_unimplemented(cx);
+    cx.grpc_unimplemented();
 };
 ```
 
 | Call | Does |
 |---|---|
-| `plod::grpc_message(cx, body)` | The request's one message, unframed. 415 `unsupported_media_type`, in the program's error shape, for a request that isn't a gRPC call; one without `TE: trailers` is served. A compressed message gets `grpc-status` 12 and `grpc-accept-encoding: identity`, and a body that isn't one message 13; both leave the route answered |
-| `plod::grpc_reply(cx) { out => ... }` | Answers with the message the block appends to `out`, framed, and `grpc-status: 0` in the trailers |
-| `plod::grpc_status(cx, code[, message])` | Answers with `grpc-status` and `grpc-message`, percent-encoded, as Trailers-Only: a head and no body. A block writes fields of the route's own with `plod::field` |
-| `plod::grpc_unimplemented(cx)` | Last in `plod::routes`' block: answers a gRPC call no route took with `grpc-status` 12, `unknown method <path>`; any other request goes on to the 404 or 405 |
+| `cx.grpc_message(body)` | The request's one message, unframed. 415 `unsupported_media_type`, in the program's error shape, for a request that isn't a gRPC call; one without `TE: trailers` is served. A compressed message gets `grpc-status` 12 and `grpc-accept-encoding: identity`, and a body that isn't one message 13; both leave the route answered |
+| `cx.grpc_reply() { out => ... }` | Answers with the message the block appends to `out`, framed, and `grpc-status: 0` in the trailers |
+| `cx.grpc_status(code[, message])` | Answers with `grpc-status` and `grpc-message`, percent-encoded, as Trailers-Only: a head and no body. A block writes fields of the route's own with `plod::field` |
+| `cx.grpc_unimplemented()` | Last in `plod::routes`' block: answers a gRPC call no route took with `grpc-status` 12, `unknown method <path>`; any other request goes on to the 404 or 405 |
 | `plod::is_grpc(req)` | Whether the request is a POST whose `Content-Type` is `application/grpc`, alone, with a suffix such as `+proto`, or with parameters |
 | `plod::GRPC_OK` ... `plod::GRPC_UNAUTHENTICATED` | gRPC's status codes, 0 to 16 |
 

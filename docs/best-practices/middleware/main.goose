@@ -12,23 +12,23 @@ import plod from "../../../";
 import stacks;
 
 fn handle(cx) {
-    plod::timed(cx) {
-        plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) {
-            plod::routes(cx) { cx =>
-                public_routes(cx) { plod::get(cx, "/health") { plod::text(cx, 200, "ok"); }; };
-                plod::scope(cx, "/settings") { user_routes(cx) { user => settings(cx, user); }; };
-                plod::scope(cx, "/organization") { member_routes(cx) { member => projects(cx, member); }; };
+    cx.timed() {
+        cx.cors(plod::Cors { origins: "https://app.example", .. }) {
+            cx.routes() { cx =>
+                public_routes(cx) { cx.get("/health") { cx.text(200, "ok"); }; };
+                cx.scope("/settings") { user_routes(cx) { user => settings(cx, user); }; };
+                cx.scope("/organization") { member_routes(cx) { member => projects(cx, member); }; };
             };
         };
     };
 }
 
 fn settings(cx, user: users::User) {
-    plod::get(cx, "") { plod::text(cx, 200, str("the settings of user ", user.id)); };
+    cx.get("") { cx.text(200, str("the settings of user ", user.id)); };
 }
 
 fn projects(cx, member: members::Member) {
-    plod::get(cx, "/projects") { plod::text(cx, 200, str("the projects of organization ", member.organization)); };
+    cx.get("/projects") { cx.text(200, str("the projects of organization ", member.organization)); };
 }
 
 thread_fn worker(cfg: http::Config) {

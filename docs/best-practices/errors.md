@@ -30,9 +30,9 @@ enum Error { None, NotFound, NameTaken, Archived }
 // case function per variant: check(e, cx) runs the one for e's variant, and
 // the program doesn't compile while a variant has none.
 fn check(e: Error.None, cx) {}
-fn check(e: Error.NotFound, cx) { plod::fail(cx, 404, "project_not_found"); }
-fn check(e: Error.NameTaken, cx) { plod::fail(cx, 409, "project_name_taken"); }
-fn check(e: Error.Archived, cx) { plod::fail(cx, 409, "project_archived"); }
+fn check(e: Error.NotFound, cx) { cx.fail(404, "project_not_found"); }
+fn check(e: Error.NameTaken, cx) { cx.fail(409, "project_name_taken"); }
+fn check(e: Error.Archived, cx) { cx.fail(409, "project_archived"); }
 ```
 
 A rule returns an `Error` ([Routes and rules](routes-and-rules.md#32-what-a-rule-does)),
@@ -40,10 +40,10 @@ and the route passes it to `check`:
 
 ```rust
 fn show(cx) {
-    let id = plod::param_int(cx, "id");
+    let id = cx.param_int("id");
     // Ends the route with the rule's refusal, or goes on for Error.None.
     check(readable(id), cx);
-    plod::text(cx, 200, str("project ", id));
+    cx.text(200, str("project ", id));
 }
 ```
 
@@ -59,22 +59,22 @@ From [`errors/projects/routes.goose`](errors/projects/routes.goose):
 
 ```rust
 fn routes(cx) {
-    plod::get(cx, "/:id") { show(cx); };
-    plod::delete(cx, "/:id") { remove(cx); };
+    cx.get("/:id") { show(cx); };
+    cx.delete("/:id") { remove(cx); };
 }
 
 fn show(cx) {
-    let id = plod::param_int(cx, "id");
+    let id = cx.param_int("id");
     // Ends the route with the rule's refusal, or goes on for Error.None.
     check(readable(id), cx);
-    plod::text(cx, 200, str("project ", id));
+    cx.text(200, str("project ", id));
 }
 
 fn remove(cx) {
-    let role, has = plod::header(cx, "X-Role");
+    let role, has = cx.header("X-Role");
     guard has && role == "admin" else { common::check(common::Error.NotAnAdmin, cx); }
-    check(removable(plod::param_int(cx, "id")), cx);
-    plod::empty(cx, 204);
+    check(removable(cx.param_int("id")), cx);
+    cx.empty(204);
 }
 ```
 
@@ -99,8 +99,8 @@ enum Error { None, NotAMember, NotAnAdmin }
 
 // Fails the route with e's status and code, or returns for Error.None.
 fn check(e: Error.None, cx) {}
-fn check(e: Error.NotAMember, cx) { plod::fail(cx, 403, "not_a_member"); }
-fn check(e: Error.NotAnAdmin, cx) { plod::fail(cx, 403, "not_an_admin"); }
+fn check(e: Error.NotAMember, cx) { cx.fail(403, "not_a_member"); }
+fn check(e: Error.NotAnAdmin, cx) { cx.fail(403, "not_an_admin"); }
 ```
 
 ```rust

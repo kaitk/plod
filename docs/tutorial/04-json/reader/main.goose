@@ -28,23 +28,23 @@ fn read_create(r: json::Reader&, scratch: u8[>..]&) -> ProjectCreate {
 }
 
 fn plod::from_request(cx, v: const ProjectCreate?) -> ProjectCreate {
-    plod::json_body(cx) { r, scratch => read_create(r, scratch) }
+    cx.json_body() { r, scratch => read_create(r, scratch) }
 }
 
 // The worker state, which the handlers get by reference.
 struct App { projects: Project[>..]& }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::post(cx, "/projects") {
-            let body = plod::take<ProjectCreate>(cx);
+    cx.routes() { cx =>
+        cx.post("/projects") {
+            let body = cx.take<ProjectCreate>();
             let p .= cx.app.projects.push(Project { id: cx.app.projects.len + 1, name: body.name });
-            plod::json(cx, 201, p);
+            cx.json(201, p);
         };
-        plod::get(cx, "/projects/:id") {
-            let id = plod::param_int(cx, "id");
-            guard id >= 1 && id <= cx.app.projects.len else { plod::fail(cx, 404, "project_not_found"); }
-            plod::json(cx, 200, cx.app.projects[id - 1]);
+        cx.get("/projects/:id") {
+            let id = cx.param_int("id");
+            guard id >= 1 && id <= cx.app.projects.len else { cx.fail(404, "project_not_found"); }
+            cx.json(200, cx.app.projects[id - 1]);
         };
     };
 }

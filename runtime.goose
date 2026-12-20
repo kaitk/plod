@@ -53,8 +53,8 @@ struct NoRouter { unused: bool = false }
 // dispatch inside the block answers with the Allow of the routes tried
 // before it.
 //
-//   plod::routes(cx) { cx =>
-//       plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
+//   cx.routes() { cx =>
+//       cx.get("/health") { cx.text(200, "ok"); };
 //   };
 inline fn routes<S, A, F>(cx: Cx<S, A, NoRouter>&) {
     let mark = cx.out.buf.len;
@@ -123,7 +123,7 @@ fn finished<S, A>(cx: const Cx<S, A, NoRouter>&) -> bool { false }
 //   inline fn branded<F>(cx) {
 //       let common = cx.out.common;
 //       cx.out.common = BRAND;   // "X-Brand: acme\r\n"
-//       plod::scoped(cx) { F(); };
+//       cx.scoped() { F(); };
 //       cx.out.common = common;
 //   }
 inline fn scoped<S, A, F>(cx: Cx<S, A, http::Router>&) {
@@ -866,7 +866,7 @@ fn later_call(cx) -> bool {
 // a counter or a log line, which the code around them would repeat at each
 // later call (plod::later_call).
 //
-//   plod::once(cx) { cx.app.requests++; };
+//   cx.once() { cx.app.requests++; };
 inline fn once<S, A, R, F>(cx: Cx<S, A, R>&) {
     if !later_call(cx) { F(); }
 }
@@ -1129,7 +1129,7 @@ inline fn bytes<F>(cx, status: i32, content_type: const u8[:], body: const u8[:]
 // connection closes after it. F runs before anything is written, so a
 // failure inside it is answered as any other.
 //
-//   plod::bytes_with_trailers(cx, 200, "application/grpc", reply) { t =>
+//   cx.bytes_with_trailers(200, "application/grpc", reply) { t =>
 //       plod::trailer(t, "grpc-status", "0");
 //   };
 inline fn bytes_with_trailers<F>(cx, status: i32, content_type: const u8[:], body: const u8[:]) {

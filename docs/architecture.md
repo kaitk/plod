@@ -23,12 +23,12 @@ spec.
   structure of boxed handlers and can't exist. The application is code: routes are
   `plod::get` calls and their kin in `plod::routes`, or a generated `match`.
 - **Middleware is a block.** A trailing block is inlined, and a `return` in it returns
-  from the enclosing handler (§7.6, §7.9). `plod::cors(cx, plod::Cors { .. }) { ... }`
+  from the enclosing handler (§7.6, §7.9). `cx.cors(plod::Cors { .. }) { ... }`
   can answer a preflight and not run the block, with no boxing, no dynamic dispatch,
   and no layer stack. This is cheaper than Actix's `Transform` and Tower's `Layer`, and
   is the framework's main idea.
 - **Extractors by overload.** Generics are monomorphized and re-checked per
-  instantiation (§7.7), so `plod::take<T>(cx)` calls `from_request(cx, v: const T?)`
+  instantiation (§7.7), so `cx.take<T>()` calls `from_request(cx, v: const T?)`
   and overloading chooses by `T`, as Actix's `FromRequest` trait does.
 - **Half a derive.** Goose has no macros, and its one compile-time expansion, `const
   for` (spec §6), names a struct's fields without their types. So
@@ -49,12 +49,12 @@ spec.
 |---|---|---|
 | `HttpServer::new(\|\| App::new())` builds an `App` per worker thread | Each worker's `thread_fn` builds its own state and calls `plod::serve` | The same model. Goose enforces it: workers share nothing. |
 | `web::Data<T>`, `app_data` | `App`, a struct of references to the worker's locals, in `cx.app` | A struct holds at most one resizable, as its last field (§3.4); references avoid that limit. |
-| `App::route`, `web::scope`, `web::resource`, guards | `plod::get` and its kin inside `plod::routes`, with `plod::scope(cx, prefix) { ... }`; guards are `if` conditions | No handler table. |
-| `FromRequest` extractors as handler arguments | `let v = plod::take<T>(cx);`, or `plod::param_int(cx, "id")` | `T` is explicit; Goose can't infer it from the result. |
+| `App::route`, `web::scope`, `web::resource`, guards | `plod::get` and its kin inside `plod::routes`, with `cx.scope(prefix) { ... }`; guards are `if` conditions | No handler table. |
+| `FromRequest` extractors as handler arguments | `let v = cx.take<T>();`, or `cx.param_int("id")` | `T` is explicit; Goose can't infer it from the result. |
 | Middleware: `wrap`, `from_fn`, `Transform` | Blocks around the dispatch or a route, inlined into it | No boxing and no call per layer. |
-| `ResponseError`, `Result<impl Responder, E>`, `?` | `plod::fail(cx, status, code)` returns from the route, `plod::routes`' or `plod::route`'s, from any depth | `return ... from` replaces threading a `Result` up. |
-| `Responder`, `web::Json<T>` | `plod::json(cx, status, v)`, which calls `format(out, v)` | The `format` hook is Goose's one type-directed lookup (§3.7, §11.1). |
-| `HttpResponse::build(status).insert_header(...).body(...)` | `plod::bytes(cx, status, content_type, body)`, and any answer's block form, whose block writes fields with `plod::field` | The block runs while the head is open, so nothing holds the fields in between. |
+| `ResponseError`, `Result<impl Responder, E>`, `?` | `cx.fail(status, code)` returns from the route, `plod::routes`' or `plod::route`'s, from any depth | `return ... from` replaces threading a `Result` up. |
+| `Responder`, `web::Json<T>` | `cx.json(status, v)`, which calls `format(out, v)` | Goose looks the `format` hook up by `v`'s type (§3.7, §11.1). |
+| `HttpResponse::build(status).insert_header(...).body(...)` | `cx.bytes(status, content_type, body)`, and any answer's block form, whose block writes fields with `plod::field` | The block runs while the head is open, so nothing holds the fields in between. |
 | serde's `Serialize` and `Deserialize` | `format` and a reader per type, written by hand or generated | No derive. |
 | `async fn` handlers awaiting a database | A handler that asks another thread, and a case function that resumes it | No async. |
 
@@ -69,14 +69,14 @@ so the path below is the same. The handler is plain code:
 
 ```rust
 fn handle(cx) {
-    plod::timed(cx) {
-        plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) {
-            plod::routes(cx) { cx =>
-                plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-                plod::scope(cx, "/v1") {
+    cx.timed() {
+        cx.cors(plod::Cors { origins: "https://app.example", .. }) {
+            cx.routes() { cx =>
+                cx.get("/health") { cx.text(200, "ok"); };
+                cx.scope("/v1") {
                     let s = security_session(cx);
-                    plod::get(cx, "/projects/:id") { get_project(cx, s, plod::param_int(cx, "id")); };
-                    plod::post(cx, "/projects") { create_project(cx, s, plod::take<ProjectCreate>(cx)); };
+                    cx.get("/projects/:id") { get_project(cx, s, cx.param_int("id")); };
+                    cx.post("/projects") { create_project(cx, s, cx.take<ProjectCreate>()); };
                 };
             };
         };
@@ -91,7 +91,7 @@ middleware's work after its block included. The mark is goose-http's `Router.bad
 which otherwise marks a path the router refuses; Plod tells the two apart by
 whether the path is routable. `plod::scope` narrows the router to a prefix for its
 block, and takes the request, so the scope owns the paths under it.
-`plod::scope_param(cx, "/organizations/:org") { org => ... }` does so for a prefix that
+`cx.scope_param("/organizations/:org") { org => ... }` does so for a prefix that
 ends in one parameter and gives its block the segment, still encoded, for
 `plod::path_str` and `plod::path_int`, since goose-http clears the router's parameters
 for each route it tries. When no route
@@ -109,7 +109,7 @@ longer than goose-http's read buffer is gathered before the block of `plod::post
 `plod::put`, or `plod::patch`, which runs once with it whole; `plod::route_before_body`
 runs its block before the body is read, for a route that reads it in pieces or answers
 first. The handler runs again once the body is whole, middleware and all, as it does
-at any later call, and `plod::once(cx) { ... }` runs a middleware's side effect at the
+at any later call, and `cx.once() { ... }` runs a middleware's side effect at the
 first call alone. It reads the exchange's state, which Plod keeps in the connection's
 slot, so it adds no field to the context and costs nothing where it isn't called.
 
@@ -121,7 +121,7 @@ leaves that response, and if the response is still open, goose-http closes the
 connection, so the client sees it cut short rather than an error inside it.
 
 A check that must run, such as a session lookup, fails the route. Work that can wait,
-such as loading a profile, is a lazy extractor: `plod::once(slot)` runs it on first call
+such as loading a profile, is a lazy extractor: `slot.once()` runs it on first call
 and keeps the result in `cx.state` for the request. The request state is fixed-size,
 kept in a pool slot, and reset per request ([State](tutorial/08-state.md)).
 
@@ -196,10 +196,10 @@ enum Reports { Totals { project: i64 } }   // the reports lane's jobs
 enum Use { None, Report }                  // a mark for each lane, and None
 struct St { use: Use = Use.None }
 
-plod::ask(cx, cx.app.reports, Reports.Totals { project: id });         // the route
-fn run(u: Reports.Totals, r: Reader&, a) { plod::reply_value(a, t); }  // on the lane
-fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
-fn resume(u: Reports.Totals, cx) { plod::json(cx, 200, plod::answer<Totals>(cx)); }
+cx.ask(cx.app.reports, Reports.Totals { project: id });           // the route
+fn run(u: Reports.Totals, r: Reader&, a) { a.reply_value(t); }    // on the lane
+fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
+fn resume(u: Reports.Totals, cx) { cx.json(200, cx.answer<Totals>()); }
 
 plod::serve(cfg, app, St { .. }, handle, resume);   // calls resume for a later call
 ```
@@ -251,7 +251,7 @@ service manager, such as systemd, Docker, or Kubernetes, restarts it
 Every call after a request's first goes through the same case functions, not only a
 reply. A route that reads its body in pieces (`plod::body_in_pieces`), sends its
 response in pieces (`plod::begin`, `plod::file`), pauses before a response begins
-(`plod::pause(cx, ms, u)`), or takes an upgraded connection
+(`cx.pause(ms, u)`), or takes an upgraded connection
 (`plod::upgrade`) gives a variant of the program's `Use`, beside the lanes' marks,
 which carries what the route needs at each call. `plod::serve` then
 calls the handler again for each event of the exchange, with `cx.kind` saying which:
@@ -344,7 +344,7 @@ path again from its start, so a long chain costs more per request than a generat
 
 - **Routes are code.** A program can't build its routes or its middleware at run time,
   and can't list them, so an OpenAPI document can't yet be written from the routes.
-- **Extractor types are explicit.** `plod::take<T>(cx)` names `T`, and a program
+- **Extractor types are explicit.** `cx.take<T>()` names `T`, and a program
   declares its readers in `plod`'s namespace, `fn plod::from_request(...)`, because a
   generic body looks names up where it's defined.
 - **No derive.** Without the generator, each type's reader and `format` are written by

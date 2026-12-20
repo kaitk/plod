@@ -10,13 +10,13 @@
 //   enum Use { None, Write }
 //   struct St { use: Use = Use.None }
 //
-//   plod::ask(cx, cx.app.writer, Writes.EntryCreate { .. });          // the route
-//   fn run(u: Writes.EntryCreate, w: Writer&, a) { plod::reply_value(a, e); }   // on the lane
-//   fn resume(u: Use.Write, cx) { resume(plod::job<Writes>(cx), cx); }
-//   fn resume(u: Writes.EntryCreate, cx) { plod::json(cx, 201, plod::answer<Entry>(cx)); }
+//   cx.ask(cx.app.writer, Writes.EntryCreate { .. });               // the route
+//   fn run(u: Writes.EntryCreate, w: Writer&, a) { a.reply_value(e); }   // on the lane
+//   fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
+//   fn resume(u: Writes.EntryCreate, cx) { cx.json(201, cx.answer<Entry>()); }
 //
 //   plod::serve(cfg, app, St { .. }) { cx =>
-//       if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
+//       if cx.resumed() { cx.on_reply() { resume(cx.state.use, cx); }; } else { handle(cx); }
 //   };
 //
 // The job crosses in a plod::Ask, with the address the reply goes to and
@@ -365,7 +365,7 @@ fn value_bytes(v) -> u8[>..] {
 // resume, runs. cx.state.use stays as the route left it, so a CLOSED after
 // an early answer reaches the variant that holds what to release.
 //
-//   plod::on_reply(cx) { resume(cx.state.use, cx); };
+//   cx.on_reply() { resume(cx.state.use, cx); };
 inline fn on_reply<F>(cx) {
     route(cx) {
         if cx.refused {
@@ -382,7 +382,7 @@ inline fn on_reply<F>(cx) {
 // an upgraded connection's BODY during the wait, and with 502 bad_reply for
 // a reply that doesn't start with a job of U.
 //
-//   fn resume(u: Use.Write, cx) { resume(plod::job<Writes>(cx), cx); }
+//   fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
 fn job<U>(cx) -> U {
     guard cx.kind == http::WAKE else { fail(cx, 500, "not_a_reply"); }
     let u, ok = echoed<U>(cx.reply);

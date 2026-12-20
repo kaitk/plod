@@ -23,12 +23,12 @@ A query that takes microseconds, such as one on an embedded SQLite database, can
 the route. From [`11-waiting`](11-waiting/app.goose):
 
 ```rust
-    plod::get(cx, "/in-place/projects/:id") {
+    cx.get("/in-place/projects/:id") {
         // Blocks the worker, and every connection it holds, for the query.
-        let id = plod::param_int(cx, "id");
-        let p, found = db::fetch_one<db::Project>(cx.app.conn, "SELECT * FROM projects WHERE id = $1", [id]);
-        guard found else { plod::fail(cx, 404, "project_not_found"); }
-        plod::json(cx, 200, project_of(p));
+        let id = cx.param_int("id");
+        let p, found = cx.app.conn.fetch_one<db::Project>("SELECT * FROM projects WHERE id = $1", [id]);
+        guard found else { cx.fail(404, "project_not_found"); }
+        cx.json(200, project_of(p));
 ```
 
 While this query waits, every other connection on the worker waits too: 20 ms here for
@@ -99,29 +99,29 @@ From [`database.goose`](11-waiting/database.goose):
 // Assigns a task, for a user who is a member of its project, to another
 // member: four statements in one transaction.
 fn run(u: DbJob.Assign, c: db::Conn&, a) {
-    db::begin(c);
+    c.begin();
 
     // The project exists.
-    let p, found = db::fetch_one<db::Project>(c, "SELECT * FROM projects WHERE id = $1", [u.project]);
-    guard found else { db::rollback(c); plod::fail(a, 404, "project_not_found"); }
+    let p, found = c.fetch_one<db::Project>("SELECT * FROM projects WHERE id = $1", [u.project]);
+    guard found else { c.rollback(); a.fail(404, "project_not_found"); }
 
     // The user asking is one of its members, and so is the assignee.
-    let m, member = db::fetch_one<db::Member>(c, "SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.user]);
-    guard member else { db::rollback(c); plod::fail(a, 403, "not_a_member"); }
-    let n, assignable = db::fetch_one<db::Member>(c, "SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.assignee]);
-    guard assignable else { db::rollback(c); plod::fail(a, 409, "assignee_not_a_member"); }
+    let m, member = c.fetch_one<db::Member>("SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.user]);
+    guard member else { c.rollback(); a.fail(403, "not_a_member"); }
+    let n, assignable = c.fetch_one<db::Member>("SELECT * FROM members WHERE project = $1 AND user = $2", [u.project, u.assignee]);
+    guard assignable else { c.rollback(); a.fail(409, "assignee_not_a_member"); }
 
     // The task is in the project: the update changes one row, or none.
-    let rows = db::execute(c, "UPDATE tasks SET assignee = $1 WHERE id = $2 AND project = $3", [u.assignee, u.task, u.project]);
-    guard rows == 1 else { db::rollback(c); plod::fail(a, 404, "task_not_found"); }
+    let rows = c.execute("UPDATE tasks SET assignee = $1 WHERE id = $2 AND project = $3", [u.assignee, u.task, u.project]);
+    guard rows == 1 else { c.rollback(); a.fail(404, "task_not_found"); }
 
-    db::commit(c);
-    plod::reply_value(a, Assigned { task: u.task, assignee: u.assignee });
+    c.commit();
+    a.reply_value(Assigned { task: u.task, assignee: u.assignee });
 }
 ```
 
-`a` is where the reply goes. `plod::reply_value(a, v)` replies `v`, a flat value, which
-goes between threads as bytes. `plod::fail(a, status, code)` fails the
+`a` is where the reply goes. `a.reply_value(v)` replies `v`, a flat value, which
+goes between threads as bytes. `a.fail(status, code)` fails the
 route that asked, with that status and code, as it does in a route: the error crosses
 the lane, as a `throw` crosses an `await`. A `run` that does neither gets the route
 500 `no_reply`.
@@ -168,13 +168,13 @@ and the job. From [`app.goose`](11-waiting/app.goose), which holds the routes ap
 from `main` so that a test can import them:
 
 ```rust
-    plod::put(cx, "/projects/:id/tasks/:task/assignee") {
-        let user = plod::header_req(cx, "X-User");
-        let assignee = plod::query_int_req(cx, "user");
+    cx.put("/projects/:id/tasks/:task/assignee") {
+        let user = cx.header_req("X-User");
+        let assignee = cx.query_int_req("user");
         // Returns at once; the reply comes to resume(u: DbJob.Assign, cx).
-        plod::ask(cx, cx.app.db, DbJob.Assign {
-            project: plod::param_int(cx, "id"), task: plod::param_int(cx, "task"),
-            user:    plod::int_of(cx, user, "X-User"), assignee: assignee,
+        cx.ask(cx.app.db, DbJob.Assign {
+            project: cx.param_int("id"), task: cx.param_int("task"),
+            user:    cx.int_of(user, "X-User"), assignee: assignee,
         });
 ```
 
@@ -203,7 +203,7 @@ request and `resume` for the later calls, and makes that choice:
 ```
 
 It is `plod::serve(cfg, app, St { .. }) { cx => ... }` with a block that calls
-`plod::on_reply(cx) { resume(cx.state.use, cx); }` when `plod::resumed(cx)` and
+`cx.on_reply() { resume(cx.state.use, cx); }` when `cx.resumed()` and
 `handle(cx)` otherwise, which a program that needs more around the call writes itself.
 
 The lane's reply carries its job back in front of the answer. The mark's `resume`
@@ -213,11 +213,11 @@ reads the answer with `plod::answer`. A reply that refuses the job never reaches
 
 ```rust
 // The database's reply carries its job back: resume again on it.
-fn resume(u: Use.Db, cx) { resume(plod::job<DbJob>(cx), cx); }
+fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
 ```
 
 ```rust
-fn resume(u: DbJob.Assign, cx) { plod::json(cx, 200, plod::answer<Assigned>(cx)); }
+fn resume(u: DbJob.Assign, cx) { cx.json(200, cx.answer<Assigned>()); }
 ```
 
 `u` holds the job as the route sent it, so what the route needs when it resumes travels
@@ -252,7 +252,7 @@ reasons:
   ([Testing the application](16-testing.md) covers the routes too):
 
 ```rust
-    expect(plod::play(app.db, DbJob.Assign { project: 1, task: 3, user: 1, assignee: 2 }) { u, a => run(u, c, a); },
+    expect(app.db.play(DbJob.Assign { project: 1, task: 3, user: 1, assignee: 2 }) { u, a => run(u, c, a); },
            "answered");
     assert(assignee(c, 3) == 2);
 ```

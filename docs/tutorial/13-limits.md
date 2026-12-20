@@ -29,7 +29,7 @@ the time is up, the route answers 504 `timeout` and the worker drops the reply
 when it arrives:
 
 ```rust
-        plod::ask(cx, cx.app.db, job, WAIT_MS);
+        cx.ask(cx.app.db, job, WAIT_MS);
 ```
 
 ```text
@@ -66,7 +66,7 @@ it's refused first ([How many jobs a box holds](../best-practices/lanes.md#62-ho
 ## A client that has gone
 
 A client can stop waiting while its job is queued or running: its connection closes,
-or its wait times out. `plod::still_wanted(a)` says whether the route is still waiting,
+or its wait times out. `a.still_wanted()` says whether the route is still waiting,
 so the lane skips a job nobody waits for. A `run` that returns without a reply is
 fine then: no route waits for it. `plod::reply_value` returns false once the route has
 gone:
@@ -74,14 +74,14 @@ gone:
 ```rust
 // On the database lane: a job whose client has gone isn't run.
 fn run(u: DbJob.Summary, c: db::Conn&, gone: Gone&, a) {
-    guard plod::still_wanted(a) else {
+    guard a.still_wanted() else {
         gone.skipped++;
         return;
     }
     if u.ms > 0 { sleep_ms(u.ms); }
-    let ts = db::fetch_all<db::Task>(c, "SELECT * FROM tasks WHERE project = $1 ORDER BY id", [u.project]);
+    let ts = c.fetch_all<db::Task>("SELECT * FROM tasks WHERE project = $1 ORDER BY id", [u.project]);
     // False once the client has gone, as after its 504.
-    if !plod::reply_value(a, Summary { project: u.project, tasks: ts.len }) { gone.dropped++; }
+    if !a.reply_value(Summary { project: u.project, tasks: ts.len }) { gone.dropped++; }
 }
 ```
 
@@ -161,8 +161,8 @@ The job that starts the report replies with its state, and its `resume` answers 
 ```rust
 // The report has started: 202, and where to ask about it.
 fn resume(u: ReportJob.Start, cx) {
-    let r = plod::answer<Report>(cx);
-    plod::json(cx, 202, r) { plod::field(cx, "Location", str("/v1/reports/", r.id)); };
+    let r = cx.answer<Report>();
+    cx.json(202, r) { cx.field("Location", str("/v1/reports/", r.id)); };
 }
 ```
 
@@ -178,18 +178,18 @@ GET /v1/reports/1 200 {"id":1,"project":1,"state":"done","tasks":5}
 From [`main.goose`](13-limits/main.goose):
 
 ```rust
-    plod::post(cx, "/projects/:id/reports") {
-        plod::ask(cx, cx.app.reports, ReportJob.Start { project: plod::param_int(cx, "id") });
+    cx.post("/projects/:id/reports") {
+        cx.ask(cx.app.reports, ReportJob.Start { project: cx.param_int("id") });
     };
-    plod::get(cx, "/reports/:id") {
-        plod::ask(cx, cx.app.reports, ReportJob.Status { id: plod::param_int(cx, "id") });
+    cx.get("/reports/:id") {
+        cx.ask(cx.app.reports, ReportJob.Status { id: cx.param_int("id") });
     };
 ```
 
 ```rust
 fn run(u: ReportJob.Status, all: Report[>..]&, a) {
-    guard u.id >= 1 && u.id <= all.len else { plod::fail(a, 404, "report_not_found"); }
-    plod::reply_value(a, all[u.id - 1]);
+    guard u.id >= 1 && u.id <= all.len else { a.fail(404, "report_not_found"); }
+    a.reply_value(all[u.id - 1]);
 }
 ```
 
@@ -218,7 +218,7 @@ thread_fn reports(box: http::Box, jobs: plod::Jobs<ReportJob>) {
             if r.left > 0 {
                 r.left--;
                 if r.left == 0 {
-                    let ts = db::fetch_all<db::Task>(c, "SELECT * FROM tasks WHERE project = $1 ORDER BY id", [r.project]);
+                    let ts = c.fetch_all<db::Task>("SELECT * FROM tasks WHERE project = $1 ORDER BY id", [r.project]);
                     r.tasks = ts.len;
                 }
                 break;

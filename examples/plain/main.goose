@@ -62,15 +62,15 @@ fn read_create(r: json::Reader&, scratch: u8[>..]&) -> ProjectCreate {
 
 // plod::take<ProjectCreate> reads the body with read_create.
 fn plod::from_request(cx, v: const ProjectCreate?) -> ProjectCreate {
-    plod::json_body(cx) { r, scratch => read_create(r, scratch) }
+    cx.json_body() { r, scratch => read_create(r, scratch) }
 }
 
 // What POST /v1/projects takes as a form, name=..., checked as read_create
 // checks the JSON.
 fn form_create(cx) -> ProjectCreate {
-    let name = plod::form_req(cx, "name");
+    let name = cx.form_req("name");
     let n = plod::code_points(name);
-    if n < 1 || n > 64 { plod::fail_param(cx, "name: length"); }
+    if n < 1 || n > 64 { cx.fail_param("name: length"); }
     return ProjectCreate { name: name };
 }
 
@@ -90,15 +90,15 @@ fn find_project(cx, id: i64) -> Project& {
     for &p in cx.app.projects {
         if p.id == id && !p.deleted { return p; }
     }
-    plod::fail(cx, 404, "project_not_found");
+    cx.fail(404, "project_not_found");
 }
 
 fn handle(cx) {
-    plod::timed(cx) {
-        plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) {
-            plod::routes(cx) { cx =>
-                plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-                plod::scope(cx, "/v1") { projects(cx); };
+    cx.timed() {
+        cx.cors(plod::Cors { origins: "https://app.example", .. }) {
+            cx.routes() { cx =>
+                cx.get("/health") { cx.text(200, "ok"); };
+                cx.scope("/v1") { projects(cx); };
             };
         };
     };
@@ -106,37 +106,37 @@ fn handle(cx) {
 
 // The routes under /v1.
 fn projects(cx) {
-    plod::get(cx, "/projects") {
-        let q, has_q = plod::query(cx, "q");
-        plod::json(cx, 200, Listing { projects: cx.app.projects, q: q });
+    cx.get("/projects") {
+        let q, has_q = cx.query("q");
+        cx.json(200, Listing { projects: cx.app.projects, q: q });
     };
-    plod::post(cx, "/projects") {
-        plod::bearer(cx) { token =>
-            guard token == cx.app.token else { plod::invalid_token(cx); }
+    cx.post("/projects") {
+        cx.bearer() { token =>
+            guard token == cx.app.token else { cx.invalid_token(); }
             let form = http::has_type(cx.req, "application/x-www-form-urlencoded");
-            let body = if form { form_create(cx) } else { plod::take<ProjectCreate>(cx) };
+            let body = if form { form_create(cx) } else { cx.take<ProjectCreate>() };
             let p .= cx.app.projects.push(Project { id: cx.app.projects.len + 1, name: body.name });
-            plod::json(cx, 201, p);
+            cx.json(201, p);
         };
     };
-    plod::get(cx, "/projects/:id") { plod::json(cx, 200, find_project(cx, plod::param_int(cx, "id"))); };
+    cx.get("/projects/:id") { cx.json(200, find_project(cx, cx.param_int("id"))); };
     // route_before_body, not put, so that a request without the token gets
     // its 401 before the logo is gathered. A body past the read buffer runs
     // this block twice, so nothing before plod::body changes state.
-    plod::route_before_body(cx, "PUT", "/projects/:id/logo") {
-        plod::bearer(cx) { token =>
-            guard token == cx.app.token else { plod::invalid_token(cx); }
-            let p = find_project(cx, plod::param_int(cx, "id"));
+    cx.route_before_body("PUT", "/projects/:id/logo") {
+        cx.bearer() { token =>
+            guard token == cx.app.token else { cx.invalid_token(); }
+            let p = find_project(cx, cx.param_int("id"));
             let logo = plod::body(cx, LOGO_LIMIT);
-            plod::json(cx, 200, Logo { id: p.id, bytes: logo.len });
+            cx.json(200, Logo { id: p.id, bytes: logo.len });
         };
     };
-    plod::delete(cx, "/projects/:id") {
-        plod::bearer(cx) { token =>
-            guard token == cx.app.token else { plod::invalid_token(cx); }
-            let p .= find_project(cx, plod::param_int(cx, "id"));
+    cx.delete("/projects/:id") {
+        cx.bearer() { token =>
+            guard token == cx.app.token else { cx.invalid_token(); }
+            let p .= find_project(cx, cx.param_int("id"));
             p.deleted = true;
-            plod::empty(cx, 204);
+            cx.empty(204);
         };
     };
 }

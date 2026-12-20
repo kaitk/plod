@@ -25,12 +25,12 @@ struct Writer { entries: entries::Entry[>..]& }
 struct App { projects: projects::Project[>..]&, writer: plod::Lane<Writes, Use> }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::scope(cx, "/projects") { projects::routes(cx); };
-        plod::scope(cx, "/entries") { entries::routes(cx); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.scope("/projects") { projects::routes(cx); };
+        cx.scope("/entries") { entries::routes(cx); };
     };
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Write, cx) { resume(plod::job<Writes>(cx), cx); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
+fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }

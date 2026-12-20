@@ -193,7 +193,7 @@ For a schema `Project`, the file has:
 - `fn format(out: u8[>..]&, v: const Project&)`, the writer, which `plod::json` finds by
   its namespace (spike 07).
 - `fn plod::from_request(cx, v: const api::Project?) -> api::Project`, the extractor
-  `plod::take<api::Project>(cx)` calls: it reads the JSON body with the reader, and
+  `cx.take<api::Project>()` calls: it reads the JSON body with the reader, and
   fails with 415 for another media type and 400 `invalid_body` for a body the reader
   refuses ([reference](reference.md#3-extractors)).
 
@@ -360,22 +360,22 @@ rest byte for byte against such a chain.
 5. A path nothing matched is 404, or 204 for `OPTIONS *`. Where `allow` isn't empty,
    it gets 405, or `OPTIONS` 204, with `allow` alone.
 
-`dispatch` reads `allow` from `plod::allow_before(cx)`: the `Allow` collected by
+`dispatch` reads `allow` from `cx.allow_before()`: the `Allow` collected by
 hand-written routes in the surrounding `plod::routes` block, or an empty string with
 `plod::NoRouter`. A path matched by a hand-written route, a generated one, or both
 answers another method as one router would, listing the hand-written routes' methods first
 ([tutorial](tutorial/05-schema.md#generated-and-hand-written-routes)):
 
 ```rust
-plod::routes(cx) { cx =>
-    plod::put(cx, "/uploads/:name") { upload(cx, plod::param(cx, "name")); };
+cx.routes() { cx =>
+    cx.put("/uploads/:name") { upload(cx, cx.param("name")); };
     api::dispatch(cx);
 };
 ```
 
-`dispatch` begins with `plod::untaken(cx)`: after a hand-written route that took the
+`dispatch` begins with `cx.untaken()`: after a hand-written route that took the
 request, it answers nothing. It answers every other request, so it comes after the
-hand-written routes. `plod::scope(cx, prefix) { ... }` narrows the path for the
+hand-written routes. `cx.scope(prefix) { ... }` narrows the path for the
 hand-written routes in its block. `dispatch` matches the full request path from the
 schema, so it goes outside every scope. A generated handler gets each path
 parameter as an argument; a helper that calls `plod::param` inside a routes block

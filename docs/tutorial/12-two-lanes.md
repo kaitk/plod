@@ -29,7 +29,7 @@ chunk, waiting again until the last one arrives:
 
 ```rust
 // Called at the first piece, which starts a chunked response; the rest go on as chunks.
-fn resume(u: DbJob.Tasks, cx) { plod::relay(cx, 200, "application/json"); }
+fn resume(u: DbJob.Tasks, cx) { cx.relay(200, "application/json"); }
 ```
 
 ```text
@@ -80,19 +80,19 @@ opposite order of the opens.
 From [`main.goose`](12-two-lanes/main.goose):
 
 ```rust
-        plod::get(cx, "/v1/projects/:id/tasks") {
-            plod::ask(cx, cx.app.db, DbJob.Tasks { project: plod::param_int(cx, "id") });
+        cx.get("/v1/projects/:id/tasks") {
+            cx.ask(cx.app.db, DbJob.Tasks { project: cx.param_int("id") });
         };
-        plod::post(cx, "/v1/projects/:id/members") {
-            let user = plod::query_int_req(cx, "user");
-            plod::ask(cx, cx.app.db, DbJob.AddMember { project: plod::param_int(cx, "id"), user: user });
+        cx.post("/v1/projects/:id/members") {
+            let user = cx.query_int_req("user");
+            cx.ask(cx.app.db, DbJob.AddMember { project: cx.param_int("id"), user: user });
         };
 ```
 
 ```rust
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Db, cx) { resume(plod::job<DbJob>(cx), cx); }
-fn resume(u: Use.Mail, cx) { resume(plod::job<MailJob>(cx), cx); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
+fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
+fn resume(u: Use.Mail, cx) { resume(cx.job<MailJob>(), cx); }
 ```
 
 </details>
@@ -106,13 +106,13 @@ project and the user:
 // The database added the member: ask the mailer next, and wait again. The
 // job came back with the reply, so its project and user are at hand.
 fn resume(u: DbJob.AddMember, cx) {
-    plod::ask(cx, cx.app.mailer, MailJob.Invite { project: u.project, user: u.user });
+    cx.ask(cx.app.mailer, MailJob.Invite { project: u.project, user: u.user });
 }
 ```
 
 ```rust
 fn resume(u: MailJob.Invite, cx) {
-    plod::json(cx, 201, Invited { project: u.project, user: u.user, mail: plod::answer<i64>(cx) });
+    cx.json(201, Invited { project: u.project, user: u.user, mail: cx.answer<i64>() });
 }
 ```
 

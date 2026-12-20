@@ -9,7 +9,7 @@
 //
 //   enum Use { None, Upload { project: i64 } }
 //   plod::serve(cfg, app, St { .. }) { cx =>
-//       if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
+//       if cx.resumed() { cx.on_reply() { resume(cx.state.use, cx); }; } else { handle(cx); }
 //   };
 //
 // A case function gets http::CLOSED once when the exchange ends before the
@@ -190,7 +190,7 @@ fn release_coded(x, out: http::Reply) {}
 // content_type, or by path's extension when it's empty
 // (http::content_type_of). body, a field of the request state, holds
 // what is left to send, and u goes in cx.state.use: the case function
-// calls plod::send_file(cx, body) for each call, which sends the rest and
+// calls cx.send_file(body) for each call, which sends the rest and
 // closes the file. A response with nothing to send, as for HEAD or 304,
 // gets no calls. Fails with 404 file_not_found for no file, or a
 // directory, at path, 403 forbidden where reading it isn't allowed, and 500

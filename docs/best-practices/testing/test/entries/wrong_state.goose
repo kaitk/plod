@@ -11,7 +11,7 @@ fn main() {
     var projects: projects::Project[>..] = [];
     var a = App { projects: projects, writer: plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write } };
     let out = plod::serve_one("POST /entries HTTP/1.1\r\n\r\n", a, plod::NoState { .. }) { cx =>
-        if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
+        if cx.resumed() { cx.on_reply() { resume(cx.state.use, cx); }; } else { handle(cx); }
     };
     print(out);
 }

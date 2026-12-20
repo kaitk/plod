@@ -19,8 +19,8 @@ thread_fn worker(cfg: http::Config) {
     var live:     bool[>..]         = [];
     var app = app::App { projects: projects, live: live, token: "secret" };
     http::exit_on_error(plod::serve(cfg, app) { cx =>
-        plod::timed(cx) {
-            plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) { api::dispatch(cx); };
+        cx.timed() {
+            cx.cors(plod::Cors { origins: "https://app.example", .. }) { api::dispatch(cx); };
         };
     });
 }

@@ -65,67 +65,67 @@ fn format(out: u8[>..]&, r: const Report&) {
 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::scope(cx, "/v1") { v1(cx); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.scope("/v1") { v1(cx); };
     };
 }
 
 fn v1(cx) {
-    plod::get(cx, "/projects/:id/summary") {
-        let ms, has_ms = plod::query_int(cx, "ms");
-        let job = DbJob.Summary { project: plod::param_int(cx, "id"), ms: if has_ms { ms } else { 0 } };
-        plod::ask(cx, cx.app.db, job, WAIT_MS);
+    cx.get("/projects/:id/summary") {
+        let ms, has_ms = cx.query_int("ms");
+        let job = DbJob.Summary { project: cx.param_int("id"), ms: if has_ms { ms } else { 0 } };
+        cx.ask(cx.app.db, job, WAIT_MS);
     };
-    plod::get(cx, "/gone") { plod::ask(cx, cx.app.db, DbJob.Gone, WAIT_MS); };
-    plod::post(cx, "/projects/:id/reports") {
-        plod::ask(cx, cx.app.reports, ReportJob.Start { project: plod::param_int(cx, "id") });
+    cx.get("/gone") { cx.ask(cx.app.db, DbJob.Gone, WAIT_MS); };
+    cx.post("/projects/:id/reports") {
+        cx.ask(cx.app.reports, ReportJob.Start { project: cx.param_int("id") });
     };
-    plod::get(cx, "/reports/:id") {
-        plod::ask(cx, cx.app.reports, ReportJob.Status { id: plod::param_int(cx, "id") });
+    cx.get("/reports/:id") {
+        cx.ask(cx.app.reports, ReportJob.Status { id: cx.param_int("id") });
     };
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Db, cx) { resume(plod::job<DbJob>(cx), cx); }
-fn resume(u: Use.Reports, cx) { resume(plod::job<ReportJob>(cx), cx); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
+fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
+fn resume(u: Use.Reports, cx) { resume(cx.job<ReportJob>(), cx); }
 
 // On the database lane: a job whose client has gone isn't run.
 fn run(u: DbJob.Summary, c: db::Conn&, gone: Gone&, a) {
-    guard plod::still_wanted(a) else {
+    guard a.still_wanted() else {
         gone.skipped++;
         return;
     }
     if u.ms > 0 { sleep_ms(u.ms); }
-    let ts = db::fetch_all<db::Task>(c, "SELECT * FROM tasks WHERE project = $1 ORDER BY id", [u.project]);
+    let ts = c.fetch_all<db::Task>("SELECT * FROM tasks WHERE project = $1 ORDER BY id", [u.project]);
     // False once the client has gone, as after its 504.
-    if !plod::reply_value(a, Summary { project: u.project, tasks: ts.len }) { gone.dropped++; }
+    if !a.reply_value(Summary { project: u.project, tasks: ts.len }) { gone.dropped++; }
 }
 
-fn resume(u: DbJob.Summary, cx) { plod::json(cx, 200, plod::answer<Summary>(cx)); }
+fn resume(u: DbJob.Summary, cx) { cx.json(200, cx.answer<Summary>()); }
 
-fn run(u: DbJob.Gone, c: db::Conn&, gone: Gone&, a) { plod::reply_value(a, gone); }
+fn run(u: DbJob.Gone, c: db::Conn&, gone: Gone&, a) { a.reply_value(gone); }
 
-fn resume(u: DbJob.Gone, cx) { plod::json(cx, 200, plod::answer<Gone>(cx)); }
+fn resume(u: DbJob.Gone, cx) { cx.json(200, cx.answer<Gone>()); }
 
 // On the reports lane: a report starts, and runs between the lane's jobs.
 fn run(u: ReportJob.Start, all: Report[>..]&, a) {
     let r .= all.push(Report { id: all.len + 1, project: u.project, .. });
-    plod::reply_value(a, r);
+    a.reply_value(r);
 }
 
 // The report has started: 202, and where to ask about it.
 fn resume(u: ReportJob.Start, cx) {
-    let r = plod::answer<Report>(cx);
-    plod::json(cx, 202, r) { plod::field(cx, "Location", str("/v1/reports/", r.id)); };
+    let r = cx.answer<Report>();
+    cx.json(202, r) { cx.field("Location", str("/v1/reports/", r.id)); };
 }
 
 fn run(u: ReportJob.Status, all: Report[>..]&, a) {
-    guard u.id >= 1 && u.id <= all.len else { plod::fail(a, 404, "report_not_found"); }
-    plod::reply_value(a, all[u.id - 1]);
+    guard u.id >= 1 && u.id <= all.len else { a.fail(404, "report_not_found"); }
+    a.reply_value(all[u.id - 1]);
 }
 
-fn resume(u: ReportJob.Status, cx) { plod::json(cx, 200, plod::answer<Report>(cx)); }
+fn resume(u: ReportJob.Status, cx) { cx.json(200, cx.answer<Report>()); }
 
 thread_fn database(box: http::Box, jobs: plod::Jobs<DbJob>) {
     var c = db::open(DELAY_MS);
@@ -151,7 +151,7 @@ thread_fn reports(box: http::Box, jobs: plod::Jobs<ReportJob>) {
             if r.left > 0 {
                 r.left--;
                 if r.left == 0 {
-                    let ts = db::fetch_all<db::Task>(c, "SELECT * FROM tasks WHERE project = $1 ORDER BY id", [r.project]);
+                    let ts = c.fetch_all<db::Task>("SELECT * FROM tasks WHERE project = $1 ORDER BY id", [r.project]);
                     r.tasks = ts.len;
                 }
                 break;

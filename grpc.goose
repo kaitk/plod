@@ -5,12 +5,12 @@
 // The messages are bytes, which plod.protobuf reads and writes. A program
 // imports it as its own module, `import plod.grpc;`.
 //
-//   plod::post(cx, "/benchmark.BenchmarkService/GetSum") {
-//       let m = plod::grpc_message(cx, plod::body(cx));
+//   cx.post("/benchmark.BenchmarkService/GetSum") {
+//       let m = cx.grpc_message(plod::body(cx));
 //       ...
-//       plod::grpc_reply(cx) { out => plod::pb_put_int32(out, 1, sum); };
+//       cx.grpc_reply() { out => plod::pb_put_int32(out, 1, sum); };
 //   };
-//   plod::grpc_unimplemented(cx);
+//   cx.grpc_unimplemented();
 namespace plod;
 
 import std;
@@ -76,7 +76,7 @@ fn grpc_message(cx, body: const u8[:]) -> const u8[:] {
 // Answers the call with its one message, which F(out) appends to out, and
 // grpc-status 0 in the trailers.
 //
-//   plod::grpc_reply(cx) { out => plod::pb_put_int32(out, 1, sum); };
+//   cx.grpc_reply() { out => plod::pb_put_int32(out, 1, sum); };
 inline fn grpc_reply<F>(cx) {
     var m: u8[>..] = [0, 0, 0, 0, 0];
     F(&m);

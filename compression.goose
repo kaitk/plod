@@ -28,7 +28,7 @@ import http.compression;
 // compressed as it's sent (begin_coded); plod::file's and other responses in
 // pieces go as F wrote them. Inside plod::routes, F runs in plod::scoped.
 //
-//   plod::compressed(cx) { cx => plod::routes(cx) { cx => ... }; };
+//   cx.compressed() { cx => cx.routes() { cx => ... }; };
 inline fn compressed<S, A, R, F>(cx: Cx<S, A, R>&, c: http::Compression = http::Compression { .. }) {
     guard !finished(cx) else { return; }
     var buf: u8[>..] = [];

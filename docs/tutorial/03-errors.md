@@ -6,16 +6,16 @@ of these calls:
 
 | Call | Answers |
 |---|---|
-| `plod::json(cx, status, v)` | `v` as JSON, written by `v`'s `format` overload |
-| `plod::json_bytes(cx, status, body)` | JSON the program wrote itself |
-| `plod::text(cx, status, s)` | `s` as `text/plain; charset=utf-8` |
-| `plod::empty(cx, status)` | no body; 204 and 304 have no `Content-Length`, other statuses have `Content-Length: 0` |
-| `plod::bytes(cx, status, content_type, body)` | `body` as it is, under `content_type`, such as a page |
-| `plod::fail(cx, status, code)` | `{"error": code}`, from anywhere inside a route |
+| `cx.json(status, v)` | `v` as JSON, written by `v`'s `format` overload |
+| `cx.json_bytes(status, body)` | JSON the program wrote itself |
+| `cx.text(status, s)` | `s` as `text/plain; charset=utf-8` |
+| `cx.empty(status)` | no body; 204 and 304 have no `Content-Length`, other statuses have `Content-Length: 0` |
+| `cx.bytes(status, content_type, body)` | `body` as it is, under `content_type`, such as a page |
+| `cx.fail(status, code)` | `{"error": code}`, from anywhere inside a route |
 
 Each answer but `fail` also takes a block, which adds fields of the route's own with
 `plod::field`, such as a `Location`:
-`plod::json(cx, 201, p) { plod::field(cx, "Location", str("/projects/", p.id)); };`.
+`cx.json(201, p) { cx.field("Location", str("/projects/", p.id)); };`.
 
 ## A value as JSON
 
@@ -68,7 +68,7 @@ fn find_project(cx, id: i64) -> const Project& {
     for &p in PROJECTS {
         if p.id == id { return p; }
     }
-    plod::fail(cx, 404, "project_not_found");
+    cx.fail(404, "project_not_found");
 }
 ```
 

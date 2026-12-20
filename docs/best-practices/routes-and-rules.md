@@ -30,13 +30,13 @@ answers with the result or error. From
 ```rust
 fn create(cx) {
     // 400 invalid_parameter for a request without a name: the rule never runs.
-    let name = plod::form_req(cx, "name");
+    let name = cx.form_req("name");
     let project, err = new_project(CreateInput { name: name }, cx.app.projects.len + 1);
     // The rule's refusal, such as 422 project_name_required, ends the route.
     check(err, cx);
     // In place of a job on a lane, as the program has no database.
     cx.app.projects.push(project);
-    plod::json(cx, 201, project);
+    cx.json(201, project);
 }
 ```
 
@@ -51,19 +51,19 @@ From [`routes-and-rules/projects/routes.goose`](routes-and-rules/projects/routes
 
 ```rust
 fn routes(cx) {
-    plod::post(cx, "") { create(cx); };
-    plod::post(cx, "/:id/archive") { archive(cx); };
+    cx.post("") { create(cx); };
+    cx.post("/:id/archive") { archive(cx); };
 }
 ```
 
 ```rust
 fn archive(cx) {
-    let id = plod::param_int(cx, "id");
+    let id = cx.param_int("id");
     guard id >= 1 && id <= cx.app.projects.len else { check(Error.NotFound, cx); }
     let project, err = archived(cx.app.projects[id - 1]);
     check(err, cx);
     cx.app.projects[id - 1] = project;
-    plod::json(cx, 200, project);
+    cx.json(200, project);
 }
 ```
 

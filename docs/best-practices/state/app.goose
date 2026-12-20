@@ -26,14 +26,14 @@ let HOLIDAYS = [
 struct App { lookups: i64 }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::get(cx, "/holidays") {
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.get("/holidays") {
             // This worker's own count: each worker keeps one.
             cx.app.lookups++;
             // The global, compiled into the program, which every worker reads.
-            plod::json(cx, 200, HOLIDAYS);
+            cx.json(200, HOLIDAYS);
         };
-        plod::get(cx, "/lookups") { plod::text(cx, 200, str(cx.app.lookups)); };
+        cx.get("/lookups") { cx.text(200, str(cx.app.lookups)); };
     };
 }

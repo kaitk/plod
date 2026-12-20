@@ -28,7 +28,7 @@ and by scenario.
 ## The use cases, played
 
 A lane's job is a `run` case function that takes the job, the lane's state, and `a`,
-where its reply goes. `plod::play(lane, job) { u, a => run(u, c, a); }` runs a job as
+where its reply goes. `lane.play(job) { u, a => run(u, c, a); }` runs a job as
 the lane's thread runs it, with no thread or mail, and returns what it replied: an
 answer, or the refusal a `plod::fail` sends. The test plays it on a connection of its
 own, from the [`db`](db/db.goose) package with no delay per statement. From
@@ -36,9 +36,9 @@ own, from the [`db`](db/db.goose) package with no delay per statement. From
 which [Work that waits](11-waiting.md#one-job-per-route) shows:
 
 ```rust
-    expect(plod::play(app.db, DbJob.Assign { project: 1, task: 4, user: 3, assignee: 2 }) { u, a => run(u, c, a); },
+    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 3, assignee: 2 }) { u, a => run(u, c, a); },
            "403 not_a_member");
-    expect(plod::play(app.db, DbJob.Assign { project: 1, task: 4, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
+    expect(app.db.play(DbJob.Assign { project: 1, task: 4, user: 1, assignee: 3 }) { u, a => run(u, c, a); },
            "409 assignee_not_a_member");
     assert(assignee(c, 4) == 0);
 ```
@@ -114,15 +114,15 @@ database. `serve_one` takes the wakes in order, one for each `plod::ask` the rou
 makes, so a route that waits on two lanes in turn gets two:
 
 ```rust
-    let done = plod::play(app.db, DbJob.Assign { project: 1, task: 5, user: 1, assignee: 2 }) { u, a =>
-        plod::reply_value(a, Assigned { task: 5, assignee: 2 });
+    let done = app.db.play(DbJob.Assign { project: 1, task: 5, user: 1, assignee: 2 }) { u, a =>
+        a.reply_value(Assigned { task: 5, assignee: 2 });
     };
-    expect(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [plod::wake(done)]),
+    expect(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [done.wake()]),
            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 23\r\n\r\n{\"task\":5,\"assignee\":2}");
-    let missing = plod::play(app.db, DbJob.Assign { project: 1, task: 9, user: 1, assignee: 2 }) { u, a =>
-        plod::fail(a, 404, "task_not_found");
+    let missing = app.db.play(DbJob.Assign { project: 1, task: 9, user: 1, assignee: 2 }) { u, a =>
+        a.fail(404, "task_not_found");
     };
-    expect(body_of(answer(put("/v1/projects/1/tasks/9/assignee?user=2", user1), [plod::wake(missing)])),
+    expect(body_of(answer(put("/v1/projects/1/tasks/9/assignee?user=2", user1), [missing.wake()])),
            "{\"error\":\"task_not_found\"}");
     assert(http::mail_take(box) { key, tag, bytes => } == 2);
     expect(body_of(answer(put("/v1/projects/1/tasks/5/assignee?user=2", user1), [plod::Wake { timeout: true }])),

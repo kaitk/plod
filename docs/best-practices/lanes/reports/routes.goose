@@ -11,15 +11,15 @@ import reports.structs;
 import reports.rules;
 
 fn routes(cx) {
-    plod::get(cx, "/projects/:id") { project(cx); };
+    cx.get("/projects/:id") { project(cx); };
 }
 
 // A project's totals. On the worker: ask the reports lane. ms makes the job
 // take that much longer, as a long period would.
 fn project(cx) {
-    let ms, has_ms = plod::query_int(cx, "ms");
+    let ms, has_ms = cx.query_int("ms");
     // Returns at once; at the reply, the worker calls resume(u: Reports.ReportTotals, cx).
-    plod::ask(cx, cx.app.reports, Reports.ReportTotals { project: plod::param_int(cx, "id"), ms: if has_ms { ms } else { 0 } });
+    cx.ask(cx.app.reports, Reports.ReportTotals { project: cx.param_int("id"), ms: if has_ms { ms } else { 0 } });
 }
 
 // The rows a reader's query of the entries table returns, in place of a
@@ -33,10 +33,10 @@ let ENTRIES = [
 // On the reports lane: the query, then the rule that sums. A report whose
 // client has gone isn't run.
 fn ::run(u: Reports.ReportTotals, r: Reader&, a) {
-    guard plod::still_wanted(a) else { return; }
+    guard a.still_wanted() else { return; }
     if u.ms > 0 { sleep_ms(u.ms); }
-    plod::reply_value(a, reports::totals(r.entries, u.project));
+    a.reply_value(reports::totals(r.entries, u.project));
 }
 
 // On the worker: the answer.
-fn ::resume(u: Reports.ReportTotals, cx) { plod::json(cx, 200, plod::answer<reports::Totals>(cx)); }
+fn ::resume(u: Reports.ReportTotals, cx) { cx.json(200, cx.answer<reports::Totals>()); }

@@ -19,18 +19,18 @@ enum Use { None, Echo }
 struct St { use: Use = Use.None, ws: http::WebSocket = http::WebSocket { .. } }
 
 fn handle(cx) {
-    plod::routes(cx) { cx =>
-        plod::get(cx, "/health") { plod::text(cx, 200, "ok"); };
-        plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Echo); };
+    cx.routes() { cx =>
+        cx.get("/health") { cx.text(200, "ok"); };
+        cx.get("/ws") { cx.ws_upgrade(cx.state.ws, Use.Echo); };
     };
 }
 
-fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
 // Each message back as it came; CLOSED goes to ws_read too, which gives the
 // gather pool the WebSocket's bytes back.
 fn resume(u: Use.Echo, cx) {
-    plod::ws_read(cx, cx.state.ws) { op, data => http::ws_send(cx.out, op, data); };
+    cx.ws_read(cx.state.ws) { op, data => http::ws_send(cx.out, op, data); };
 }
 
 thread_fn worker(cfg: http::Config) {

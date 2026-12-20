@@ -12,7 +12,7 @@ A larger body is gathered when the route asks for it: [Large bodies](10-large-bo
 
 ## A reader written by hand
 
-`plod::take<T>(cx)` is Plod's type-based extractor, like Actix's
+`cx.take<T>()` is Plod's type-based extractor, like Actix's
 `web::Json<T>`. It calls the `plod::from_request(cx, v: const T?)` overload that you or
 the generator declare for `T`. `v` is always null; only its type matters.
 
@@ -41,15 +41,15 @@ fn read_create(r: json::Reader&, scratch: u8[>..]&) -> ProjectCreate {
 }
 
 fn plod::from_request(cx, v: const ProjectCreate?) -> ProjectCreate {
-    plod::json_body(cx) { r, scratch => read_create(r, scratch) }
+    cx.json_body() { r, scratch => read_create(r, scratch) }
 }
 ```
 
 ```rust
-        plod::post(cx, "/projects") {
-            let body = plod::take<ProjectCreate>(cx);
+        cx.post("/projects") {
+            let body = cx.take<ProjectCreate>();
             let p .= cx.app.projects.push(Project { id: cx.app.projects.len + 1, name: body.name });
-            plod::json(cx, 201, p);
+            cx.json(201, p);
         };
 ```
 
@@ -113,12 +113,12 @@ struct Project {
 Hand-written routes can use the generated types directly:
 
 ```rust
-        plod::post(cx, "/projects") {
-            let body = plod::take<api::ProjectCreate>(cx);
+        cx.post("/projects") {
+            let body = cx.take<api::ProjectCreate>();
             let p .= cx.app.projects.push(api::Project {
                 id: cx.app.projects.len + 1, name: body.name, has_color: body.has_color, color: body.color,
             });
-            plod::json(cx, 201, p);
+            cx.json(201, p);
         };
 ```
 

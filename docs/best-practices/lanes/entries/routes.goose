@@ -11,17 +11,17 @@ import entries.errors;
 import entries.rules;
 
 fn routes(cx) {
-    plod::post(cx, "") { create(cx); };
+    cx.post("") { create(cx); };
 }
 
 // Creating an entry. On the worker: read the form, and ask the writer lane.
 fn create(cx) {
-    let project = plod::form_int_req(cx, "project");
-    let started = plod::form_int_req(cx, "started");
-    let stopped = plod::form_int_req(cx, "stopped");
+    let project = cx.form_int_req("project");
+    let started = cx.form_int_req("started");
+    let stopped = cx.form_int_req("stopped");
     let input = CreateInput { project: project, started: started, stopped: stopped };
     // Returns at once; at the reply, the worker calls resume(u: Writes.EntryCreate, cx).
-    plod::ask(cx, cx.app.writer, Writes.EntryCreate { input: input });
+    cx.ask(cx.app.writer, Writes.EntryCreate { input: input });
 }
 
 // On the writer lane: the rule decides, at the time the job runs, and a
@@ -32,8 +32,8 @@ fn ::run(u: Writes.EntryCreate, w: Writer&, a) {
     let e, err = entries::new_entry(u.input, w.entries.len + 1, time() as i64);
     entries::check(err, a);
     w.entries.push(e);
-    plod::reply_value(a, e);
+    a.reply_value(e);
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.EntryCreate, cx) { plod::json(cx, 201, plod::answer<entries::Entry>(cx)); }
+fn ::resume(u: Writes.EntryCreate, cx) { cx.json(201, cx.answer<entries::Entry>()); }
