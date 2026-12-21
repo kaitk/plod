@@ -11,10 +11,10 @@ import common;
 fn later_routes(cx, what: const u8[:], which: const u8[:], to: const Lane&) {
     plod::routes(cx) { cx =>
         fn inner() {
-            plod::get(cx, "/report") { plod::ask(cx, to, Reports.Report); };
+            plod::get(cx, "/report") { plod::ask(cx, to, Reports.Report, Use.Report); };
             plod::post(cx, "/report") {
                 plod::body(cx);
-                plod::ask(cx, to, Reports.Report);
+                plod::ask(cx, to, Reports.Report, Use.Report);
             };
         }
         if which == "cors" {
@@ -36,7 +36,7 @@ fn answered_later(text: const u8[:], which: const u8[:], timeout: bool = false,
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
     // A lane of the test's own box, and no thread: the test takes the job.
-    let to = plod::lane_of<Reports>(box, Use.Report);
+    let to = plod::lane_of<Reports>(box);
     let reply = reported(to);
     let req, status = http::parse(text);
     if status != 200 { print("parse: ", status, "\n", text); assert(false); }

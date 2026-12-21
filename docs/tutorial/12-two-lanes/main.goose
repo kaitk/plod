@@ -21,12 +21,17 @@ enum DbJob {
 }
 enum MailJob { Invite { project: i64, user: i64 } }
 
-// What a route waits on: one lane or the other.
-enum Use { None, Db, Mail }
+// What a route waits on: the reply to each job, with what its resume reads.
+enum Use {
+    None,
+    Tasks,
+    AddMember { project: i64, user: i64 },
+    Invite { project: i64, user: i64 },
+}
 
 struct St { use: Use = Use.None }
 
-struct App { db: plod::Lane<DbJob, Use>, mailer: plod::Lane<MailJob, Use> }
+struct App { db: plod::Lane<DbJob>, mailer: plod::Lane<MailJob> }
 
 struct Invited { project: i64, user: i64, mail: i64 }
 
@@ -36,18 +41,18 @@ fn handle(cx) {
     cx.routes() { cx =>
         cx.get("/health") { cx.text(200, "ok"); };
         cx.get("/v1/projects/:id/tasks") {
-            cx.ask(cx.app.db, DbJob.Tasks { project: cx.param_int("id") });
+            cx.ask(cx.app.db, DbJob.Tasks { project: cx.param_int("id") }, Use.Tasks);
         };
         cx.post("/v1/projects/:id/members") {
+            let project = cx.param_int("id");
             let user = cx.query_int_req("user");
-            cx.ask(cx.app.db, DbJob.AddMember { project: cx.param_int("id"), user: user });
+            cx.ask(cx.app.db, DbJob.AddMember { project: project, user: user },
+                   Use.AddMember { project: project, user: user });
         };
     };
 }
 
 fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
-fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
-fn resume(u: Use.Mail, cx) { resume(cx.job<MailJob>(), cx); }
 
 // On the database lane: the project's tasks as a JSON array, in pieces of
 // the worker's message size, 64 bytes here.
@@ -66,7 +71,7 @@ fn run(u: DbJob.Tasks, c: db::Conn&, a) {
 }
 
 // Called at the first piece, which starts a chunked response; the rest go on as chunks.
-fn resume(u: DbJob.Tasks, cx) { cx.relay(200, "application/json"); }
+fn resume(u: Use.Tasks, cx) { cx.relay(200, "application/json"); }
 
 fn run(u: DbJob.AddMember, c: db::Conn&, a) {
     c.begin();
@@ -76,14 +81,15 @@ fn run(u: DbJob.AddMember, c: db::Conn&, a) {
     guard !member else { c.rollback(); a.fail(409, "already_a_member"); }
     c.execute("INSERT INTO members (project, user) VALUES ($1, $2)", [u.project, u.user]);
     c.commit();
-    // The job alone: the resume needs nothing more.
+    // An empty reply: the resume needs nothing more.
     plod::reply(a, "");
 }
 
 // The database added the member: ask the mailer next, and wait again. The
-// job came back with the reply, so its project and user are at hand.
-fn resume(u: DbJob.AddMember, cx) {
-    cx.ask(cx.app.mailer, MailJob.Invite { project: u.project, user: u.user });
+// variant the route asked with holds the project and the user.
+fn resume(u: Use.AddMember, cx) {
+    cx.ask(cx.app.mailer, MailJob.Invite { project: u.project, user: u.user },
+           Use.Invite { project: u.project, user: u.user });
 }
 
 // On the mailer: it numbers each invitation it sends.
@@ -93,7 +99,7 @@ fn run(u: MailJob.Invite, sent: i64&, a) {
     a.reply_value(sent);
 }
 
-fn resume(u: MailJob.Invite, cx) {
+fn resume(u: Use.Invite, cx) {
     cx.json(201, Invited { project: u.project, user: u.user, mail: cx.answer<i64>() });
 }
 
@@ -114,8 +120,8 @@ thread_fn worker(cfg: http::Config, lanes: App) {
 
 fn main() {
     let app = App {
-        db:     plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, database),
-        mailer: plod::lane_open<MailJob>(http::LaneConfig { .. }, Use.Mail, mailer),
+        db:     plod::lane_open<DbJob>(http::LaneConfig { .. }, database),
+        mailer: plod::lane_open<MailJob>(http::LaneConfig { .. }, mailer),
     };
     defer plod::lane_stop(app.db);
     defer plod::lane_stop(app.mailer);

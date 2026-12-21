@@ -13,12 +13,12 @@ enum Use { None, Count, Paused }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Jobs, Use> }
+struct App { to: plod::Lane<Jobs> }
 
 fn handle(cx) {
     plod::cors(cx, plod::Cors { origins: "https://app.example", .. }) {
         plod::routes(cx) { cx =>
-            plod::get(cx, "/ask") { plod::ask(cx, cx.app.to, Jobs.Count { n: 1 }); };
+            plod::get(cx, "/ask") { plod::ask(cx, cx.app.to, Jobs.Count { n: 1 }, Use.Count); };
             plod::get(cx, "/pause") { plod::pause(cx, 10, Use.Paused); };
         };
     };
@@ -26,15 +26,14 @@ fn handle(cx) {
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 fn resume(u: Use.Paused, cx) { plod::text(cx, 200, "paused"); }
-fn resume(u: Use.Count, cx) { resume(plod::job<Jobs>(cx), cx); }
-fn resume(u: Jobs.Count, cx) { plod::text(cx, 200, str(plod::answer<i64>(cx))); }
+fn resume(u: Use.Count, cx) { plod::text(cx, 200, str(plod::answer<i64>(cx))); }
 
 fn run(u: Jobs.Count, a) { plod::reply_value(a, u.n); }
 
 fn main() {
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Jobs>(box, Use.Count) };
+    var app = App { to: plod::lane_of<Jobs>(box) };
     // Room for two replies and what cors keeps beside them.
     http::gather_budget(2 * plod::REPLY_LIMIT + 1024);
     fn held(what: const u8[:]) {

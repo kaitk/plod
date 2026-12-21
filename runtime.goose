@@ -255,7 +255,7 @@ fn serve_epoll<A, S, H>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
 
 // serve for a program whose routes wait (waiting.goose): H(cx) handles a
 // request, and R(cx.state.use, cx) a later call of one that asked another
-// thread, as plod::on_reply gives it. The state's use field is the mark
+// thread, as plod::on_reply gives it. The state's use field is the variant
 // plod::ask set.
 //
 //   http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
@@ -970,8 +970,7 @@ inline fn once<S, A, R, F>(cx: Cx<S, A, R>&) {
 // WWW-Authenticate field, and retry asks for a Retry-After. Its text is
 // owned: a long-distance return can't carry a slice of the request
 // (docs/goose-findings.md).
-// note goes to stderr only, with a 500's line (log_500), never to the client.
-struct Failure { status: i32, at: i64, code: u8[], detail: u8[], challenge: u8[], retry: bool = false, note: u8[] = "" }
+struct Failure { status: i32, at: i64, code: u8[], detail: u8[], challenge: u8[], retry: bool = false }
 
 // An empty array when F returned, and the failure when it called fail.
 inline fn attempt<F>() -> Failure[] {
@@ -1000,7 +999,7 @@ inline fn routed<F>(cx) {
     let mark = cx.out.buf.len;
     let failed = attempt(F);
     for f in failed {
-        if f.status == 500 { log_500(cx.req, f.code, f.note); }
+        if f.status == 500 { log_500(cx.req, f.code); }
         // Status 0 leaves as the route stands: plod::body leaving to gather
         // the body, unanswered, or a call that answered first (plod.grpc).
         if f.status == 0 {
@@ -1021,9 +1020,9 @@ var logged_500s: i64 = 0;
 
 // Says on stderr that a route failed with 500 and code, with the request's
 // method and path, its query left out, or "a later call" after the request's
-// first, whose head has gone, and note if any: at most LOGGED_500S a second
-// on each worker, the last saying so.
-fn log_500(req: const http::Request&, code: const u8[:], note: const u8[:] = "") {
+// first, whose head has gone: at most LOGGED_500S a second on each worker,
+// the last saying so.
+fn log_500(req: const http::Request&, code: const u8[:]) {
     let second = clock_ns() / 1000000000;
     if second != log_second {
         log_second = second;
@@ -1032,11 +1031,10 @@ fn log_500(req: const http::Request&, code: const u8[:], note: const u8[:] = "")
     guard logged_500s < LOGGED_500S else { return; }
     logged_500s++;
     let last = if logged_500s == LOGGED_500S { "; no more this second" } else { "" };
-    let noted = if note.len > 0 { str(": ", note) } else { str("") };
     if req.method.len > 0 {
-        write_line(str("plod: 500 ", code, " at ", req.method, " ", http::path_of(req.target), noted, last));
+        write_line(str("plod: 500 ", code, " at ", req.method, " ", http::path_of(req.target), last));
     } else {
-        write_line(str("plod: 500 ", code, " at a later call", noted, last));
+        write_line(str("plod: 500 ", code, " at a later call", last));
     }
 }
 
@@ -1061,12 +1059,6 @@ fn write_line(s: const u8[:]) {
 // Every caller runs inside plod::route, or the program doesn't compile.
 fn fail(cx, status: i32, code: const u8[:]) {
     return [Failure { status: status, at: -1, code: str(code), detail: "", challenge: "" }] from attempt;
-}
-
-// As fail with 500, and note for the stderr line only, for the operator: a
-// setting to change, say.
-fn fail_noted(cx, code: const u8[:], note: const u8[:]) {
-    return [Failure { status: 500, at: -1, code: str(code), detail: "", challenge: "", note: str(note) }] from attempt;
 }
 
 // Leaves the enclosing route with 503 unavailable and Retry-After, for load:

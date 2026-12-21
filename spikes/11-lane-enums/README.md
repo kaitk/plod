@@ -112,6 +112,13 @@ reply carries back at each wake, then the request state once the route has answe
 
 `expected.txt` has the whole output, the same responses as spike 10's.
 
+Since 2026-12-21, the package's `plod::ask` takes the variant of `Use` whose `resume`
+gets the reply, and the lane replies its answer alone, with no job carried back and no
+mark per lane ([decisions](../../docs/decisions.md#one-enum-of-jobs-per-lane)). The
+programs here use that, so `expected.txt` shows the ask's variant at each wake, where
+the output above shows the mark and the job. The verdict and the code on this page are
+as the spike found them.
+
 ## A lane typed by its enum
 
 `plod::Lane<U, M>` holds goose-http's `http::Lane` and the lane's mark, a variant of

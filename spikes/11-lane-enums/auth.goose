@@ -29,7 +29,7 @@ fn sign_in(cx) {
     plod::require(cx, "email", has_email);
     let password, has_password = plod::query(cx, "password");
     plod::require(cx, "password", has_password);
-    plod::ask(cx, cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
+    plod::ask(cx, cx.app.hasher, Hashes.AuthPassword { email: email, password: password }, Use.AuthPassword);
 }
 
 // On the hasher lane: a wrong password is a 401 from here.
@@ -40,8 +40,8 @@ fn ::run(u: Hashes.AuthPassword, h: Hasher&, a) {
 }
 
 // On the worker: the second wait, on the writer.
-fn ::resume(u: Hashes.AuthPassword, cx) {
-    plod::ask(cx, cx.app.writer, Writes.AuthSession { user: plod::answer<i64>(cx) });
+fn ::resume(u: Use.AuthPassword, cx) {
+    plod::ask(cx, cx.app.writer, Writes.AuthSession { user: plod::answer<i64>(cx) }, Use.AuthSession);
 }
 
 fn ::run(u: Writes.AuthSession, w: Writer&, a) {
@@ -50,7 +50,7 @@ fn ::run(u: Writes.AuthSession, w: Writer&, a) {
     plod::reply_value(a, s);
 }
 
-fn ::resume(u: Writes.AuthSession, cx) { plod::json(cx, 201, plod::answer<auth::Session>(cx)); }
+fn ::resume(u: Use.AuthSession, cx) { plod::json(cx, 201, plod::answer<auth::Session>(cx)); }
 
 // password hashed with salt, standing in for a password hash.
 fn hashed(password: const u8[:], salt: u64) -> u64 {

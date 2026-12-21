@@ -56,12 +56,11 @@ thread_fn worker(cfg: http::Config, app: App) {
 fn main() {
     // Each lane_open spawns its lane's threads: one writer, the database's
     // only one; one reader for reports; and two hashers, so that one sign-in
-    // doesn't wait behind another's hash. Each names its jobs' enum and the
-    // mark a route waiting on it holds.
+    // doesn't wait behind another's hash. Each names its jobs' enum.
     let app = App {
-        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, Use.Write, writer),
-        reports: plod::lane_open<Reports>(http::LaneConfig { slots: REPORTS_SLOTS, .. }, Use.Report, reports),
-        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, Use.Hash, hasher),
+        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, writer),
+        reports: plod::lane_open<Reports>(http::LaneConfig { slots: REPORTS_SLOTS, .. }, reports),
+        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, hasher),
     };
     // A flag in each box, not a message: a full box can't refuse it. Each
     // lane_stop waits for its lane's threads, once main returns.

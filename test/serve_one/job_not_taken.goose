@@ -11,11 +11,11 @@ enum Use { None, Write, Read }
 
 struct St { use: Use = Use.None }
 
-struct App { writer: plod::Lane<Writes, Use>, reader: plod::Lane<Reads, Use> }
+struct App { writer: plod::Lane<Writes>, reader: plod::Lane<Reads> }
 
 fn handle(cx) {
     cx.routes() { cx =>
-        cx.get("/") { cx.ask(cx.app.reader, Reads.Read); };
+        cx.get("/") { cx.ask(cx.app.reader, Reads.Read, Use.Read); };
     };
 }
 
@@ -30,7 +30,7 @@ fn main() {
     http::exit_on_error(e);
     let read_box, e2 = http::mail_open(2, 256);
     http::exit_on_error(e2);
-    var app = App { writer: plod::lane_of<Writes>(box, Use.Write), reader: plod::lane_of<Reads>(read_box, Use.Read) };
+    var app = App { writer: plod::lane_of<Writes>(box), reader: plod::lane_of<Reads>(read_box) };
     let out = plod::serve_one(plod::request("GET", "/"), app, St { .. }, handle, resume) { p =>
         app.writer.play_sent(p) { u, a => run(u, a); };
     };

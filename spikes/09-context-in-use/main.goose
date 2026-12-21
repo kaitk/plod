@@ -67,15 +67,13 @@ fn rename(cx: Cx&) {
 
 fn report(cx) {
     let p = app::visible(cx);
-    plod::ask(cx, cx.app.db, app::DbJob.Report { id: p.id });
+    plod::ask(cx, cx.app.db, app::DbJob.Report { id: p.id }, app::Use.Report { id: p.id });
 }
 
 fn resume(u: app::Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
-fn resume(u: app::Use.Db, cx) { resume(plod::job<app::DbJob>(cx), cx); }
-
-// The reply carries the job back, and the job its project.
-fn resume(u: app::DbJob.Report, cx) {
+// The ask's variant holds its project.
+fn resume(u: app::Use.Report, cx) {
     plod::text(cx, 200, str(cx.app.projects[u.id - 1].name, " has ", plod::answer<i64>(cx), " tasks"));
 }
 
@@ -135,7 +133,7 @@ fn main() {
     live.push(true);
     live.push(true);
     var a = app::App { projects: projects, live: live,
-                       db: plod::lane_open<app::DbJob>(http::LaneConfig { slots: 16, .. }, app::Use.Db, database) };
+                       db: plod::lane_open<app::DbJob>(http::LaneConfig { slots: 16, .. }, database) };
     var key: u64 = 0;
     fn served(label: const u8[:], text: const u8[:]) {
         key++;

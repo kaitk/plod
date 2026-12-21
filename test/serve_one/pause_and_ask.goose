@@ -10,12 +10,12 @@ import expect from "../";
 
 enum Feeds { Next { n: i64 } }
 
-// Ticks is the response's, Echo the upgrade's, and Feed the lane's mark.
-enum Use { None, Ticks, Echo, Feed }
+// Ticks is the response's, Echo the upgrade's, and Next the ask's.
+enum Use { None, Ticks, Echo, Next { n: i64 } }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Feeds, Use> }
+struct App { to: plod::Lane<Feeds> }
 
 // A value wider than a piece.
 struct Row { n: i64, digits: u8[..40] }
@@ -27,7 +27,7 @@ fn handle(cx) {
         // An ask, then a pause, which would replace its wait.
         plod::route(cx) {
             plod::begin(cx, 200, "text/plain", -1, Use.Ticks);
-            plod::ask(cx, cx.app.to, Feeds.Next { n: 9 });
+            plod::ask(cx, cx.app.to, Feeds.Next { n: 9 }, Use.Next { n: 9 });
             let failed = plod::attempt() { plod::pause(cx, 10); };
             for f in failed { plod::send(cx, str(f.code, "\n")); }
         };
@@ -35,7 +35,7 @@ fn handle(cx) {
         // An ask, then an after_pass, which would replace its wait too.
         plod::route(cx) {
             plod::begin(cx, 200, "text/plain", -1, Use.Ticks);
-            plod::ask(cx, cx.app.to, Feeds.Next { n: 9 });
+            plod::ask(cx, cx.app.to, Feeds.Next { n: 9 }, Use.Next { n: 9 });
             let failed = plod::attempt() { plod::after_pass(cx, Use.Ticks); };
             for f in failed { plod::send(cx, str(f.code, "\n")); }
         };
@@ -46,7 +46,7 @@ fn handle(cx) {
         };
     } else {
         plod::upgrade(cx, "echo", Use.Echo);
-        plod::ask(cx, cx.app.to, Feeds.Next { n: 9 });
+        plod::ask(cx, cx.app.to, Feeds.Next { n: 9 }, Use.Next { n: 9 });
     }
 }
 
@@ -54,23 +54,20 @@ fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
 // At each TIMEOUT of the pause, the next row from the lane.
 fn resume(u: Use.Ticks, cx) {
-    if cx.kind == http::TIMEOUT { plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }); }
+    if cx.kind == http::TIMEOUT { plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }, Use.Next { n: 1 }); }
 }
 
 fn resume(u: Use.Echo, cx) {}
 
-// The reply, or on the upgraded connection, bytes that come meanwhile.
-fn resume(u: Use.Feed, cx) {
-    if cx.kind == http::REPLY {
-        resume(plod::job<Feeds>(cx), cx);
-    } else if cx.kind == http::BODY {
+// The reply, or on the upgraded connection, bytes that come meanwhile. The
+// reply's row is sent, and the route pauses again, or ends after the second;
+// on the upgraded connection, whose job is 9, sends it and ends.
+fn resume(u: Use.Next, cx) {
+    if cx.kind == http::BODY {
         plod::send(cx, str("[", cx.body, "]"));
+        return;
     }
-}
-
-// Sends the row, and pauses again, or ends after the second; on the upgraded
-// connection, whose job is 9, sends it and ends.
-fn resume(u: Feeds.Next, cx) {
+    guard cx.kind == http::REPLY else { return; }
     let r = plod::answer<Row>(cx);
     plod::send(cx, str(r.n, " ", r.digits, "\n"));
     if u.n == 9 || r.n == 2 {
@@ -111,7 +108,7 @@ fn in_use() -> i64 { http::gather_promised }
 fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Feeds>(box, Use.Feed) };
+    var app = App { to: plod::lane_of<Feeds>(box) };
     let one = plod::play(app.to, Feeds.Next { n: 1 }) { u, a => run(u, a); };
     let two = plod::play(app.to, Feeds.Next { n: 1 }) { u, a => run_as(2, a); };
     let nine = plod::play(app.to, Feeds.Next { n: 9 }) { u, a => run(u, a); };

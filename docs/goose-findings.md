@@ -414,7 +414,7 @@ Plod meets it when a route sends a job to the wrong lane (spike 11): the error
 names the job but not the lane's enum it should be a variant of.
 
 Workaround: read the lane's type at the call: `cx.app.writer` is a
-`plod::Lane<Writes, Use>`.
+`plod::Lane<Writes>`.
 
 ### A function can't return a valueless call
 

@@ -19,7 +19,7 @@ fn main() {
     var projects: api::Project[>..] = [];
     var live:     bool[>..]         = [];
     var a = app::App { projects: projects, live: live,
-                       db: plod::Lane<app::DbJob, app::Use> { lane: http::Lane { .. }, mark: app::Use.Db } };
+                       db: plod::Lane<app::DbJob> { lane: http::Lane { .. } } };
     plod::serve(http::Config { .. }, a, app::St { .. }) { cx =>
         if plod::resumed(cx) { plod::route(cx) { resume(cx); }; }
         else if cx.req.method == "TRACE" { outside(cx); }

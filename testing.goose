@@ -83,7 +83,7 @@ struct SentJob { to: http::MailAddress, ran: bool = false, played: Played = Play
 // Runs the job p through F(u, a), as play runs one, if the route sent it to
 // lane, a plod::lane_of, and keeps its reply in p. Takes everything lane's
 // box holds: the jobs of other requests are dropped without running.
-fn play_sent<U, M, F>(lane: const Lane<U, M>&, p: SentJob&) {
+fn play_sent<U, F>(lane: const Lane<U>&, p: SentJob&) {
     for box in lane.lane.boxes {
         http::mail_take(box) { key, tag, bytes =>
             var asked = default<Ask<U>>();
@@ -131,7 +131,7 @@ struct Played { tag: i32 = 0, data: u8[>..] = [] }
 //
 //   let p = app.writer.play(Writes.EntryCreate { .. }) { u, a => run(u, w, a); };
 //   plod::serve_one(text, app, St { .. }, [p.wake()]) { cx => ... };
-fn play<U, M, F>(lane: const Lane<U, M>&, job: U) -> Played {
+fn play<U, F>(lane: const Lane<U>&, job: U) -> Played {
     var p = Played { .. };
     var a = Asked<U> { job: job, played: p };
     run_job(&a) { u, a => F(u, a); };
@@ -152,9 +152,8 @@ fn refusal(p: const Played&) -> i32, const u8[:] {
 // called again with each, as serve calls it with a reply that comes, in
 // pieces of cfg.mail_size bytes, a reply_value's collected whole within the
 // most its plod::ask promised from the gather budget, a refusal in one,
-// its code cut to fit as a lane cuts it, or with the timeout. plod::ask
-// checks its job against cfg.mail_size. A piece that comes
-// once the route no longer waits is dropped, as serve drops it. A wait with
+// its code cut to fit as a lane cuts it, or with the timeout. A piece that
+// comes once the route no longer waits is dropped, as serve drops it. A wait with
 // no wake left ends the exchange with what the route wrote so far, or 500
 // if nothing; one with a response open, or one the route owns
 // (plod::own_waits), is a client that goes, and H gets http::CLOSED.

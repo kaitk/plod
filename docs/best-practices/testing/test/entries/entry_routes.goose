@@ -14,7 +14,7 @@ fn main() {
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
     var projects: projects::Project[>..] = [];
-    var a = App { projects: projects, writer: plod::lane_of<Writes>(box, Use.Write) };
+    var a = App { projects: projects, writer: plod::lane_of<Writes>(box) };
     // What the writer's thread owns, here the test's own.
     var all: entries::Entry[>..] = [];
     let members = [entries::Member { project: 1, user: 1 }];

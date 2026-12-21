@@ -9,14 +9,14 @@ import expect from "../";
 
 enum Feeds { Next }
 
-enum Use { None, Stream, Feed }
+enum Use { None, Stream, Next }
 
 // late is read at the request: a later call has no head.
 struct St { use: Use = Use.None, late: bool = false }
 
 // What the case functions saw, in order: T, L for an ask past its limit, R,
 // B for the wake given to the pause, W, t for the ask's TIMEOUT, C.
-struct App { to: plod::Lane<Feeds, Use>, log: u8[>..]& }
+struct App { to: plod::Lane<Feeds>, log: u8[>..]& }
 
 fn handle(cx) {
     if plod::resumed(cx) {
@@ -35,7 +35,7 @@ fn resume(u: Use.Stream, cx) {
     if cx.kind == http::TIMEOUT {
         cx.app.log.append("T ");
         let late = cx.state.late;
-        plod::ask(cx, cx.app.to, Feeds.Next, if late { 1 } else { 5000 });
+        plod::ask(cx, cx.app.to, Feeds.Next, Use.Next, if late { 1 } else { 5000 });
         if late {
             cx.app.log.append("L ");
             sleep_ms(3);
@@ -49,19 +49,15 @@ fn resume(u: Use.Stream, cx) {
     }
 }
 
-fn resume(u: Use.Feed, cx) {
+// Sends the reply, and pauses again, which takes the wake that came during
+// the ask: serve_one, which has no loop, finds it in the exchange's box.
+fn resume(u: Use.Next, cx) {
     if cx.kind == http::TIMEOUT {
         cx.app.log.append("t ");
         plod::end(cx);
         return;
     }
     cx.app.log.append("R ");
-    resume(plod::job<Feeds>(cx), cx);
-}
-
-// Sends the reply, and pauses again, which takes the wake that came during
-// the ask: serve_one, which has no loop, finds it in the exchange's box.
-fn resume(u: Feeds.Next, cx) {
     plod::sse_data(cx, str(plod::answer<i64>(cx)));
     cx.state.use = Use.Stream;
     let to = plod::pause(cx, 1000);
@@ -74,7 +70,7 @@ fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
     var log: u8[>..] = [];
-    var app = App { to: plod::lane_of<Feeds>(box, Use.Feed), log: log };
+    var app = App { to: plod::lane_of<Feeds>(box), log: log };
     let reply = plod::play(app.to, Feeds.Next) { u, a => plod::reply_value(a, 42); };
     let wakes = [plod::Wake { timeout: true }, plod::Wake { doorbell: true }, plod::wake(reply), plod::Wake { .. }];
 

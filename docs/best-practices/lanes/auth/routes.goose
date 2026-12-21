@@ -17,8 +17,8 @@ fn routes(cx) {
 fn sign_in(cx) {
     let email = cx.form_req("email");
     let password = cx.form_req("password");
-    // Returns at once; at the reply, the worker calls resume(u: Hashes.AuthPassword, cx).
-    cx.ask(cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
+    // Returns at once; at the reply, the worker calls resume(u: Use.AuthPassword, cx).
+    cx.ask(cx.app.hasher, Hashes.AuthPassword { email: email, password: password }, Use.AuthPassword);
 }
 
 // The rows a query of the users table returns, in place of a database. Ada's
@@ -36,9 +36,9 @@ fn ::run(u: Hashes.AuthPassword, h: Hasher&, a) {
 }
 
 // On the worker: the route's second wait, on the writer lane: at the reply,
-// resume(u: Writes.AuthSession, cx).
-fn ::resume(u: Hashes.AuthPassword, cx) {
-    cx.ask(cx.app.writer, Writes.AuthSession { user: cx.answer<i64>() });
+// resume(u: Use.AuthSession, cx).
+fn ::resume(u: Use.AuthPassword, cx) {
+    cx.ask(cx.app.writer, Writes.AuthSession { user: cx.answer<i64>() }, Use.AuthSession);
 }
 
 // On the writer lane: one write. The writer's sessions stand in for the
@@ -50,4 +50,4 @@ fn ::run(u: Writes.AuthSession, w: Writer&, a) {
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.AuthSession, cx) { cx.json(201, cx.answer<auth::Session>()); }
+fn ::resume(u: Use.AuthSession, cx) { cx.json(201, cx.answer<auth::Session>()); }

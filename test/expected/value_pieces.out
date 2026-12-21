@@ -1,4 +1,4 @@
-a reply of 64 bytes, in pieces of 22, marked: true
+a reply of 50 bytes, in pieces of 17, marked: true
 two pieces of three: waiting true, answered false, promised true
 the third, then a second wait: waiting true, promised 65536
 answered: 2 0123456789, promised 0

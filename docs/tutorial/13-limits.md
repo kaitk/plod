@@ -19,7 +19,7 @@ let WAIT_MS: i64 = 200;
     // Two slots, the fewest a box has: two jobs waiting behind the one the
     // database works on fill it.
     let app = App {
-        db:      plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, Use.Db, database),
+        db:      plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, database),
 ```
 
 ## 504 for a late reply
@@ -29,7 +29,7 @@ the time is up, the route answers 504 `timeout` and the worker drops the reply
 when it arrives:
 
 ```rust
-        cx.ask(cx.app.db, job, WAIT_MS);
+        cx.ask(cx.app.db, job, Use.Summary, WAIT_MS);
 ```
 
 ```text
@@ -160,7 +160,7 @@ The job that starts the report replies with its state, and its `resume` answers 
 
 ```rust
 // The report has started: 202, and where to ask about it.
-fn resume(u: ReportJob.Start, cx) {
+fn resume(u: Use.Start, cx) {
     let r = cx.answer<Report>();
     cx.json(202, r) { cx.field("Location", str("/v1/reports/", r.id)); };
 }
@@ -179,10 +179,10 @@ From [`main.goose`](13-limits/main.goose):
 
 ```rust
     cx.post("/projects/:id/reports") {
-        cx.ask(cx.app.reports, ReportJob.Start { project: cx.param_int("id") });
+        cx.ask(cx.app.reports, ReportJob.Start { project: cx.param_int("id") }, Use.Start);
     };
     cx.get("/reports/:id") {
-        cx.ask(cx.app.reports, ReportJob.Status { id: cx.param_int("id") });
+        cx.ask(cx.app.reports, ReportJob.Status { id: cx.param_int("id") }, Use.Status);
     };
 ```
 

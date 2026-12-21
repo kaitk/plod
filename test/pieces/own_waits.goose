@@ -10,12 +10,12 @@ import expect from "../";
 
 enum Jobs { Slow }
 
-enum Use { None, Socket, Stream, Asked }
+enum Use { None, Socket, Stream, Slow }
 
 struct St { use: Use = Use.None, wakes: i64 = 0 }
 
 // What the case functions saw, in order: W and the WAKE's bytes, T, C.
-struct App { to: plod::Lane<Jobs, Use>, log: u8[>..]& }
+struct App { to: plod::Lane<Jobs>, log: u8[>..]& }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
@@ -49,12 +49,10 @@ fn wait(cx) {
 
 fn resume(u: Use.Stream, cx) {}
 
-fn resume(u: Use.Asked, cx) {
+fn resume(u: Use.Slow, cx) {
     format(cx.app.log, "A", cx.kind, " ");
-    resume(plod::job<Jobs>(cx), cx);
+    plod::text(cx, 200, "asked");
 }
-
-fn resume(u: Jobs.Slow, cx) { plod::text(cx, 200, "asked"); }
 
 fn handle(cx) {
     if plod::resumed(cx) {
@@ -76,7 +74,7 @@ fn handle(cx) {
                 cx.app.log.append("E ");
             }
         };
-        plod::get(cx, "/ask") { plod::ask(cx, cx.app.to, Jobs.Slow); };
+        plod::get(cx, "/ask") { plod::ask(cx, cx.app.to, Jobs.Slow, Use.Slow); };
     };
 }
 
@@ -84,7 +82,7 @@ fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
     var log: u8[>..] = [];
-    var app = App { to: plod::lane_of<Jobs>(box, Use.Asked), log: log };
+    var app = App { to: plod::lane_of<Jobs>(box), log: log };
     fn req(target: const u8[:], wakes: const plod::Wake[:]) -> u8[>..] {
         return plod::serve_one(expect::request("GET", target), app, St { .. }, wakes) { cx => handle(cx); };
     }

@@ -12,11 +12,11 @@ enum Writes {
 }
 enum Hashes { Hash { password: u8[..16] } }
 
-enum Use { None, Write, Hash, Paused, Owned }
+enum Use { None, Rename, Hash { password: u8[..16] }, Silent, Paused, Owned }
 
 struct St { use: Use = Use.None }
 
-struct App { writer: plod::Lane<Writes, Use>, hasher: plod::Lane<Hashes, Use> }
+struct App { writer: plod::Lane<Writes>, hasher: plod::Lane<Hashes> }
 
 // What the writer's thread owns, and the runs of each lane's jobs.
 struct Table { name: u8[..16] = "goose", renames: i64 = 0, hashes: i64 = 0 }
@@ -30,32 +30,35 @@ fn handle(cx) {
         cx.put("/projects/:id/name") {
             cx.ask(cx.app.writer, Writes.Rename {
                 id: cx.param_int("id"), by: cx.query_int_req("by"), name: plod::body(cx, 16),
-            });
+            }, Use.Rename);
         };
-        cx.post("/sign-in") { cx.ask(cx.app.hasher, Hashes.Hash { password: plod::body(cx, 16) }); };
-        cx.get("/silent") { cx.ask(cx.app.writer, Writes.Silent); };
+        cx.post("/sign-in") {
+            let password = plod::body(cx, 16);
+            cx.ask(cx.app.hasher, Hashes.Hash { password: password }, Use.Hash { password: password });
+        };
+        cx.get("/silent") { cx.ask(cx.app.writer, Writes.Silent, Use.Silent); };
         cx.get("/pause") { cx.pause(10, Use.Paused); };
         cx.get("/own") {
             cx.own_waits(Use.Owned);
             http::later(cx.out, 10);
         };
         cx.get("/early") {
-            cx.ask(cx.app.writer, Writes.Silent);
+            cx.ask(cx.app.writer, Writes.Silent, Use.Silent);
             cx.text(202, "on its way");
         };
     };
 }
 
 fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
-fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
-fn resume(u: Use.Hash, cx) { resume(cx.job<Hashes>(), cx); }
 fn resume(u: Use.Paused, cx) { cx.text(200, "paused"); }
 fn resume(u: Use.Owned, cx) { print("  the owned wait: closed ", cx.kind == http::CLOSED); }
 
-fn resume(u: Writes.Rename, cx) { cx.json(200, cx.answer<Renamed>()); }
-fn resume(u: Writes.Silent, cx) { cx.fail(500, "not_reached"); }
+fn resume(u: Use.Rename, cx) { cx.json(200, cx.answer<Renamed>()); }
+fn resume(u: Use.Silent, cx) { cx.fail(500, "not_reached"); }
 // The second lane in turn, with what the first replied.
-fn resume(u: Hashes.Hash, cx) { cx.ask(cx.app.writer, Writes.Rename { id: cx.answer<i64>(), by: 0, name: u.password }); }
+fn resume(u: Use.Hash, cx) {
+    cx.ask(cx.app.writer, Writes.Rename { id: cx.answer<i64>(), by: 0, name: u.password }, Use.Rename);
+}
 
 fn run(u: Writes.Rename, t: Table&, a) {
     t.renames++;
@@ -74,7 +77,7 @@ fn main() {
     http::exit_on_error(e);
     let hash_box, e2 = http::mail_open(2, 256);
     http::exit_on_error(e2);
-    var app = App { writer: plod::lane_of<Writes>(box, Use.Write), hasher: plod::lane_of<Hashes>(hash_box, Use.Hash) };
+    var app = App { writer: plod::lane_of<Writes>(box), hasher: plod::lane_of<Hashes>(hash_box) };
     var t = Table { .. };
     fn send(method: const u8[:], target: const u8[:], body: const u8[:] = "") {
         let out = plod::serve_one(plod::request(method, target, "", body), app, St { .. }, handle, resume) { p =>

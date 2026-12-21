@@ -144,7 +144,7 @@ its own. From
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
     var projects: projects::Project[>..] = [];
-    var a = App { projects: projects, writer: plod::lane_of<Writes>(box, Use.Write) };
+    var a = App { projects: projects, writer: plod::lane_of<Writes>(box) };
     // What the writer's thread owns, here the test's own.
     var all: entries::Entry[>..] = [];
     let members = [entries::Member { project: 1, user: 1 }];
@@ -233,8 +233,8 @@ route served with request state that has no `use`:
 ```rust
 // error: struct NoState has no field use
 // The routes served with request state of another type than St: a route that
-// asks a lane keeps the lane's mark in the state's use, so the program
-// doesn't compile.
+// asks a lane keeps the variant it resumes with in the state's use, so the
+// program doesn't compile.
 ```
 
 ## 8.7 A test that needs the running server is a scenario

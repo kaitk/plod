@@ -12,13 +12,13 @@ import expect from "../";
 
 enum Looks { Up { n: i64 } }
 
-// Look is the lane's mark, and Later a refused route's pause.
-enum Use { None, Look, Later { why: i32 } }
+// Up resumes the lane's job, and Later a refused route's pause.
+enum Use { None, Up { n: i64 }, Later { why: i32 } }
 
 struct St { use: Use = Use.None }
 
 // narrow's box has slots too short for a job.
-struct App { to: plod::Lane<Looks, Use>, narrow: plod::Lane<Looks, Use> }
+struct App { to: plod::Lane<Looks>, narrow: plod::Lane<Looks> }
 
 fn handle(cx) {
     if plod::resumed(cx) {
@@ -26,13 +26,14 @@ fn handle(cx) {
     } else {
         plod::route(cx) {
             if cx.req.target == "/ask" {
-                plod::ask(cx, cx.app.to, Looks.Up { n: 4 });
+                plod::ask(cx, cx.app.to, Looks.Up { n: 4 }, Use.Up { n: 4 });
             } else if cx.req.target == "/narrow" {
-                plod::ask(cx, cx.app.narrow, Looks.Up { n: 4 });
+                plod::ask(cx, cx.app.narrow, Looks.Up { n: 4 }, Use.Up { n: 4 });
             } else if cx.req.target == "/try_narrow" {
-                plod::text(cx, 200, str("not asked: ", why(plod::try_ask(cx, cx.app.narrow, Looks.Up { n: 4 }))));
+                let sent = plod::try_ask(cx, cx.app.narrow, Looks.Up { n: 4 }, Use.Up { n: 4 });
+                plod::text(cx, 200, str("not asked: ", why(sent)));
             } else {
-                let sent = plod::try_ask(cx, cx.app.to, Looks.Up { n: 4 });
+                let sent = plod::try_ask(cx, cx.app.to, Looks.Up { n: 4 }, Use.Up { n: 4 });
                 if sent != http::SENT {
                     if cx.req.target == "/later" {
                         plod::pause(cx, 5, Use.Later { why: sent });
@@ -56,9 +57,8 @@ fn why(sent: i32) -> const u8[:] {
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Look, cx) { resume(plod::job<Looks>(cx), cx); }
 fn resume(u: Use.Later, cx) { plod::text(cx, 200, str("paused, then: ", why(u.why))); }
-fn resume(u: Looks.Up, cx) { plod::text(cx, 200, str(u.n, " ", plod::answer<i64>(cx))); }
+fn resume(u: Use.Up, cx) { plod::text(cx, 200, str(u.n, " ", plod::answer<i64>(cx))); }
 
 fn run(u: Looks.Up, a) { plod::reply_value(a, u.n * u.n); }
 
@@ -68,7 +68,7 @@ fn main() {
     http::exit_on_error(e);
     let narrow, e2 = http::mail_open(2, 8);
     http::exit_on_error(e2);
-    var app = App { to: plod::lane_of<Looks>(box, Use.Look), narrow: plod::lane_of<Looks>(narrow, Use.Look) };
+    var app = App { to: plod::lane_of<Looks>(box), narrow: plod::lane_of<Looks>(narrow) };
     let four = plod::play(app.to, Looks.Up { n: 4 }) { u, a => run(u, a); };
     fn answer(target: const u8[:], wakes: const plod::Wake[:]) -> u8[>..] {
         return plod::serve_one(expect::request("GET", target), app, St { .. }, wakes) { cx => handle(cx); };

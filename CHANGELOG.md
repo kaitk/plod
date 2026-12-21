@@ -5,6 +5,41 @@ Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that 
 
 ## Unreleased
 
+Breaking, and what a program changes:
+
+- A route names its `resume` when it asks, and a lane's reply carries the answer alone:
+  `cx.ask(lane, job, u)` and `cx.try_ask(lane, job, u)` take `u`, a variant of the
+  program's `Use` holding what the `resume` reads, and put it in `cx.state.use`.
+  `plod::job` and the lane's mark are gone: `plod::Lane<U>` takes no `Use`, and
+  `plod::lane_open<U>(cfg, W)` and `plod::lane_of<U>(box)` no mark. Since no job comes
+  back, `Config.mail_size` only needs to fit answers, and 500 `job_too_large` is gone;
+  a job still fits a slot of its lane's box, or gets 500 `job_too_long`.
+  `plod::answer` and `plod::relay` fail with 500 `not_a_reply` at another event than
+  `REPLY`, as `plod::job` did. Each `resume` on a job's variant moves to a `Use`
+  variant of the same name, with the fields it reads, so its body stays as it was
+  ([reference](docs/reference.md#41-lanes),
+  [decision](docs/decisions.md#one-enum-of-jobs-per-lane)):
+
+  ```rust
+  // v0.6.0
+  enum Use { None, Write }
+  cx.ask(cx.app.writer, Writes.Rename { id: id, name: name });
+  fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
+  fn resume(u: Writes.Rename, cx) { cx.json(200, cx.answer<Renamed>()); }
+  let writer = plod::lane_open<Writes>(http::LaneConfig { .. }, Use.Write, writer_thread);
+
+  // now
+  enum Use { None, Rename }
+  cx.ask(cx.app.writer, Writes.Rename { id: id, name: name }, Use.Rename);
+  fn resume(u: Use.Rename, cx) { cx.json(200, cx.answer<Renamed>()); }
+  let writer = plod::lane_open<Writes>(http::LaneConfig { .. }, writer_thread);
+  ```
+
+  A `resume` that read the job's fields, as `u.id`, gets them from its variant:
+  `Use.Rename { id: i64 }`, filled at the ask. Keep the variant to what the `resume`
+  reads, since every connection's request state is the size of `Use`'s largest
+  variant: an id, not a message's text or a password.
+
 Fixed:
 
 - The `CLOSED` Plod gives a route that failed or answered early gets its reply from

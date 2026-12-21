@@ -1,10 +1,10 @@
 // plod::serve_one with a route that asks a lane, given what the lane's run
 // replies under plod::play: a value, whole and in pieces, a value past the
 // reply limit the route asked with, an ask the gather budget can't promise
-// its reply, a relay in one piece and in several with the job in front,
-// a refusal from a plod::fail on the lane, a run that replies nothing, two
-// waits in turn, whole and in pieces, a timeout, and a wait with no wake
-// left.
+// its reply, a relay in one piece and in several, a refusal from a
+// plod::fail on the lane, a run that replies nothing, two waits in turn,
+// whole and in pieces, and with messages narrower than the job, a timeout,
+// and a wait with no wake left.
 import std;
 import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
 import plod from "../../";
@@ -23,12 +23,12 @@ enum Echoes {
 // A value wider than the job.
 struct Row { n: i64, square: i64, name: u8[..24] }
 
-enum Use { None, Echo }
+enum Use { None, Value { n: i64 }, Text, Refused, Silent, Twice, Wide { n: i64 } }
 
 struct St { use: Use = Use.None }
 
 // most is the reply limit of /narrow's ask.
-struct App { to: plod::Lane<Echoes, Use>, most: i64 = plod::REPLY_LIMIT }
+struct App { to: plod::Lane<Echoes>, most: i64 = plod::REPLY_LIMIT }
 
 // What the lane's thread owns: here, what each job adds.
 struct Adder { by: i64 }
@@ -40,26 +40,25 @@ fn handle(cx) {
         plod::route(cx) {
             let path = cx.req.target;
             if path == "/value" {
-                plod::ask(cx, cx.app.to, Echoes.Value { n: 40 });
+                plod::ask(cx, cx.app.to, Echoes.Value { n: 40 }, Use.Value { n: 40 });
             } else if path == "/text" {
-                plod::ask(cx, cx.app.to, Echoes.Text { s: "abcdefghij" });
+                plod::ask(cx, cx.app.to, Echoes.Text { s: "abcdefghij" }, Use.Text);
             } else if path == "/refused" {
-                plod::ask(cx, cx.app.to, Echoes.Refused { status: 409 });
+                plod::ask(cx, cx.app.to, Echoes.Refused { status: 409 }, Use.Refused);
             } else if path == "/silent" {
-                plod::ask(cx, cx.app.to, Echoes.Silent);
+                plod::ask(cx, cx.app.to, Echoes.Silent, Use.Silent);
             } else if path == "/wide" {
-                plod::ask(cx, cx.app.to, Echoes.Wide { n: 7 });
+                plod::ask(cx, cx.app.to, Echoes.Wide { n: 7 }, Use.Wide { n: 7 });
             } else if path == "/narrow" {
-                plod::ask(cx, cx.app.to, Echoes.Wide { n: 7 }, 5000, cx.app.most);
+                plod::ask(cx, cx.app.to, Echoes.Wide { n: 7 }, Use.Wide { n: 7 }, 5000, cx.app.most);
             } else {
-                plod::ask(cx, cx.app.to, Echoes.Twice { n: 1 });
+                plod::ask(cx, cx.app.to, Echoes.Twice { n: 1 }, Use.Twice);
             }
         };
     }
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Echo, cx) { resume(plod::job<Echoes>(cx), cx); }
 
 // On the lane, each job's run.
 fn run(u: Echoes.Value, d: Adder&, a) { plod::reply_value(a, u.n + d.by); }
@@ -69,58 +68,55 @@ fn run(u: Echoes.Silent, d: Adder&, a) {}
 fn run(u: Echoes.Twice, d: Adder&, a) { plod::reply_value(a, u.n * 10); }
 fn run(u: Echoes.Wide, d: Adder&, a) { plod::reply_value(a, Row { n: u.n, square: u.n * u.n, name: "seven" }); }
 
-// On the worker, each job's resume, given the job back.
-fn resume(u: Echoes.Value, cx) { plod::text(cx, 200, str(u.n, " ", plod::answer<i64>(cx))); }
-fn resume(u: Echoes.Text, cx) { plod::relay(cx, 200, "text/plain"); }
-fn resume(u: Echoes.Refused, cx) { plod::fail(cx, 500, "not_reached"); }
-fn resume(u: Echoes.Silent, cx) { plod::fail(cx, 500, "not_reached"); }
+// On the worker, each job's resume, with what its route kept.
+fn resume(u: Use.Value, cx) { plod::text(cx, 200, str(u.n, " ", plod::answer<i64>(cx))); }
+fn resume(u: Use.Text, cx) { plod::relay(cx, 200, "text/plain"); }
+fn resume(u: Use.Refused, cx) { plod::fail(cx, 500, "not_reached"); }
+fn resume(u: Use.Silent, cx) { plod::fail(cx, 500, "not_reached"); }
 
-fn resume(u: Echoes.Wide, cx) {
+fn resume(u: Use.Wide, cx) {
     let r = plod::answer<Row>(cx);
     plod::text(cx, 200, str("wide ", u.n, ": ", r.square, " ", r.name));
 }
 
 // Two waits in turn: the second asks again with the first's answer, until
 // it's past 100.
-fn resume(u: Echoes.Twice, cx) {
+fn resume(u: Use.Twice, cx) {
     let n = plod::answer<i64>(cx);
-    if n > 100 { plod::text(cx, 200, str(n)); } else { plod::ask(cx, cx.app.to, Echoes.Twice { n: n }); }
+    if n > 100 { plod::text(cx, 200, str(n)); } else { plod::ask(cx, cx.app.to, Echoes.Twice { n: n }, Use.Twice); }
 }
 
 fn main() {
     let box, e = http::mail_open(32, 256);
     http::exit_on_error(e);
     // A lane of the test's own box, and no thread: the test plays it.
-    var app = App { to: plod::lane_of<Echoes>(box, Use.Echo) };
+    var app = App { to: plod::lane_of<Echoes>(box) };
     var d = Adder { by: 2 };
     fn answer(target: const u8[:], wakes: const plod::Wake[:], cfg: http::Config = http::Config { .. }) -> u8[>..] {
         return plod::serve_one(expect::request("GET", target), app, St { .. }, wakes, cfg) { cx => handle(cx); };
     }
 
-    // An answer, read with the job it came back with.
+    // An answer, read with what the route kept, and the reply the value alone.
     let value = plod::play(app.to, Echoes.Value { n: 40 }) { u, a => run(u, d, a); };
     expect::same(expect::body_of(answer("/value", [plod::wake(value)])), "40 42", "a value");
+    expect::same(value.data, plod::value_bytes(42), "the value alone");
 
-    // A reply relayed whole, and in pieces, the job's 4 bytes of length and
-    // its image first, which the first piece holds with the reply's start:
-    // relay skips them.
+    // A reply relayed whole, and in pieces.
     let text = plod::play(app.to, Echoes.Text { s: "abcdefghij" }) { u, a => run(u, d, a); };
     expect::same(answer("/text", [plod::wake(text)]),
                  "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 10\r\n\r\nabcdefghij", "one piece");
-    let small = http::Config { mail_size: (text.data.len - 4) as i32, .. };
+    let small = http::Config { mail_size: 6, .. };
     expect::same(answer("/text", [plod::wake(text)], small),
                  "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: text/plain\r\n\r\n6\r\nabcdef\r\n4\r\nghij\r\n0\r\n\r\n",
                  "several pieces");
 
-    // A value in pieces is collected whole before the resume runs, which
-    // dispatches on the job at its front: in two pieces, and in pieces of
-    // the job's size, the job alone in the first.
+    // A value in pieces is collected whole before the resume runs: in two
+    // pieces, and in three.
     let tiny = http::Config { mail_size: (value.data.len - 1) as i32, .. };
     expect::same(expect::body_of(answer("/value", [plod::wake(value)], tiny)), "40 42", "a value in two pieces");
     let wide = plod::play(app.to, Echoes.Wide { n: 7 }) { u, a => run(u, d, a); };
-    let row = plod::value_bytes(Row { n: 7, square: 49, name: "seven" });
-    let thirds = http::Config { mail_size: (wide.data.len - row.len) as i32, .. };
-    expect::same(expect::body_of(answer("/wide", [plod::wake(wide)], thirds)), "wide 7: 49 seven", "a value after the job");
+    let thirds = http::Config { mail_size: ((wide.data.len + 2) / 3) as i32, .. };
+    expect::same(expect::body_of(answer("/wide", [plod::wake(wide)], thirds)), "wide 7: 49 seven", "a value in thirds");
     print("a value of ", wide.data.len, " bytes in pieces of ", thirds.mail_size);
 
     // A value past the reply limit the route asked with fails the route with
@@ -156,16 +152,15 @@ fn main() {
     let second = plod::play(app.to, Echoes.Twice { n: 10 }) { u, a => run(u, d, a); };
     let third = plod::play(app.to, Echoes.Twice { n: 100 }) { u, a => run(u, d, a); };
     expect::same(expect::body_of(answer("/twice", [plod::wake(first), plod::wake(second), plod::wake(third)])), "1000", "three waits");
-    let job_size = http::Config { mail_size: (first.data.len - plod::value_bytes(10).len) as i32, .. };
-    expect::same(expect::body_of(answer("/twice", [plod::wake(first), plod::wake(second), plod::wake(third)], job_size)),
+    let halves = http::Config { mail_size: (first.data.len - 1) as i32, .. };
+    expect::same(expect::body_of(answer("/twice", [plod::wake(first), plod::wake(second), plod::wake(third)], halves)),
                  "1000", "three waits in pieces");
 
-    // A job that doesn't fit one message of the reply with its length fails
-    // the route with 500 job_too_large before the job is sent: the reply
-    // would carry it at its front.
-    let short = http::Config { mail_size: job_size.mail_size - 1, .. };
-    let too_large = answer("/twice", [plod::wake(first)], short);
-    print("in pieces of ", short.mail_size, ": ", expect::status_of(too_large), " ", expect::body_of(too_large));
+    // A job wider than a message of the reply asks all the same: the reply
+    // carries the value alone.
+    let narrow = http::Config { mail_size: 1, .. };
+    let one_byte = answer("/twice", [plod::wake(first), plod::wake(second), plod::wake(third)], narrow);
+    print("in pieces of ", narrow.mail_size, ": ", expect::status_of(one_byte), " ", expect::body_of(one_byte));
     expect::same(expect::status_of(answer("/twice", [plod::wake(first)])), "HTTP/1.1 500 Internal Server Error",
                  "no wake left");
 

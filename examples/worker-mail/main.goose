@@ -23,7 +23,7 @@ import plod from "../../";
 // The lane's jobs: a worker to mail after each note, and a note to keep.
 enum Notes { Listen { worker: http::MailAddress }, Add { text: u8[..64] } }
 
-enum Use { None, Notes, Stream }
+enum Use { None, Listen, Add, Stream }
 
 // A stream's place in the journal, and its address while it waits.
 struct St { use: Use = Use.None, at: i64 = 0, to: http::MailAddress = http::MailAddress { .. } }
@@ -31,7 +31,7 @@ struct St { use: Use = Use.None, at: i64 = 0, to: http::MailAddress = http::Mail
 // What main hands each worker and the lane: the journal, and its size.
 struct Journal { path: u8[..1024], bytes: i64 = 0 }
 
-struct Setup { journal: Journal, heartbeat: i64, notes: plod::Lane<Notes, Use> }
+struct Setup { journal: Journal, heartbeat: i64, notes: plod::Lane<Notes> }
 
 // The most streams a worker serves: each holds one of its
 // Config.max_waiting timers while it waits, and the bound leaves the rest
@@ -73,7 +73,7 @@ fn handle(cx) {
             if cx.app.listening {
                 stream(cx);
             } else {
-                cx.ask(cx.app.setup.notes, Notes.Listen { worker: http::worker_address() });
+                cx.ask(cx.app.setup.notes, Notes.Listen { worker: http::worker_address() }, Use.Listen);
             }
         };
         cx.post("/notes") {
@@ -81,7 +81,7 @@ fn handle(cx) {
             guard text.len > 0 && find(text, "\n") < 0 && find(text, "\r") < 0 else { cx.fail(422, "one_line"); }
             var t: u8[..64] = "";
             t.append(text);
-            cx.ask(cx.app.setup.notes, Notes.Add { text: t });
+            cx.ask(cx.app.setup.notes, Notes.Add { text: t }, Use.Add);
         };
     };
 }
@@ -151,14 +151,12 @@ fn mail(app: App&, tag: i32, data: const u8[:]) {
 }
 
 fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
-fn resume(u: Use.Notes, cx) { resume(cx.job<Notes>(), cx); }
-
-fn resume(u: Notes.Listen, cx) {
+fn resume(u: Use.Listen, cx) {
     cx.app.listening = true;
     stream(cx);
 }
 
-fn resume(u: Notes.Add, cx) { cx.json_bytes(201, str("{\"id\":", cx.answer<Added>().id, "}")); }
+fn resume(u: Use.Add, cx) { cx.json_bytes(201, str("{\"id\":", cx.answer<Added>().id, "}")); }
 
 // A wake, or MORE, catches up; a heartbeat sends a comment, and the stream
 // pauses again only at the MORE that says the client took it, so a client
@@ -265,7 +263,7 @@ fn main() {
         guard ok && ms > 0 else { write_stderr("HEARTBEAT is not a number of milliseconds\n"); exit(2); }
         heartbeat = ms;
     }
-    let notes = plod::lane_open<Notes>(http::LaneConfig { .. }, Use.Notes, journal, keeper);
+    let notes = plod::lane_open<Notes>(http::LaneConfig { .. }, journal, keeper);
     defer plod::lane_stop(notes);
     // The streams wait as http::later does, so the loop needs a box, and
     // each worker an address.

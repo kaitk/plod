@@ -21,14 +21,15 @@ enum DbJob {
     Assign { project: i64, task: i64, user: i64, assignee: i64 },
 }
 
-// What a route waits on: here, the database lane.
-enum Use { None, Db }
+// What a route waits on: here, the reply to each job, with what its
+// resume reads.
+enum Use { None, Project, Assign }
 
 struct St { use: Use = Use.None }
 
 // The worker state: a connection of its own, for the route that queries
 // in place, and the database lane.
-struct App { conn: db::Conn&, db: plod::Lane<DbJob, Use> }
+struct App { conn: db::Conn&, db: plod::Lane<DbJob> }
 
 fn handle(cx) {
     cx.routes() { cx =>
@@ -45,28 +46,25 @@ fn v1(cx) {
         guard found else { cx.fail(404, "project_not_found"); }
         cx.json(200, project_of(p));
     };
-    cx.get("/projects/:id") { cx.ask(cx.app.db, DbJob.Project { id: cx.param_int("id") }); };
+    cx.get("/projects/:id") { cx.ask(cx.app.db, DbJob.Project { id: cx.param_int("id") }, Use.Project); };
     cx.put("/projects/:id/tasks/:task/assignee") {
         let user = cx.header_req("X-User");
         let assignee = cx.query_int_req("user");
-        // Returns at once; the reply comes to resume(u: DbJob.Assign, cx).
+        // Returns at once; the reply comes to resume(u: Use.Assign, cx).
         cx.ask(cx.app.db, DbJob.Assign {
             project: cx.param_int("id"), task: cx.param_int("task"),
             user:    cx.int_of(user, "X-User"), assignee: assignee,
-        });
+        }, Use.Assign);
     };
 }
 
-// The resume case functions: one per Use variant, and one per job, when
-// the reply comes.
+// The resume case functions: one per Use variant, called when the reply
+// comes.
 fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
 
-// The database's reply carries its job back: resume again on it.
-fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
-
-fn resume(u: DbJob.Project, cx) {
+fn resume(u: Use.Project, cx) {
     let p = cx.answer<db::Project>();
     cx.json(200, project_of(p));
 }
 
-fn resume(u: DbJob.Assign, cx) { cx.json(200, cx.answer<Assigned>()); }
+fn resume(u: Use.Assign, cx) { cx.json(200, cx.answer<Assigned>()); }

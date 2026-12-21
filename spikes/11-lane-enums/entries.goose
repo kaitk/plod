@@ -30,7 +30,8 @@ fn create(cx) {
     plod::require(cx, "started", has_started);
     let stopped, has_stopped = plod::query_int(cx, "stopped");
     plod::require(cx, "stopped", has_stopped);
-    plod::ask(cx, cx.app.writer, Writes.EntryCreate { project: project, started: started, stopped: stopped });
+    plod::ask(cx, cx.app.writer, Writes.EntryCreate { project: project, started: started, stopped: stopped },
+              Use.EntryCreate);
 }
 
 // On the writer lane: the rule, which fails the route from here.
@@ -42,7 +43,7 @@ fn ::run(u: Writes.EntryCreate, w: Writer&, a) {
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.EntryCreate, cx) { plod::json(cx, 201, plod::answer<entries::Entry>(cx)); }
+fn ::resume(u: Use.EntryCreate, cx) { plod::json(cx, 201, plod::answer<entries::Entry>(cx)); }
 
 fn ordered(started: i64, stopped: i64) -> Error {
     return if stopped < started { Error.EndsBeforeStart } else { Error.None };

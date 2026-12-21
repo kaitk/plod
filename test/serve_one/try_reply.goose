@@ -11,11 +11,11 @@ import expect from "../";
 
 enum Looks { Up { n: i64 }, Missing { n: i64 }, Big { n: i64 } }
 
-enum Use { None, Look }
+enum Use { None, Up { n: i64 } }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Looks, Use> }
+struct App { to: plod::Lane<Looks> }
 
 struct Wide { bytes: u8[..200] }
 
@@ -23,15 +23,12 @@ fn handle(cx) {
     if plod::resumed(cx) {
         plod::on_reply(cx) { resume(cx.state.use, cx); };
     } else {
-        plod::route(cx) { plod::ask(cx, cx.app.to, Looks.Up { n: 4 }); };
+        plod::route(cx) { plod::ask(cx, cx.app.to, Looks.Up { n: 4 }, Use.Up { n: 4 }); };
     }
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Look, cx) { resume(plod::job<Looks>(cx), cx); }
-fn resume(u: Looks.Up, cx) { plod::text(cx, 200, str(u.n, " ", plod::answer<i64>(cx))); }
-fn resume(u: Looks.Missing, cx) { plod::fail(cx, 500, "not_refused"); }
-fn resume(u: Looks.Big, cx) { plod::fail(cx, 500, "not_too_long"); }
+fn resume(u: Use.Up, cx) { plod::text(cx, 200, str(u.n, " ", plod::answer<i64>(cx))); }
 
 var results: i32[>..] = [];
 
@@ -55,7 +52,7 @@ fn run_on(box: http::Box, job: Looks) -> const u8[:] {
 fn main() {
     let lane_box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Looks>(lane_box, Use.Look) };
+    var app = App { to: plod::lane_of<Looks>(lane_box) };
     fn answer(wakes: const plod::Wake[:]) -> u8[>..] {
         return plod::serve_one(expect::request("GET", "/"), app, St { .. }, wakes) { cx => handle(cx); };
     }
@@ -81,7 +78,7 @@ fn main() {
     print("box closed: ", run_on(box, Looks.Up { n: 6 }));
 
     // Under plod::play, as plod::reply_value's.
-    let played = plod::play(app.to, Looks.Up { n: 7 }) { u, a => run(u, a); };
+    let played = plod::play(app.to, Looks.Up { n: 4 }) { u, a => run(u, a); };
     print("played: ", expect::body_of(answer([plod::wake(played)])));
     let refused = plod::play(app.to, Looks.Missing { n: 1 }) { u, a => run(u, a); };
     let status, code = plod::refusal(refused);

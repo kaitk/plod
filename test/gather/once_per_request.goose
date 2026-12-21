@@ -10,11 +10,11 @@ import expect from "../";
 
 enum Jobs { Sum { n: i64 } }
 
-enum Use { None, Paused, Asked }
+enum Use { None, Paused, Sum }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Jobs, Use>, requests: i64 = 0, calls: i64 = 0, later: i64 = 0 }
+struct App { to: plod::Lane<Jobs>, requests: i64 = 0, calls: i64 = 0, later: i64 = 0 }
 
 // Counts each request once, and each call to the handler.
 inline fn counted<F>(cx) {
@@ -27,9 +27,7 @@ fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
 fn resume(u: Use.Paused, cx) { plod::text(cx, 200, "paused"); }
 
-fn resume(u: Use.Asked, cx) { resume(plod::job<Jobs>(cx), cx); }
-
-fn resume(u: Jobs.Sum, cx) { plod::text(cx, 200, str("sum ", plod::answer<i64>(cx))); }
+fn resume(u: Use.Sum, cx) { plod::text(cx, 200, str("sum ", plod::answer<i64>(cx))); }
 
 fn handle(cx) {
     counted(cx) {
@@ -41,7 +39,7 @@ fn handle(cx) {
                 plod::routes(cx) { cx =>
                     plod::post(cx, "/up") { plod::text(cx, 200, str(plod::body(cx).len)); };
                     plod::get(cx, "/pause") { plod::pause(cx, 10, Use.Paused); };
-                    plod::get(cx, "/ask") { plod::ask(cx, cx.app.to, Jobs.Sum { n: 2 }); };
+                    plod::get(cx, "/ask") { plod::ask(cx, cx.app.to, Jobs.Sum { n: 2 }, Use.Sum); };
                 };
             };
         }
@@ -51,7 +49,7 @@ fn handle(cx) {
 fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Jobs>(box, Use.Asked) };
+    var app = App { to: plod::lane_of<Jobs>(box) };
     fn req(text: const u8[:], wakes: const plod::Wake[:]) -> u8[>..] {
         app.requests = 0;
         app.calls = 0;

@@ -8,8 +8,8 @@ another. Both use the same jobs, `run`, and `resume` case functions as
 ## A reply in pieces
 
 A project's tasks, as JSON, can be longer than a message. The lane replies with
-`plod::reply`, which sends a reply longer than the worker's message size in pieces,
-the job in front of the first. From [`12-two-lanes`](12-two-lanes/main.goose), whose
+`plod::reply`, which sends a reply longer than the worker's message size in pieces.
+From [`12-two-lanes`](12-two-lanes/main.goose), whose
 worker takes messages of 64 bytes, so that a project's tasks arrive in several pieces:
 
 ```rust
@@ -24,12 +24,12 @@ fn run(u: DbJob.Tasks, c: db::Conn&, a) {
 ```
 
 The route's case function runs at the first piece. `plod::relay` starts a chunked
-response with what follows the job in it, and Plod sends each later piece as a
-chunk, waiting again until the last one arrives:
+response with it, and Plod sends each later piece as a chunk, waiting again until the
+last one arrives:
 
 ```rust
 // Called at the first piece, which starts a chunked response; the rest go on as chunks.
-fn resume(u: DbJob.Tasks, cx) { cx.relay(200, "application/json"); }
+fn resume(u: Use.Tasks, cx) { cx.relay(200, "application/json"); }
 ```
 
 ```text
@@ -46,7 +46,8 @@ at a time as the client reads it ([long responses](15-long-responses.md)).
 
 Inviting a user to a project adds a member to the database, then sends an email through
 the mailer, a lane of its own. Neither lane can do both, so the route waits on one and
-then the other. Each lane has its enum of jobs, and `Use` a mark for each:
+then the other. Each lane has its enum of jobs, and `Use` a variant for each job's
+reply, with the fields its `resume` reads:
 
 ```rust
 // Each lane's jobs.
@@ -56,16 +57,21 @@ enum DbJob {
 }
 enum MailJob { Invite { project: i64, user: i64 } }
 
-// What a route waits on: one lane or the other.
-enum Use { None, Db, Mail }
+// What a route waits on: the reply to each job, with what its resume reads.
+enum Use {
+    None,
+    Tasks,
+    AddMember { project: i64, user: i64 },
+    Invite { project: i64, user: i64 },
+}
 ```
 
 `main` opens each lane as the previous page's, and hands both to the worker in `App`:
 
 ```rust
     let app = App {
-        db:     plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, database),
-        mailer: plod::lane_open<MailJob>(http::LaneConfig { .. }, Use.Mail, mailer),
+        db:     plod::lane_open<DbJob>(http::LaneConfig { .. }, database),
+        mailer: plod::lane_open<MailJob>(http::LaneConfig { .. }, mailer),
     };
     defer plod::lane_stop(app.db);
     defer plod::lane_stop(app.mailer);
@@ -75,43 +81,39 @@ Each `defer plod::lane_stop` runs when `main` returns, after `plod::run` has, an
 opposite order of the opens.
 
 <details>
-<summary>The routes, which ask the database first, and the marks' resumes</summary>
+<summary>The routes, which ask the database first</summary>
 
 From [`main.goose`](12-two-lanes/main.goose):
 
 ```rust
         cx.get("/v1/projects/:id/tasks") {
-            cx.ask(cx.app.db, DbJob.Tasks { project: cx.param_int("id") });
+            cx.ask(cx.app.db, DbJob.Tasks { project: cx.param_int("id") }, Use.Tasks);
         };
         cx.post("/v1/projects/:id/members") {
+            let project = cx.param_int("id");
             let user = cx.query_int_req("user");
-            cx.ask(cx.app.db, DbJob.AddMember { project: cx.param_int("id"), user: user });
+            cx.ask(cx.app.db, DbJob.AddMember { project: project, user: user },
+                   Use.AddMember { project: project, user: user });
         };
-```
-
-```rust
-fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
-fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
-fn resume(u: Use.Mail, cx) { resume(cx.job<MailJob>(), cx); }
 ```
 
 </details>
 
 The database's `run` refuses a member already added, or a project that doesn't
-exist, with `plod::fail`, and replies the job alone otherwise. Its `resume` asks the
-second lane, and waits again; the job came back with the reply, so it holds the
-project and the user:
+exist, with `plod::fail`, and replies nothing otherwise. Its `resume` asks the second
+lane, and waits again; the variant the route asked with holds the project and the user:
 
 ```rust
 // The database added the member: ask the mailer next, and wait again. The
-// job came back with the reply, so its project and user are at hand.
-fn resume(u: DbJob.AddMember, cx) {
-    cx.ask(cx.app.mailer, MailJob.Invite { project: u.project, user: u.user });
+// variant the route asked with holds the project and the user.
+fn resume(u: Use.AddMember, cx) {
+    cx.ask(cx.app.mailer, MailJob.Invite { project: u.project, user: u.user },
+           Use.Invite { project: u.project, user: u.user });
 }
 ```
 
 ```rust
-fn resume(u: MailJob.Invite, cx) {
+fn resume(u: Use.Invite, cx) {
     cx.json(201, Invited { project: u.project, user: u.user, mail: cx.answer<i64>() });
 }
 ```

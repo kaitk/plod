@@ -2,7 +2,7 @@ HTTP/1.1 200 OK
 Transfer-Encoding: chunked
 Content-Type: text/csv
 
-32
+40
 line 0
 line 1
 line 2
@@ -10,11 +10,11 @@ line 3
 line 4
 line 5
 line 6
-l
-14
-ine 7
+line 7
 line 8
-line 9
+l
+6
+ine 9
 
 0
 

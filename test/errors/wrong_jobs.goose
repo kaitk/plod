@@ -8,8 +8,6 @@ import plod from "../../";
 enum Writes { Create { project: i64 } }
 enum Reports { Totals { project: i64 } }
 
-enum Use { None, Write }
-
 fn run(u: Reports.Totals, a) { plod::reply_value(a, u.project); }
 
 thread_fn reader(box: http::Box, jobs: plod::Jobs<Reports>) {
@@ -17,6 +15,6 @@ thread_fn reader(box: http::Box, jobs: plod::Jobs<Reports>) {
 }
 
 fn main() {
-    let writer = plod::lane_open<Writes>(http::LaneConfig { .. }, Use.Write, reader);
+    let writer = plod::lane_open<Writes>(http::LaneConfig { .. }, reader);
     plod::lane_stop(writer);
 }

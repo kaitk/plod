@@ -13,25 +13,24 @@ enum Use { None, Slow }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Jobs, Use> }
+struct App { to: plod::Lane<Jobs> }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Slow, cx) { resume(plod::job<Jobs>(cx), cx); }
-fn resume(u: Jobs.Slow, cx) { plod::text(cx, 200, str("slow ", plod::answer<i64>(cx))); }
+fn resume(u: Use.Slow, cx) { plod::text(cx, 200, str("slow ", plod::answer<i64>(cx))); }
 
 fn run(u: Jobs.Slow, a) { plod::reply_value(a, u.n * 7); }
 
 fn handle(cx) {
     plod::routes(cx) { cx =>
         plod::get(cx, "/plain") { plod::text(cx, 200, "plain"); };
-        plod::get(cx, "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }); };
+        plod::get(cx, "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }, Use.Slow); };
     };
 }
 
 fn main() {
     let box, e = http::mail_open(32, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Jobs>(box, Use.Slow) };
+    var app = App { to: plod::lane_of<Jobs>(box) };
     let plain = plod::serve_one("GET /plain HTTP/1.1\r\nHost: x\r\n\r\n", app, St { .. }, [], handle, resume);
     expect::same(expect::status_of(plain), "HTTP/1.1 200 OK", "route that doesn't wait");
     expect::same(expect::body_of(plain), "plain", "route that doesn't wait");

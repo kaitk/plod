@@ -28,7 +28,7 @@ package with no delay per statement, and a box, and makes a lane of that box wit
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
     var c = db::open(0);
-    var app = App { conn: c, db: plod::lane_of<DbJob>(box, Use.Db) };
+    var app = App { conn: c, db: plod::lane_of<DbJob>(box) };
     ...
     fn answer(text: const u8[:]) -> u8[>..] {
         let out = plod::serve_one(text, app, St { .. }, handle, resume) { p =>
@@ -100,8 +100,8 @@ without a reply, or a failure that the test's database never has. For these, giv
 ```
 
 `lane.play` with a block of the test's own makes the reply, and `wake` the `Wake` that
-gives it. A reply carries its job back, and `resume` dispatches on it, so play the job that
-the route sends.
+gives it. The route's `resume` reads the answer its job's `run` replies, so play the job
+that the route sends.
 
 The route still sends its job, which nothing runs. The two jobs above fill the box's two
 slots, and the next route gets the 503 that [Limits](13-limits.md#503-for-a-full-box)

@@ -1,10 +1,10 @@
-a value of 81 bytes in pieces of 39
+a value of 42 bytes in pieces of 14
 past its limit: HTTP/1.1 502 Bad Gateway {"error":"reply_too_large"}
 over the budget: HTTP/1.1 503 Service Unavailable {"error":"unavailable"}
 refusal: 409 refused_here
 refused: HTTP/1.1 409 Conflict {"error":"refused_here"}
 silent: {"error":"no_reply"}
-in pieces of 38: HTTP/1.1 500 Internal Server Error {"error":"job_too_large"}
+in pieces of 1: HTTP/1.1 200 OK 1000
 Value { 40 }
 Text { "abcdefghij" }
 Text { "abcdefghij" }
@@ -21,5 +21,8 @@ Twice { 10 }
 Twice { 100 }
 Twice { 1 }
 Twice { 10 }
+Twice { 100 }
+Twice { 1 }
+Twice { 10 }
 Value { 40 }
-jobs: 17
+jobs: 20

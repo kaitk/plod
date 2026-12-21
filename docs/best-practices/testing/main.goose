@@ -26,14 +26,14 @@ thread_fn writer(box: http::Box, jobs: plod::Jobs<Writes>) {
     plod::lane(box, jobs) { u, a => run(u, w, a); };
 }
 
-thread_fn worker(cfg: http::Config, lane: plod::Lane<Writes, Use>) {
+thread_fn worker(cfg: http::Config, lane: plod::Lane<Writes>) {
     var projects: projects::Project[>..] = [];
     var app = App { projects: projects, writer: lane };
     http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 }
 
 fn main() {
-    let lane = plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, Use.Write, writer);
+    let lane = plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, writer);
     defer plod::lane_stop(lane);
     let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
     plod::run(cfg, lane, worker);

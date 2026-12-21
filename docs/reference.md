@@ -775,8 +775,8 @@ a slot, `cx.once() { ... }` runs its block at the request's first call alone
 
 A route that waits on another thread, reads its body in pieces, sends its response in
 pieces, or takes an upgraded connection says what it waits on in `cx.state.use`, a
-field of the program's `Use` enum, `None` for a route that waits on nothing: `plod::ask` puts the
-lane's mark there ([Lanes](#41-lanes)), and the other calls the variant they're given.
+field of the program's `Use` enum, `None` for a route that waits on nothing: `plod::ask`
+([Lanes](#41-lanes)) and the other calls put there the variant they're given.
 `plod::serve` then calls the handler again for each event of that exchange, and the
 handler sends each later call to a `resume` case function per variant, inside
 `plod::on_reply`:
@@ -807,7 +807,7 @@ and the request state holds the route's progress.
 
 | The route called | The case function gets `cx.kind` | Plod handles |
 |---|---|---|
-| `plod::ask` | `http::REPLY`, at the lane's mark, with the job and its answer in `cx.reply`; on an upgraded connection, also `http::BODY` per arrival during the wait, and `http::TIMEOUT` | a refusal; a value's pieces, collected for one `REPLY`; `TIMEOUT`: 504 `timeout`, except on an upgraded connection, whose route gets it. The reply comes to an address of the ask's own: a wake of the exchange's address during the ask doesn't end it, and the route's next `cx.pause` gets that wake at once. A reply that comes after the ask's `TIMEOUT` reaches nothing |
+| `plod::ask` | `http::REPLY`, at the variant the ask named, with the answer in `cx.reply`; on an upgraded connection, also `http::BODY` per arrival during the wait, and `http::TIMEOUT` | a refusal; a value's pieces, collected for one `REPLY`; `TIMEOUT`: 504 `timeout`, except on an upgraded connection, whose route gets it. The reply comes to an address of the ask's own: a wake of the exchange's address during the ask doesn't end it, and the route's next `cx.pause` gets that wake at once. A reply that comes after the ask's `TIMEOUT` reaches nothing |
 | `plod::body_in_pieces` | `http::BODY` per piece, in `cx.body`; then `http::END`; or `http::CLOSED` | the limit: 413, or with a response open, the response cut short (HTTP/2 and HTTP/3 keep the connection) |
 | `plod::begin` | `http::MORE`; `http::CLOSED` | a `HEAD` request: no calls |
 | `plod::pause`, before `plod::begin` | `http::TIMEOUT`; `http::WAKE` for an `http::wake` of its address | no timer free: 503 `unavailable` with `Retry-After: 1`, in the call |
@@ -887,13 +887,13 @@ piece of about 16 KB at each `MORE` keeps within `Config.max_queued`
 ([goose-http's long responses](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#long-responses)).
 A route that upgraded can ask a lane (`plod::ask`), at the request or at a `BODY`.
 Every later call goes to the `resume` of the variant in `cx.state.use`, and
-`plod::ask` puts the lane's mark there, so while the route waits, the mark's `resume`
+`plod::ask` puts the variant it names there, so while the route waits, that `resume`
 gets the client's bytes as `BODY`, and `plod::send` can answer them. It then gets the
 reply as `REPLY`, or `TIMEOUT` when the time limit passes, in place of a 504, which
-can't follow the 101. Only the `REPLY` carries a job, so this `resume` tells the events
-apart by `cx.kind` before it calls `plod::job`, which fails with 500 `not_a_reply` at
-any other. A `resume` that does nothing at `TIMEOUT` leaves the connection open, no
-longer waiting. To get the bytes where they went before the wait, the program sets
+can't follow the 101. Only the `REPLY` carries an answer, so this `resume` tells the
+events apart by `cx.kind` before it calls `plod::answer`, which fails with 500
+`not_a_reply` at any other. A `resume` that does nothing at `TIMEOUT` leaves the
+connection open, no longer waiting. To get the bytes where they went before the wait, the program sets
 `cx.state.use` back to the upgrade's variant at the `REPLY` and the `TIMEOUT`; nothing
 restores it otherwise. `plod::end` during the wait ends it and closes the connection. A
 `plod::ask` while the route waits already, as at a `BODY` during a wait, fails with 500
@@ -902,20 +902,16 @@ second job would share. A client can send at any time, so a route that asks at a
 checks `cx.is_waiting()` first.
 
 ```rust
-fn resume(u: Use.Asked, cx) {
+fn resume(u: Use.Lookup, cx) {
     if cx.kind == http::REPLY {
-        resume(cx.job<Asks>(), cx);   // the reply, with its job
+        cx.send(cx.answer<Found>().text);   // the reply
+        cx.state.use = Use.Echo;            // the bytes after go to the upgrade's again
     } else if cx.kind == http::BODY {
-        cx.send(cx.body);             // bytes during the wait
+        cx.send(cx.body);                   // bytes during the wait
     } else if cx.kind == http::TIMEOUT {
         cx.send("timeout");
-        cx.state.use = Use.Echo;      // the bytes after go to the upgrade's again
+        cx.state.use = Use.Echo;
     }
-}
-
-fn resume(u: Asks.Lookup, cx) {
-    cx.send(cx.answer<Found>().text);
-    cx.state.use = Use.Echo;
 }
 ```
 
@@ -929,17 +925,21 @@ and `file` ([page 15](tutorial/15-long-responses.md));
 A lane is the threads that do one kind of slow work, each with a box of its own, built
 on goose-http's `http::Lane`
 ([goose-http's lanes](https://github.com/kaitk/goose-http/blob/main/docs/api.md#lanes)).
-Each lane takes a fixed-mode enum of its jobs, a variant per use case, and has a
-*mark*, a variant of the program's `Use`, that a route waiting on it holds in
-`cx.state.use`. The program writes a `run` case function for each job, which the lane's
-thread calls, and a `resume` for each job, which the worker calls with the reply. The
-reply carries the job back, so the mark's `resume` dispatches on it again:
+Each lane takes a fixed-mode enum of its jobs, a variant per use case. The program
+writes a `run` case function for each job, which the lane's thread calls. A route that
+asks names its `resume` with a variant of the program's `Use`, which `cx.state.use`
+holds while the route waits, and the worker calls that `resume` with the reply, which
+carries the answer alone:
 
 ```rust
 enum Reports { Totals { project: i64 } }
-enum Use { None, Report }
+enum Use { None, Totals }
 struct St { use: Use = Use.None }
-struct App { reports: plod::Lane<Reports, Use> }
+struct App { reports: plod::Lane<Reports> }
+
+cx.get("/projects/:id/totals") {
+    cx.ask(cx.app.reports, Reports.Totals { project: cx.param_int("id") }, Use.Totals);
+};
 
 thread_fn reader(box: http::Box, jobs: plod::Jobs<Reports>) {
     var r = Reader { .. };
@@ -952,10 +952,9 @@ fn run(u: Reports.Totals, r: Reader&, a) {
     a.reply_value(t);
 }
 
-fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
-fn resume(u: Reports.Totals, cx) { cx.json(200, cx.answer<Totals>()); }
+fn resume(u: Use.Totals, cx) { cx.json(200, cx.answer<Totals>()); }
 
-let reports = plod::lane_open<Reports>(http::LaneConfig { threads: 2, .. }, Use.Report, reader);
+let reports = plod::lane_open<Reports>(http::LaneConfig { threads: 2, .. }, reader);
 defer plod::lane_stop(reports);
 plod::run(cfg, App { reports: reports }, worker);
 ```
@@ -963,21 +962,20 @@ plod::run(cfg, App { reports: reports }, worker);
 | Call | Does | Fails with |
 |---|---|---|
 | `http::LaneConfig { threads, slots, size }` | A lane's threads (1; at least 1, at most 64), and each box's `slots`, a power of two of at least 2 (64), of `size` bytes (256). | |
-| `plod::lane_open<U>(cfg, mark, W)` | Opens a `plod::Lane<U, M>` of jobs of the enum `U`, with `mark`, through `http::lane_open`: spawns its threads, each the `thread_fn W(box: http::Box, jobs: plod::Jobs<U>)` with a box of its own. `plod::lane_open<U>(cfg, mark, a, W)` passes each `a` too: `thread_fn W(box: http::Box, jobs: plod::Jobs<U>, a: A)`. A `W` whose `jobs` names another enum than `U` doesn't compile. The `Lane` is flat, so it crosses `http::run` in worker state. | A box that fails to open ends the program. |
+| `plod::lane_open<U>(cfg, W)` | Opens a `plod::Lane<U>` of jobs of the enum `U` through `http::lane_open`: spawns its threads, each the `thread_fn W(box: http::Box, jobs: plod::Jobs<U>)` with a box of its own, whose `size` holds the lane's largest job. `plod::lane_open<U>(cfg, a, W)` passes each `a` too: `thread_fn W(box: http::Box, jobs: plod::Jobs<U>, a: A)`. A `W` whose `jobs` names another enum than `U` doesn't compile. The `Lane` is flat, so it crosses `http::run` in worker state. | A box that fails to open ends the program. |
 | `plod::lane(box, jobs) { u, a => ... }` | A lane thread's loop: the block gets each job, a `U` of `jobs`, a `plod::Jobs<U>`, and `a`, where its reply goes, in the order they came, until the lane is stopped and its box empty; then closes the box. A `return` in the block doesn't compile; `run` may return early. A job the block neither replies to nor fails refuses with 500 `no_reply`. | |
-| `plod::lane_job(jobs, bytes) { u, a => ... }` | One job of `plod::lane`, from a message's bytes: for a thread that writes its own loop, as one doing timed work between jobs does, and for a test that reads the job a route sent, with a `plod::Jobs<U> { .. }` of its own. `plod::lane_of<U>(box, mark)`, a lane of a box with no thread, and a `plod::Jobs<U>` literal passed here are for tests and hand-written loops: nothing checks their `U` against the lane's enum, as `plod::lane_open` checks a thread's. | |
+| `plod::lane_job(jobs, bytes) { u, a => ... }` | One job of `plod::lane`, from a message's bytes: for a thread that writes its own loop, as one doing timed work between jobs does, and for a test that reads the job a route sent, with a `plod::Jobs<U> { .. }` of its own. `plod::lane_of<U>(box)`, a lane of a box with no thread, and a `plod::Jobs<U>` literal passed here are for tests and hand-written loops: nothing checks their `U` against the lane's enum, as `plod::lane_open` checks a thread's. | |
 | `plod::lane_stop(lane)` | `http::lane_stop`: stops every box of `lane` and waits for its threads, each of which takes what its box holds first. A full box can't refuse the stop. Written as `defer plod::lane_stop(lane);` right after the open, so that it runs when `main` returns, after the workers. | |
-| `cx.ask(lane, job, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with the lane's mark in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`, every box is full, or the lane is stopped; 500 `job_too_long`, before the job is sent, when the job is longer than a slot of the lane's box, which no retry admits; 500 `job_too_large`, before the job is sent, when the job and its 4-byte length don't fit one message of the reply; 500 `already_waiting`. With no timer free, 503 `unavailable` too, before the job is sent |
-| `cx.try_ask(lane, job, ms, most)` | `plod::ask`, except that a job it can't admit doesn't fail the route. Returns `http::SENT` once the job is sent, the route waiting as `plod::ask` leaves it, or else why not, with nothing sent or promised and `cx.state.use` as it was: `plod::NO_BUDGET` when the gather budget can't promise `most`, `http::FULL` when every box is full, `http::STALE` once the lane is stopped, `http::TOO_LONG` for a job longer than a slot, or `plod::NO_ROOM` with no timer free for the wait. | 500 `job_too_large`, whose stderr line gives the message size and what the job needs; 500 `already_waiting` |
-| `a.reply_value(v)` | On the lane: replies `v`, a flat value, after the job, in pieces of the worker's message size, each marked as a value's, which the worker collects whole before the `resume` runs. A piece that finds the worker's box full waits for room, a millisecond at a time, until the route's wait ends. Returns false once the route has gone. | The route: 502 `reply_too_large` past the `most` its `plod::ask` gave |
-| `plod::reply(a, data)` | On the lane: replies `data` after the job, in pieces of the worker's message size, for `plod::relay`, waiting for room as `plod::reply_value` does. Returns false once the route has gone. | |
+| `cx.ask(lane, job, u, ms, most)` | Sends `job`, a variant of the lane's enum, to the least busy thread of `lane`, the one whose box holds the fewest, or to the others in turn while each is full, and waits for the reply with `u`, the variant of `Use` whose `resume` gets it, in `cx.state.use` ([Later calls](#4-later-calls)), promised `most` bytes, 64 KB by default, of the worker's gather budget while it waits. A variant of another lane's enum doesn't compile. | 503 `unavailable` with `Retry-After: 1`, before the job is sent, when the gather budget can't promise `most`, every box is full, or the lane is stopped; 500 `job_too_long`, before the job is sent, when the job is longer than a slot of the lane's box, which no retry admits; 500 `already_waiting`. With no timer free, 503 `unavailable` too, before the job is sent |
+| `cx.try_ask(lane, job, u, ms, most)` | `plod::ask`, except that a job it can't admit doesn't fail the route. Returns `http::SENT` once the job is sent, the route waiting as `plod::ask` leaves it, or else why not, with nothing sent or promised and `cx.state.use` as it was: `plod::NO_BUDGET` when the gather budget can't promise `most`, `http::FULL` when every box is full, `http::STALE` once the lane is stopped, `http::TOO_LONG` for a job longer than a slot, or `plod::NO_ROOM` with no timer free for the wait. | 500 `already_waiting` |
+| `a.reply_value(v)` | On the lane: replies `v`, a flat value, in pieces of the worker's message size, each marked as a value's, which the worker collects whole before the `resume` runs. A piece that finds the worker's box full waits for room, a millisecond at a time, until the route's wait ends. Returns false once the route has gone. | The route: 502 `reply_too_large` past the `most` its `plod::ask` gave |
+| `plod::reply(a, data)` | On the lane: replies `data`, in pieces of the worker's message size, for `plod::relay`, waiting for room as `plod::reply_value` does. Returns false once the route has gone. | |
 | `a.fail(status, code)` | On the lane: refuses the job, which fails the route with `status` and `code` before its `resume` runs, waiting for room as `plod::reply_value` does. A domain's `check(e, x)` that calls `x.fail(...)` serves a route's `cx` and a lane's `a` alike. | |
-| `a.try_reply(v)` | On the lane: `plod::reply_value` in one message, which never waits for room. Returns `http::SENT`, or why nothing was sent: `http::FULL` when the worker's box is full, `http::STALE` once the route has gone, or `http::TOO_LONG` when the job, its 4-byte length, and `v` don't fit one message. The job counts as answered either way, so a reply not sent leaves the route to its time limit, 504 `timeout`. | |
+| `a.try_reply(v)` | On the lane: `plod::reply_value` in one message, which never waits for room. Returns `http::SENT`, or why nothing was sent: `http::FULL` when the worker's box is full, `http::STALE` once the route has gone, or `http::TOO_LONG` when `v` doesn't fit one message. The job counts as answered either way, so a reply not sent leaves the route to its time limit, 504 `timeout`. | |
 | `a.try_refuse(status, code)` | On the lane: `plod::fail` in one message, as `plod::try_reply` sends a reply, with its results; `code` is cut to fit. The `run` returns after it. | |
 | `a.still_wanted()` | On the lane: whether the route still waits, for work worth skipping. A snapshot: the route can still go before the reply. | |
-| `cx.job<U>()` | In the mark's `resume`: the job the reply carries back. | 500 `not_a_reply` at another event than `REPLY`; 502 `bad_reply` |
-| `cx.answer<T>()` | In a job's `resume`: the value `plod::reply_value` replied, whole however many pieces it came in. | 502 `bad_reply` for a reply that isn't a `T`, as one `plod::reply` sent in pieces |
-| `cx.relay(status, content_type)` | In a job's `resume`: answers with the bytes `plod::reply` replied after the job, whole, or chunked as the pieces come. | 502 `bad_reply` |
+| `cx.answer<T>()` | In the `resume` the ask named: the value `plod::reply_value` replied, whole however many pieces it came in. | 500 `not_a_reply` at another event than `REPLY`; 502 `bad_reply` for a reply that isn't a `T`, as one `plod::reply` sent in pieces |
+| `cx.relay(status, content_type)` | In the `resume` the ask named: answers with the bytes `plod::reply` replied, whole, or chunked as the pieces come. | 500 `not_a_reply` at another event than `REPLY` |
 
 `plod::try_ask` refuses at admission and leaves what follows to the route: it answers
 its own way, or pauses and asks again within a deadline it keeps in its variant. A
@@ -987,7 +985,7 @@ refusal for load is worth a retry: `http::TOO_LONG` refuses the job itself, ever
 ```rust
 cx.get("/items/:id") {
     let job = Looks.Item { id: cx.param_int("id") };
-    let sent = cx.try_ask(cx.app.items, job);
+    let sent = cx.try_ask(cx.app.items, job, Use.Item);
     guard sent != http::TOO_LONG else { cx.fail(500, "job_too_long"); }
     if sent != http::SENT {
         cx.pause(5, Use.Retry { job: job, until: clock_ns() + 250000000 });
@@ -995,7 +993,7 @@ cx.get("/items/:id") {
 };
 
 fn resume(u: Use.Retry, cx) {
-    let sent = cx.try_ask(cx.app.items, u.job);
+    let sent = cx.try_ask(cx.app.items, u.job, Use.Item);
     if sent == http::SENT { return; }
     guard sent != http::TOO_LONG else { cx.fail(500, "job_too_long"); }
     guard clock_ns() < u.until else { cx.fail(503, "busy"); }
@@ -1032,30 +1030,30 @@ the worker's box, `http::Config.mail_size` bytes, 256 by default, comes in piece
 pieces of a `plod::reply_value` carry a tag bit of their own, `plod::REPLY_VALUE`, and
 the worker collects them in a run of its gather pool, the memory it gathers bodies in,
 up to the `most` bytes `plod::ask` promised the reply from the gather budget
-([Extractors](#3-extractors)): the echoed job, its length, and the
-value. The `resume` runs once,
-at the last piece, with the whole reply, so `plod::job` and `plod::answer` read it as
-they read one message. `most` limits only a reply in pieces: one that fits a single
-message is within `mail_size`, and isn't checked against it. The wait's time limit restarts at each piece. A reply past
-`most` fails the route with 502 `reply_too_large`, or cuts short
-a response already begun, and leaves the mark in `cx.state.use`, as a timeout does. A
-client that goes, or a time limit that passes, before the last piece frees what was
-collected. `plod::reply`'s pieces aren't collected: `plod::relay` sends each on as it
-comes, and the worker holds what the client hasn't taken yet, with no limit but the
-reply's length
-([A slow client](tutorial/13-limits.md#a-slow-client)). Raising `mail_size` to the largest job
-and answer avoids pieces altogether, at the cost of every slot of every worker's box.
-The request state keeps only the mark: what a `resume` needs from the request goes in
-the job, which comes back with the reply.
+([Extractors](#3-extractors)). The `resume` runs once, at the last piece, with the
+whole value, so `plod::answer` reads it as it reads one message. `most` limits only a
+reply in pieces: one that fits a single message is within `mail_size`, and isn't
+checked against it. The wait's time limit restarts at each piece. A reply past `most`
+fails the route with 502 `reply_too_large`, or cuts short a response already begun,
+and leaves the ask's variant in `cx.state.use`, as a timeout does. A client that goes,
+or a time limit that passes, before the last piece frees what was collected.
+`plod::reply`'s pieces aren't collected: `plod::relay` sends each on as it comes, and
+the worker holds what the client hasn't taken yet, with no limit but the reply's length
+([A slow client](tutorial/13-limits.md#a-slow-client)). Raising `mail_size` to the
+largest answer avoids pieces altogether, at the cost of every slot of every worker's
+box.
 
-The reply's first message holds the job, behind its length in 4 bytes, so a job must
-fit one message with them: `plod::ask` fails the route with 500 `job_too_large` before
-it sends a job that doesn't. A lane's enum is fixed-mode, so every job of the lane is
-the size of its largest variant, and adding a larger variant enlarges every job of the
-lane. The job echoed in a reply passes through the reply mail slots, which live in the
-process's memory and aren't erased after they're read, so don't put a secret in a job
-unless the program needs it back: hash a password on the lane, for example, and keep
-only what the `resume` needs.
+A reply carries the answer alone, so `mail_size` is sized for answers, and a job of any
+size the lane's box holds gets its reply in the same slots. A lane's enum is
+fixed-mode, so every job of the lane is the size of its largest variant, and adding a
+larger variant enlarges every slot of the lane's box (`http::LaneConfig.size`), but no
+worker's. What a `resume` needs from the request goes in the variant the route asks
+with, which the request state holds until the exchange ends: keep it to what the
+`resume` reads, an id rather than the text that was written, since the request state
+of every connection is the size of `Use`'s largest variant. A job passes through its
+lane's box, and an answer through the worker's; both live in the process's memory and
+aren't erased after they're read, so hash a password on the lane, for example, and
+reply only what the `resume` needs.
 
 Each `run` and `resume` takes one variant. An overload that takes a whole enum, untyped
 (`fn run(u, r: Reader&, a)`) or typed (`fn resume(u: Reports, cx)`), is an exact match,
@@ -1181,7 +1179,7 @@ Close its Close without the block, and a frame the protocol forbids or a message
 ([goose-http's WebSocket](https://github.com/kaitk/goose-http/blob/main/docs/api.md#websocket)).
 Once the connection closes, from either side, the case function gets `CLOSED`, where
 `ws_read` gives the pool its bytes back, so pass `CLOSED` to it too. A route that waits
-on a lane gets the frames in the mark's `resume`, as for [`plod::upgrade`](#4-later-calls).
+on a lane gets the frames in the `resume` its ask named, as for [`plod::upgrade`](#4-later-calls).
 Its `TIMEOUT` comes to the case function too. With no timer free, `plod::ask` fails
 with 503 in the call, which closes the connection, since no answer can follow the 101; a
 route that would rather go on without the lane calls `plod::try_ask`, which returns
@@ -1282,7 +1280,7 @@ another shape, as the end of this section shows:
 
 A route that fails with 500 also writes one line to stderr, with the code and the
 request's method and path, its query left out, or `at a later call` past the request's:
-`plod: 500 job_too_large at POST /notes: mail_size is 256 bytes; this lane's jobs need 300`.
+`plod: 500 job_too_long at POST /notes`.
 Each worker writes at most 10 a second, the tenth saying so, so a fault every request
 meets can't flood the log. The client gets the bare code. The path is logged as it is,
 as `plod::timed` logs it, so a route that takes a secret, as a reset token, takes it in
@@ -1315,15 +1313,14 @@ the query or the body.
 | 500 | `body_already_read` | `plod::body_in_pieces` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, or `plod::body` after `plod::body_in_pieces` |
 | 500 | `body_too_late` | `plod::body`, `plod::body_in_pieces`, and the extractors that read the body, at a later call than the request's, as in a `resume` |
 | 500 | `file_unreadable` | `plod::file`: a file that couldn't be opened for another reason |
-| 500 | `job_too_large` | `plod::ask`: a job that, with its length, doesn't fit one message of the reply ([Lanes](#41-lanes)) |
 | 500 | `job_too_long` | `plod::ask`: a job longer than a slot of the lane's box ([Lanes](#41-lanes)) |
 | 500 | `no_budget_after_send` | `plod::cors` and `plod::timed` around a `plod::ask`: fields kept for a later answer past the worker's gather budget once the job is sent, which a retry would send again ([Middleware](#2-middleware)) |
 | 500 | `no_reply` | `plod::lane`: a job whose `run` neither replied nor failed |
-| 500 | `not_a_reply` | `plod::job` at another event than `REPLY`, as an upgraded connection's `BODY` during a wait |
+| 500 | `not_a_reply` | `plod::answer` and `plod::relay` at another event than `REPLY`, as an upgraded connection's `BODY` during a wait |
 | 500 | `not_sending` | `plod::pause` without a response begun with `plod::begin` and still open |
 | 500 | `not_served` | `plod::body_in_pieces` or `plod::pause` with a context that `plod::serve` or `serve_one` didn't make |
 | 501 | `not_implemented` | `plod::routes` and `plod::otherwise`: a method HTTP doesn't define; `plod::ws_upgrade` on an HTTP/2 stream |
-| 502 | `bad_reply` | `plod::job`, `plod::answer`, and `plod::relay`: a reply that doesn't hold its job, or a value of the type read |
+| 502 | `bad_reply` | `plod::answer`: a reply that isn't a value of the type read; `plod::on_reply`: a refusal that isn't one |
 | 502 | `reply_too_large` | `plod::ask`: a reply of `plod::reply_value`, in pieces, past the `most` the ask gave ([Lanes](#41-lanes)) |
 | 503 | `unavailable`, with `Retry-After: 1` | `plod::body`, `plod::take` of a schema type, and the form extractors: a body past the worker's gather budget ([Extractors](#3-extractors)); `plod::ask`: a reply past it, every box of the lane full, or the lane stopped ([Lanes](#41-lanes)); `plod::cors` and `plod::timed`: fields kept for a later answer past it; `plod::ask`, `cx.pause`, `cx.after_pass`, and `cx.begin` and `cx.sse_begin` with a pause: no timer free ([Later calls](#4-later-calls)); `cx.unavailable()`, a route's own refusal for load |
 
@@ -1410,7 +1407,7 @@ using an instance it keeps in its request state.
 | `plod::serve_one(text, app, fresh, wakes, cfg) { cx => ... }` | The same, with `wakes`, a `plod::Wake` for each wait of a route that calls `plod::ask` or `plod::pause`, in order |
 | `plod::serve_one(text, app, fresh, wakes, cfg, handle, resume)` | The same, for a program whose `plod::serve` takes `handle` and `resume`; `wakes` and `cfg` are optional |
 | `plod::serve_one(text, app, fresh, cfg, handle, resume) { p => ... }` | The same, with the jobs the route sends: each time the route waits on `plod::ask`, the block offers `p`, its job, to each lane the test plays, with `lane.play_sent(p)`; `cfg` is optional |
-| `lane.play_sent(p) { u, a => ... }` | In that block: takes the jobs from the box of `lane`, a `plod::lane_of<U>(box, mark)`, runs the route's own through the block, as `lane.play` does, and gives the route its reply. The jobs of other requests are dropped without running. |
+| `lane.play_sent(p) { u, a => ... }` | In that block: takes the jobs from the box of `lane`, a `plod::lane_of<U>(box)`, runs the route's own through the block, as `lane.play` does, and gives the route its reply. The jobs of other requests are dropped without running. |
 | `plod::request(method, target, fields, body)` | A request's bytes, for `serve_one`. `fields` is whole lines, each ending in `\r\n`, and a body gets its `Content-Length`; both are optional |
 | `plod::response(bytes, head_request)` | With `import plod.response;`, which needs goose-http's `http.response`: what `serve_one` returned, read into a `plod::Response`: `status`, and `body`, its chunks joined. `head_request: true` reads the answer to a `HEAD`. Bytes that aren't one whole response, as when a failure cut it short, end the program; what follows a 101 is left out |
 | `r.shown()` | `r`'s status and body in one string, for a golden file: `201 {"id":1}` |
@@ -1433,8 +1430,7 @@ is given `Host: localhost`. A chunked body isn't decoded: give a test request a
 `Content-Length`. The response has no `Date` or `Server` field
 ([tutorial](tutorial/09-testing.md)).
 
-A route that calls `plod::ask` sends its job, or gets 503 for a full box, or 500
-`job_too_large` for a job that doesn't fit a message of `cfg.mail_size` bytes. `serve_one`
+A route that calls `plod::ask` sends its job, or gets 503 for a full box. `serve_one`
 then calls the handler again with the reply that `play_sent` or the wait's `Wake` gives,
 as `plod::serve` calls it when the reply comes: as `http::REPLY`, in pieces of
 `cfg.mail_size` bytes with the tags

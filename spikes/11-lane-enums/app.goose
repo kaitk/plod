@@ -1,6 +1,6 @@
-// The program: each lane's jobs, the mark a route waits with, what each
-// lane's thread owns, and the routes. As spike 10's app.goose, with an enum
-// per lane in place of the one Use, and a Use of marks.
+// The program: each lane's jobs, what a route waits with, what each lane's
+// thread owns, and the routes. As spike 10's app.goose, with an enum per
+// lane in place of the one Use.
 import std;
 import http;
 import plod;
@@ -16,8 +16,9 @@ enum Writes {
 enum Reports { ReportTotals { project: i64 } }                  // reports::project
 enum Hashes { AuthPassword { email: u8[..64], password: u8[..64] } }   // auth::sign_in
 
-// The lane a route waits on: one mark per lane, None first.
-enum Use { None, Write, Report, Hash }
+// The reply a route waits on: one variant per job, None first. The package
+// once kept a mark per lane here (README.md).
+enum Use { None, EntryCreate, ReportTotals { project: i64 }, AuthPassword, AuthSession }
 
 struct St { use: Use = Use.None }
 
@@ -27,7 +28,7 @@ struct Writer { entries: entries::Entry[>..]&, sessions: auth::Session[>..]& }
 struct Reader { entries: const entries::Entry[:] }
 struct Hasher { users: const auth::User[:] }
 
-struct App { writer: plod::Lane<Writes, Use>, reports: plod::Lane<Reports, Use>, hasher: plod::Lane<Hashes, Use> }
+struct App { writer: plod::Lane<Writes>, reports: plod::Lane<Reports>, hasher: plod::Lane<Hashes> }
 
 fn handle(cx) {
     plod::routes(cx) { cx =>
@@ -42,8 +43,4 @@ fn handle(cx) {
     };
 }
 
-// Each mark's resume: the job the reply carries back, dispatched again.
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Write, cx) { resume(plod::job<Writes>(cx), cx); }
-fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
-fn resume(u: Use.Hash, cx) { resume(plod::job<Hashes>(cx), cx); }

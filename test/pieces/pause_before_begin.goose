@@ -13,7 +13,7 @@ enum Use { None, Delay { ms: i64 }, Slow, Raw }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Jobs, Use>, calls: i64 = 0 }
+struct App { to: plod::Lane<Jobs>, calls: i64 = 0 }
 
 let CORS = plod::Cors { origins: "https://a.example", expose: "X-Delay", .. };
 let ALLOWED = "Access-Control-Allow-Origin: https://a.example\r\nAccess-Control-Expose-Headers: X-Delay\r\nVary: Origin\r\n";
@@ -24,13 +24,13 @@ fn resume(u: Use.Delay, cx) {
     cx.app.calls++;
     guard cx.kind == http::TIMEOUT || cx.kind == http::WAKE else { plod::fail(cx, 500, "unexpected_event"); }
     if u.ms < 0 {
-        plod::ask(cx, cx.app.to, Jobs.Slow { ms: -u.ms });
+        plod::ask(cx, cx.app.to, Jobs.Slow { ms: -u.ms }, Use.Slow);
     } else {
         plod::text(cx, 200, str(u.ms));
     }
 }
 
-fn resume(u: Use.Slow, cx) { resume(plod::job<Jobs>(cx), cx); }
+fn resume(u: Use.Slow, cx) { plod::text(cx, 200, str("asked ", plod::answer<i64>(cx))); }
 
 // Woken, waits again with http::later, as a long poll did before plod::pause
 // returned its address; its TIMEOUT is still the route's.
@@ -42,8 +42,6 @@ fn resume(u: Use.Raw, cx) {
         plod::text(cx, 200, "timed out");
     }
 }
-
-fn resume(u: Jobs.Slow, cx) { plod::text(cx, 200, str("asked ", plod::answer<i64>(cx))); }
 
 fn handle(cx) {
     if plod::resumed(cx) {
@@ -66,7 +64,7 @@ fn handle(cx) {
                     plod::pause(cx, 10, Use.Delay { ms: 10 });
                 };
                 plod::get(cx, "/ask-then-pause") {
-                    plod::ask(cx, cx.app.to, Jobs.Slow { ms: 10 });
+                    plod::ask(cx, cx.app.to, Jobs.Slow { ms: 10 }, Use.Slow);
                     plod::pause(cx, 10, Use.Delay { ms: 10 });
                 };
             };
@@ -84,7 +82,7 @@ fn has_timing(out: const u8[:]) -> bool {
 fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Jobs>(box, Use.Slow) };
+    var app = App { to: plod::lane_of<Jobs>(box) };
     fn req(target: const u8[:], wakes: const plod::Wake[:]) -> u8[>..] {
         app.calls = 0;
         return plod::serve_one(expect::request("GET", target, "Origin: https://a.example\r\n"), app, St { .. },

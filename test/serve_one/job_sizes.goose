@@ -1,8 +1,8 @@
-// The sizes a reply's job and a refusal's code take: a job whose image is
-// longer than 64 KB, which the reply's 4-byte length carries back, in one
-// message and with the value after it in a second, and in messages too
-// small for it; and a refusal's code longer than a message, which plod::play
-// gives whole and serve_one cuts to fit, as the lane does on the real path.
+// The sizes a job and a refusal's code take: a job whose image is longer
+// than 64 KB, asked with messages of the default 256 bytes, whose reply is
+// its value alone; and a refusal's code longer than a message, which
+// plod::play gives whole and serve_one cuts to fit, as the lane does on the
+// real path.
 import std;
 import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
 import plod from "../../";
@@ -14,11 +14,11 @@ enum Bigs { Blob { n: i64, s: u8[..70000] } }
 // A job its lane refuses with a code of n bytes.
 enum Codes { Refuse { n: i64 } }
 
-enum Use { None, Big, Code }
+enum Use { None, Blob { n: i64 }, Refuse }
 
 struct St { use: Use = Use.None }
 
-struct App { bigs: plod::Lane<Bigs, Use>, codes: plod::Lane<Codes, Use> }
+struct App { bigs: plod::Lane<Bigs>, codes: plod::Lane<Codes> }
 
 fn blob() -> Bigs {
     var s: u8[..70000] = [];
@@ -31,20 +31,18 @@ fn handle(cx) {
         plod::on_reply(cx) { resume(cx.state.use, cx); };
     } else {
         plod::route(cx) {
-            if cx.req.target == "/big" { plod::ask(cx, cx.app.bigs, blob(), 5000, 1 << 20); } else { plod::ask(cx, cx.app.codes, Codes.Refuse { n: 300 }); }
+            if cx.req.target == "/big" {
+                plod::ask(cx, cx.app.bigs, blob(), Use.Blob { n: 3 });
+            } else {
+                plod::ask(cx, cx.app.codes, Codes.Refuse { n: 300 }, Use.Refuse);
+            }
         };
     }
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Big, cx) { resume(plod::job<Bigs>(cx), cx); }
-fn resume(u: Use.Code, cx) { resume(plod::job<Codes>(cx), cx); }
-
-fn resume(u: Bigs.Blob, cx) {
-    plod::text(cx, 200, str(u.n, " ", u.s.len, " ", u.s[69999..], " ", plod::answer<i64>(cx)));
-}
-
-fn resume(u: Codes.Refuse, cx) { plod::fail(cx, 500, "not_reached"); }
+fn resume(u: Use.Blob, cx) { plod::text(cx, 200, str(u.n, " ", plod::answer<i64>(cx))); }
+fn resume(u: Use.Refuse, cx) { plod::fail(cx, 500, "not_reached"); }
 
 fn run(u: Bigs.Blob, a) { plod::reply_value(a, u.s.len + u.n); }
 
@@ -59,21 +57,18 @@ fn main() {
     http::exit_on_error(e);
     let code_box, e2 = http::mail_open(4, 256);
     http::exit_on_error(e2);
-    var app = App { bigs: plod::lane_of<Bigs>(big_box, Use.Big), codes: plod::lane_of<Codes>(code_box, Use.Code) };
+    var app = App { bigs: plod::lane_of<Bigs>(big_box), codes: plod::lane_of<Codes>(code_box) };
     fn answer(target: const u8[:], wakes: const plod::Wake[:], cfg: http::Config) -> u8[>..] {
         return plod::serve_one(expect::request("GET", target), app, St { .. }, wakes, cfg) { cx => handle(cx); };
     }
 
-    // The job back whole, in one message, and with the value in a second.
+    // The reply is the value alone, whatever the job's size, so the default
+    // message size takes it.
     let p = plod::play(app.bigs, blob()) { u, a => run(u, a); };
-    let head = p.data.len - plod::value_bytes(70003).len;
-    print("a job's head of ", head, " bytes");
-    let one = answer("/big", [plod::wake(p)], http::Config { mail_size: 1 << 17, .. });
-    print("in one message: ", expect::status_of(one), " ", expect::body_of(one));
-    let two = answer("/big", [plod::wake(p)], http::Config { mail_size: head as i32, .. });
-    print("the value after it: ", expect::status_of(two), " ", expect::body_of(two));
-    let short = answer("/big", [plod::wake(p)], http::Config { mail_size: (head - 1) as i32, .. });
-    print("in messages of ", head - 1, ": ", expect::status_of(short), " ", expect::body_of(short));
+    print("a job of ", plod::value_bytes(blob()).len, " bytes, its reply the value alone: ",
+          p.data == plod::value_bytes(70003));
+    let big = answer("/big", [plod::wake(p)], http::Config { .. });
+    print("in messages of ", (http::Config { .. }).mail_size, ": ", expect::status_of(big), " ", expect::body_of(big));
 
     // A code longer than a message: play keeps it whole, and serve_one cuts
     // it to the message, as the lane cuts it to the size the ask gave.

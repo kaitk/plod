@@ -18,14 +18,14 @@ import .app;
 // How long each statement takes, as a query over a network would.
 let DELAY_MS: i64 = 20;
 
-thread_fn worker(cfg: http::Config, lane: plod::Lane<DbJob, Use>) {
+thread_fn worker(cfg: http::Config, lane: plod::Lane<DbJob>) {
     var conn = db::open(DELAY_MS);
     var app = App { conn: conn, db: lane };
     http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume));
 }
 
 fn main() {
-    let lane = plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, DELAY_MS, database);
+    let lane = plod::lane_open<DbJob>(http::LaneConfig { .. }, DELAY_MS, database);
     defer plod::lane_stop(lane);
     let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
     plod::run(cfg, lane, worker);

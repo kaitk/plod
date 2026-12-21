@@ -12,7 +12,7 @@ import expect from "../";
 
 enum Jobs { Write }
 
-enum Use { None, Up, Own, Asked }
+enum Use { None, Up, Own, Write }
 
 struct St { use: Use = Use.None, size: i64 = 0 }
 
@@ -30,7 +30,7 @@ fn resume(u: Use.Up, cx) {
     }
 }
 
-fn resume(u: Use.Asked, cx) { plod::fail(cx, 500, "not_waiting"); }
+fn resume(u: Use.Write, cx) { plod::fail(cx, 500, "not_waiting"); }
 
 fn resume(u: Use.Own, cx) {
     if cx.kind == http::CLOSED { cx.app.log.append("CLOSED"); } else { plod::text(cx, 200, "woke"); }
@@ -62,15 +62,15 @@ fn own(budget: i64, log: u8[>..]&) -> u8[>..] {
 fn asked(log: u8[>..]&, begun: bool) -> u8[>..], bool {
     let box, e = http::mail_open(4, 256);
     http::exit_on_error(e);
-    let lane = plod::lane_of<Jobs>(box, Use.Asked);
+    let lane = plod::lane_of<Jobs>(box);
     var app = App { log: log };
     http::gather_budget(plod::REPLY_LIMIT + 4);
     let out = plod::serve_one(expect::request("GET", "/ask", "Origin: https://a.example\r\n"), app, St { .. }, []) { cx =>
         if plod::resumed(cx) {
             resume(cx.state.use, cx);
         } else {
-            if begun { plod::begin(cx, 200, "text/plain", -1, Use.Asked); }
-            plod::cors(cx, plod::Cors { origins: "https://a.example" }) { plod::ask(cx, lane, Jobs.Write); };
+            if begun { plod::begin(cx, 200, "text/plain", -1, Use.Write); }
+            plod::cors(cx, plod::Cors { origins: "https://a.example" }) { plod::ask(cx, lane, Jobs.Write, Use.Write); };
         }
     };
     http::gather_budget(http::GATHER_BUDGET);

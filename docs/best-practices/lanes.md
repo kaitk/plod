@@ -53,8 +53,9 @@ boxes still take theirs.
 
 Each lane's jobs are an enum of its own in [`lanes/app.goose`](lanes/app.goose), a
 variant per use case, with the route that asks for it in a comment, a route's jobs
-together and in the order they run. `Use` has a *mark* for each lane: what a route
-waiting on that lane keeps in its request state.
+together and in the order they run. `Use` has a variant for each job's reply, named after
+the job: what a route that asks keeps in its request state, with what its `resume`
+reads.
 
 ```rust
 // Each lane's jobs: a use case each, and the route that asks for it, a
@@ -66,8 +67,9 @@ enum Writes {
 enum Reports { ReportTotals { project: i64, ms: i64 } }               // reports::project
 enum Hashes { AuthPassword { email: u8[..64], password: u8[..64] } }  // auth::sign_in
 
-// The lane a route waits on: a mark for each lane, or None.
-enum Use { None, Write, Report, Hash }
+// What a route waits on: the reply to each job, named after it, with the
+// fields its resume reads, or None.
+enum Use { None, EntryCreate, AuthSession, ReportTotals, AuthPassword }
 ```
 
 Every route that waits, and each of its jobs, is then listed in one place, so a reader
@@ -122,7 +124,7 @@ lane more threads, each with its own box, rather than make one box larger
 <details>
 <summary>How <code>main.goose</code> starts the lanes</summary>
 
-`main` opens each lane with `plod::lane_open`, naming its jobs' enum and its mark. It
+`main` opens each lane with `plod::lane_open`, naming its jobs' enum. It
 starts the lane's threads, each with a box of its own, with slots of 256 bytes to fit
 the largest job a route sends. It gives the workers the lanes in `App`, which a route
 reads as `cx.app.writer`. At shutdown, `defer plod::lane_stop` stops each lane once
@@ -130,9 +132,9 @@ reads as `cx.app.writer`. At shutdown, `defer plod::lane_stop` stops each lane o
 
 ```rust
     let app = App {
-        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, Use.Write, writer),
-        reports: plod::lane_open<Reports>(http::LaneConfig { slots: REPORTS_SLOTS, .. }, Use.Report, reports),
-        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, Use.Hash, hasher),
+        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: WRITER_SLOTS, .. }, writer),
+        reports: plod::lane_open<Reports>(http::LaneConfig { slots: REPORTS_SLOTS, .. }, reports),
+        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: HASHER_SLOTS, .. }, hasher),
     };
     // A flag in each box, not a message: a full box can't refuse it. Each
     // lane_stop waits for its lane's threads, once main returns.
@@ -190,8 +192,8 @@ while the hasher works. From [`lanes/auth/routes.goose`](lanes/auth/routes.goose
 fn sign_in(cx) {
     let email = cx.form_req("email");
     let password = cx.form_req("password");
-    // Returns at once; at the reply, the worker calls resume(u: Hashes.AuthPassword, cx).
-    cx.ask(cx.app.hasher, Hashes.AuthPassword { email: email, password: password });
+    // Returns at once; at the reply, the worker calls resume(u: Use.AuthPassword, cx).
+    cx.ask(cx.app.hasher, Hashes.AuthPassword { email: email, password: password }, Use.AuthPassword);
 }
 ```
 
@@ -310,30 +312,28 @@ The lane then spends its time only on reports that clients are still waiting for
 
 A route that asks a lane returns at once, and the worker serves other connections. When
 the reply arrives, the worker calls the route again, at the `resume` case function of
-the lane's mark. The reply carries its job back, so that `resume` dispatches again, to
-the `resume` for the job. From [`lanes/app.goose`](lanes/app.goose):
+the `Use` variant the route named when it asked. From
+[`lanes/entries/routes.goose`](lanes/entries/routes.goose):
 
 ```rust
-// Each mark's resume: the reply carries its job back, which resume
-// dispatches on again, to the domain's resume for that job.
-fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
-fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
-fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
-fn resume(u: Use.Hash, cx) { resume(cx.job<Hashes>(), cx); }
+    // Returns at once; at the reply, the worker calls resume(u: Use.EntryCreate, cx).
+    cx.ask(cx.app.writer, Writes.EntryCreate { input: input }, Use.EntryCreate);
 ```
 
-A job's `resume` gets the job as the route sent it, so what it needs from the request
-travels in the job, and the request state keeps only the mark. A job and its answer
-longer than one message of the worker's box, 256 bytes by default, come in pieces,
-which the worker collects within the reply limit `plod::ask` takes, promised from its
-gather budget, before the `resume` runs
+The reply carries only the lane's answer. What the `resume` needs from the request goes
+in the variant's fields, which the request state keeps while the route waits: only the
+fields the `resume` reads, since every connection's request state is the size of the
+largest variant. A message's text or a password belongs in the job, which goes to the
+lane and doesn't come back. An answer longer than one message of the worker's box, 256
+bytes by default, comes in pieces, which the worker collects within the reply limit
+`plod::ask` takes, promised from its gather budget, before the `resume` runs
 ([Lanes](../reference.md#41-lanes)). To send a long answer on as it comes, reply with
 `plod::reply` and answer with `plod::relay`
 ([A reply in pieces](../tutorial/12-two-lanes.md#a-reply-in-pieces)).
 
 Write a `run` and a `resume` for each variant, never one that takes the whole enum. An
-overload of `run(u, w: Writer&, a)` with `u` untyped, or of `resume(u: Writes, cx)`,
-matches every job exactly, so it takes every call, and the variants' own cases never
+overload of `run(u, w: Writer&, a)` with `u` untyped, or of `resume(u: Use, cx)`,
+matches every variant exactly, so it takes every call, and the variants' own cases never
 run. The compiler doesn't warn. `plod::lane` answers 500 `no_reply` for a catch-all
 `run` that doesn't reply, but nothing catches a catch-all `resume`
 ([reference](../reference.md#41-lanes)).
@@ -355,7 +355,7 @@ fn ::run(u: Writes.EntryCreate, w: Writer&, a) {
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.EntryCreate, cx) { cx.json(201, cx.answer<entries::Entry>()); }
+fn ::resume(u: Use.EntryCreate, cx) { cx.json(201, cx.answer<entries::Entry>()); }
 ```
 
 `plod::answer<T>` fails the route with 502 `bad_reply` for a reply that isn't a `T`, so
@@ -371,8 +371,8 @@ three steps:
 | Step | Does | Then |
 |---|---|---|
 | `sign_in` | Reads the email and password | Asks the hasher with `Hashes.AuthPassword` |
-| `resume(u: Hashes.AuthPassword, cx)` | Runs once the hasher accepted the password; a wrong one has failed the route with 401 | Asks the writer with `Writes.AuthSession` |
-| `resume(u: Writes.AuthSession, cx)` | Answers 201 with the session | |
+| `resume(u: Use.AuthPassword, cx)` | Runs once the hasher accepted the password; a wrong one has failed the route with 401 | Asks the writer with `Writes.AuthSession` |
+| `resume(u: Use.AuthSession, cx)` | Answers 201 with the session | |
 
 A wrong password fails at the first step, and the writer never sees it. Keep a route to
 one slow step where you can: each wait has its own time limit and its own 503, and a 503
@@ -380,9 +380,9 @@ at the second step comes after the first lane has done its work.
 
 ### 6.5.3 Structuring a route that waits
 
-A route that waits takes four pieces in two files: a variant of its lane's enum in
-`app.goose`, and in its domain's `routes.goose`, the route, the job's `run`, and its
-`resume`, in the order they run. For a second step, the next job's `run` and `resume`
+A route that waits takes five pieces in two files: a variant of its lane's enum and one
+of `Use` in `app.goose`, and in its domain's `routes.goose`, the route, the job's `run`,
+and its `resume`, in the order they run. For a second step, the next job's `run` and `resume`
 follow. Each function opens with a comment saying where it runs: on the worker or on a
 lane. Each `plod::ask` names the `resume` it leads to.
 
@@ -402,9 +402,9 @@ hasher's `run`:
 
 ```rust
 // On the worker: the route's second wait, on the writer lane: at the reply,
-// resume(u: Writes.AuthSession, cx).
-fn ::resume(u: Hashes.AuthPassword, cx) {
-    cx.ask(cx.app.writer, Writes.AuthSession { user: cx.answer<i64>() });
+// resume(u: Use.AuthSession, cx).
+fn ::resume(u: Use.AuthPassword, cx) {
+    cx.ask(cx.app.writer, Writes.AuthSession { user: cx.answer<i64>() }, Use.AuthSession);
 }
 
 // On the writer lane: one write. The writer's sessions stand in for the
@@ -416,7 +416,7 @@ fn ::run(u: Writes.AuthSession, w: Writer&, a) {
 }
 
 // On the worker: the answer.
-fn ::resume(u: Writes.AuthSession, cx) { cx.json(201, cx.answer<auth::Session>()); }
+fn ::resume(u: Use.AuthSession, cx) { cx.json(201, cx.answer<auth::Session>()); }
 ```
 
 </details>
@@ -504,29 +504,29 @@ reaches the route, and its admission is never given back. The HttpArena entry's
 ```text
 guard admitted < admission else { cx.fail(503, "busy"); }
 cx.own_waits(Use.None);
-let sent = cx.try_ask(caches[owner % caches.len], job, 5000, REPLY_SLOT);
+let sent = cx.try_ask(caches[owner % caches.len], job, u, 5000, REPLY_SLOT);
 guard sent != http::TOO_LONG else { cx.fail(500, "job_too_long"); }
 guard sent == http::SENT else { cx.fail(503, "unavailable"); }
 admitted++;
 ```
 
-Give the admission back at the route's first later call with the lane's mark, before
-`plod::on_reply`. That call carries the ask's outcome: the reply, the lane's refusal, the
-`TIMEOUT`, or the `CLOSED`, and only one of them comes. `plod::on_reply` answers a
-refusal before the mark's `resume` runs, so the count can't wait for the `resume`. The
-entry's `on_call`:
+Give the admission back at the route's first later call with a variant an ask named,
+before `plod::on_reply`. That call carries the ask's outcome: the reply, the lane's
+refusal, the `TIMEOUT`, or the `CLOSED`, and only one of them comes. `plod::on_reply`
+answers a refusal before the variant's `resume` runs, so the count can't wait for the
+`resume`. The entry's `on_call`:
 
 ```text
 if cx.resumed() {
     match cx.state.use {
-        Cache => { admitted--; },
+        Item, Update, User => { admitted--; },
         _ => {},
     }
     cx.on_reply() { resume(cx.state.use, cx); };
 }
 ```
 
-The mark's `resume` tells the outcomes apart by `cx.kind`. `http::REPLY` decodes the
+Each variant's `resume` tells the outcomes apart by `cx.kind`. `http::REPLY` decodes the
 reply. `http::TIMEOUT` answers 504 and never asks again, since a write may have run.
 `http::CLOSED` returns.
 
@@ -535,7 +535,7 @@ reply. `http::TIMEOUT` answers 504 and never asks again, since a write may have 
 | Setting | Size | Why |
 |---|---|---|
 | A worker's box, `Config.mail_slots` | A power of two, with *A* what the worker's other senders leave, such as a pool's hand-over per connection | A reply for each admitted ask, and room for replies to asks that ended while their replies were in flight. Rounding *A* plus the others up to a power of two would leave half the box empty |
-| A worker's message, `Config.mail_size` | The largest reply: the job, its 4-byte length, and the value | Each reply takes one slot. `plod::try_reply` returns `http::TOO_LONG` for a reply that doesn't fit, which the lane refuses with 500 |
+| A worker's message, `Config.mail_size` | The largest reply value | Each reply takes one slot. `plod::try_reply` returns `http::TOO_LONG` for a reply that doesn't fit, which the lane refuses with 500 |
 | A worker's waits, `Config.max_waiting` | *A*, plus the worker's other waits | Each admitted ask holds one wait, and its outcome frees it |
 | A lane's box, `LaneConfig.slots` | Its share of every worker's admissions, `workers × A / lanes`, to a power of two | 3 and 10 lanes at their share refused nothing under healthy load: at *A* = 256 under 256 connections, three runs each, and at *A* = 1,024 under 1,024 connections, one run each. Not every worker's admissions: a hot key can send them all to one lane, whose box then refuses them |
 | The reply's promise, `plod::try_ask`'s `most` | One message | A reply in one message collects no pieces |

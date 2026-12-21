@@ -11,7 +11,7 @@ fn main() {
     // The worker state main.goose's worker builds, with an empty lane: these
     // routes don't ask the writer.
     var projects: projects::Project[>..] = [];
-    var a = App { projects: projects, writer: plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write } };
+    var a = App { projects: projects, writer: plod::Lane<Writes> { lane: http::Lane { .. } } };
     fn answer(text: const u8[:]) -> u8[>..] {
         let out = plod::serve_one(text, a, St { .. }) { cx => handle(cx); };
         return plod::response(out).shown();

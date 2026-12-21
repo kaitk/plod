@@ -141,9 +141,9 @@ request's path through the application.
 |---|---|---|
 | Lane | What it does | `writer`, `reports`, `hasher` |
 | Its enum of jobs | What it does, as a plural noun | `Writes`, `Reports`, `Hashes` |
-| Its mark | The lane's work, in `Use` | `Use.Write`, `Use.Report`, `Use.Hash` |
 | Job | A variant: the domain, and the operation or what the job is for | `Writes.ProjectCreate`, `Hashes.AuthPassword` |
-| Its case functions | `run` on the lane, `resume` on the worker | `run(u: Writes.ProjectCreate, w: Writer&, a)`, `resume(u: Writes.ProjectCreate, cx)` |
+| Its reply's wait | The job's name, in `Use`, with the fields its `resume` reads | `Use.ProjectCreate`, `Use.AuthPassword` |
+| Its case functions | `run` on the lane, `resume` on the worker | `run(u: Writes.ProjectCreate, w: Writer&, a)`, `resume(u: Use.ProjectCreate, cx)` |
 | Query | A query verb and a noun | `find_project`, `list_projects`, `insert_project` |
 
 ---

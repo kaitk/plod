@@ -60,7 +60,9 @@ enum Use {
     Echo,
     Items { lo: i64, hi: i64, limit: i64 },
     Fortunes,
-    Cache,
+    Item,
+    Update,
+    User,
 }
 
 struct St {
@@ -122,17 +124,18 @@ fn handle(cx) {
             guard has_user else { plod::fail(cx, 401, "unauthorized"); }
             plod::get(cx, "/items/:id") {
                 let id = plod::param_int(cx, "id");
-                ask_cache(cx, id, id, CacheJob.Item { id: id });
+                ask_cache(cx, id, id, CacheJob.Item { id: id }, Use.Item);
             };
             plod::post(cx, "/items/:id") {
                 let id = plod::param_int(cx, "id");
                 let b = plod::take<ItemUpdate>(cx);
-                ask_cache(cx, id, id, CacheJob.Update { id: id, name: b.name, price: b.price, quantity: b.quantity });
+                ask_cache(cx, id, id, CacheJob.Update { id: id, name: b.name, price: b.price, quantity: b.quantity },
+                          Use.Update);
             };
             plod::get(cx, "/me") {
                 let id = plod::int_of(cx, user, "X-User-Id");
                 turn++;
-                ask_cache(cx, id, turn, CacheJob.User { id: id });
+                ask_cache(cx, id, turn, CacheJob.User { id: id }, Use.User);
             };
         };
         plod::grpc_unimplemented(cx);
@@ -491,13 +494,12 @@ enum CacheJob {
 // clock, and, in a reply, whether it came from the cache.
 struct Cached<T> { v: T, until: i64 = 0, hit: bool = false }
 
-var caches: plod::Lane<CacheJob, Use>[>..];
+var caches: plod::Lane<CacheJob>[>..];
 
 // The worker's count of /api/me requests, which picks their lanes.
 var turn = 0;
 
-// A reply's slot, which holds a whole reply: a Cached<Item>, the job it
-// echoes, and the job's length take about 300 bytes.
+// A reply's slot, which holds a whole reply, a Cached<Item>.
 let REPLY_SLOT: i32 = 512;
 
 // A worker's box: a reply for each ask it admits and a hand-over for each
@@ -519,7 +521,7 @@ fn open_caches(cfg: http::Config&) {
     let workers = http::worker_count(cfg);
     let lane_slots = power_of_two((workers * admission + cache_lanes - 1) / cache_lanes);
     for i in cache_lanes {
-        caches.push(plod::lane_open<CacheJob>(http::LaneConfig { slots: lane_slots, .. }, Use.Cache, cache));
+        caches.push(plod::lane_open<CacheJob>(http::LaneConfig { slots: lane_slots, .. }, cache));
     }
     cfg.mail_slots = REPLY_SLOTS;
     cfg.mail_size = REPLY_SLOT;
@@ -539,33 +541,32 @@ fn stop_caches() {
     for l in caches { plod::lane_stop(l); }
 }
 
-// Sends job to the lane that owner picks. Past the admission it answers 503
-// busy, and where the lane's box is full 503 unavailable.
-fn ask_cache(cx, id: i64, owner: i64, job: CacheJob) {
+// Sends job to the lane that owner picks, resuming at u. Past the admission
+// it answers 503 busy, and where the lane's box is full 503 unavailable.
+fn ask_cache(cx, id: i64, owner: i64, job: CacheJob, u: Use) {
     guard id > 0 else { plod::fail(cx, 404, "not_found"); }
     guard caches.len > 0 else { plod::fail(cx, 503, "no_cache"); }
     guard admitted < admission else { plod::fail(cx, 503, "busy"); }
     // The route gets its wait's TIMEOUT and CLOSED, so that every outcome
     // reaches on_call, which ends the admission.
     plod::own_waits(cx, Use.None);
-    let sent = plod::try_ask(cx, caches[owner % caches.len], job, 5000, REPLY_SLOT);
+    let sent = plod::try_ask(cx, caches[owner % caches.len], job, u, 5000, REPLY_SLOT);
     guard sent != http::TOO_LONG else { plod::fail(cx, 500, "job_too_long"); }
     guard sent == http::SENT else { plod::fail(cx, 503, "unavailable"); }
     admitted++;
 }
 
-// An ask's outcome: its reply; its time limit, 504, which doesn't ask again,
-// since an update may have run; or CLOSED, the client gone.
-fn resume(u: Use.Cache, cx) {
-    if cx.kind == http::REPLY {
-        resume(plod::job<CacheJob>(cx), cx);
-    } else if cx.kind == http::TIMEOUT {
-        plod::fail(cx, 504, "timeout");
-    }
+fn resume(u: Use.Item, cx) { if replied(cx) { cached(cx, plod::answer<Cached<Item>>(cx)); } }
+fn resume(u: Use.User, cx) { if replied(cx) { cached(cx, plod::answer<Cached<User>>(cx)); } }
+fn resume(u: Use.Update, cx) { if replied(cx) { plod::empty(cx, 204); } }
+
+// Whether an ask's outcome is its reply. Its time limit fails with 504,
+// which doesn't ask again, since an update may have run; CLOSED is the
+// client gone.
+fn replied(cx) -> bool {
+    if cx.kind == http::TIMEOUT { plod::fail(cx, 504, "timeout"); }
+    return cx.kind == http::REPLY;
 }
-fn resume(u: CacheJob.Item, cx) { cached(cx, plod::answer<Cached<Item>>(cx)); }
-fn resume(u: CacheJob.User, cx) { cached(cx, plod::answer<Cached<User>>(cx)); }
-fn resume(u: CacheJob.Update, cx) { plod::empty(cx, 204); }
 
 // Answers c's row as JSON, with X-Cache.
 fn cached(cx, c) {
@@ -698,7 +699,7 @@ fn on_call(cx) {
         // A cache ask's outcome, whichever reaches the route, a refusal
         // included, ends its admission.
         match cx.state.use {
-            Cache => { admitted--; },
+            Item, Update, User => { admitted--; },
             _ => {},
         }
         plod::on_reply(cx) { resume(cx.state.use, cx); };

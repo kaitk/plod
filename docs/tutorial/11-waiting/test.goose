@@ -33,7 +33,7 @@ fn main() {
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
     var c = db::open(0);
-    var app = App { conn: c, db: plod::lane_of<DbJob>(box, Use.Db) };
+    var app = App { conn: c, db: plod::lane_of<DbJob>(box) };
 
     // The use cases, played as the lane runs them, on the test's connection.
     expect(app.db.play(DbJob.Assign { project: 1, task: 3, user: 1, assignee: 2 }) { u, a => run(u, c, a); },

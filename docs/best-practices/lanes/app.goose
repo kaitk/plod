@@ -17,8 +17,9 @@ enum Writes {
 enum Reports { ReportTotals { project: i64, ms: i64 } }               // reports::project
 enum Hashes { AuthPassword { email: u8[..64], password: u8[..64] } }  // auth::sign_in
 
-// The lane a route waits on: a mark for each lane, or None.
-enum Use { None, Write, Report, Hash }
+// What a route waits on: the reply to each job, named after it, with the
+// fields its resume reads, or None.
+enum Use { None, EntryCreate, AuthSession, ReportTotals, AuthPassword }
 
 struct St { use: Use = Use.None }
 
@@ -30,7 +31,7 @@ struct Hasher { users: const auth::User[:] }
 
 // The lanes the routes send their jobs to: plod::ask takes a lane's least
 // busy thread, and only that lane's jobs.
-struct App { writer: plod::Lane<Writes, Use>, reports: plod::Lane<Reports, Use>, hasher: plod::Lane<Hashes, Use> }
+struct App { writer: plod::Lane<Writes>, reports: plod::Lane<Reports>, hasher: plod::Lane<Hashes> }
 
 fn handle(cx) {
     cx.routes() { cx =>
@@ -41,9 +42,5 @@ fn handle(cx) {
     };
 }
 
-// Each mark's resume: the reply carries its job back, which resume
-// dispatches on again, to the domain's resume for that job.
+// A later call with nothing awaited. Each job's resume is in its domain.
 fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
-fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
-fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
-fn resume(u: Use.Hash, cx) { resume(cx.job<Hashes>(), cx); }

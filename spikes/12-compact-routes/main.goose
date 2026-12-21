@@ -17,7 +17,7 @@ enum Use { None, Slow }
 
 struct St { use: Use = Use.None }
 
-struct App { to: plod::Lane<Jobs, Use> }
+struct App { to: plod::Lane<Jobs> }
 
 fn admin(cx) -> bool {
     let v, has = plod::header(cx, "X-Admin");
@@ -30,8 +30,7 @@ fn project(cx, id: i64) {
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Slow, cx) { resume(plod::job<Jobs>(cx), cx); }
-fn resume(u: Jobs.Slow, cx) { plod::text(cx, 200, str("slow ", plod::answer<i64>(cx))); }
+fn resume(u: Use.Slow, cx) { plod::text(cx, 200, str("slow ", plod::answer<i64>(cx))); }
 
 fn run(u: Jobs.Slow, a) { plod::reply_value(a, u.n * 7); }
 
@@ -70,7 +69,7 @@ inline fn signed_in_b<F>(cx) {
 // Today's form, plod::otherwise included, as a program has it before it moves.
 fn old(cx) {
     if plod::on(cx, "GET", "/list") { plod::text(cx, 200, "list"); }
-    else if plod::on(cx, "GET", "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 3 }); }
+    else if plod::on(cx, "GET", "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 3 }, Use.Slow); }
     else { plod::otherwise(cx); }
 }
 
@@ -91,7 +90,7 @@ fn long(cx) {
         } else if plod::on(cx, "PUT", "/upload") {
             plod::route(cx) { plod::text(cx, 200, str(plod::body(cx).len)); };
         } else if plod::on(cx, "GET", "/slow") {
-            plod::route(cx) { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }); };
+            plod::route(cx) { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }, Use.Slow); };
         } else if compact::scope(cx, "/reports") {
             plod::route(cx) {
                 plod::bearer(cx) { token =>
@@ -125,7 +124,7 @@ fn short(cx) {
         // A guard: the route matches only for an admin.
         if admin(cx) { compact::get(cx, "/admin") { plod::text(cx, 200, "admin"); }; }
         compact::put(cx, "/upload") { plod::text(cx, 200, str(plod::body(cx).len)); };
-        compact::get(cx, "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }); };
+        compact::get(cx, "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }, Use.Slow); };
         if compact::scope(cx, "/reports") {
             // Middleware that fails, inside routes' one route.
             plod::bearer(cx) { token =>
@@ -151,7 +150,7 @@ fn short_b(cx) {
         marked::delete(cx, "/projects/:id") { plod::empty(cx, 204); };
         if admin(cx) { marked::get(cx, "/admin") { plod::text(cx, 200, "admin"); }; }
         marked::put(cx, "/upload") { plod::text(cx, 200, str(plod::body(cx).len)); };
-        marked::get(cx, "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }); };
+        marked::get(cx, "/slow") { plod::ask(cx, cx.app.to, Jobs.Slow { n: 6 }, Use.Slow); };
         if compact::scope(cx, "/reports") {
             marked::route(cx) { cx =>
                 plod::bearer(cx) { token =>
@@ -171,7 +170,7 @@ fn short_b(cx) {
 fn ask(text: const u8[:], wakes: const plod::Wake[:] = []) {
     let box, e = http::mail_open(32, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Jobs>(box, Use.Slow) };
+    var app = App { to: plod::lane_of<Jobs>(box) };
     let a = plod::serve_one(text, app, St { .. }, wakes) { cx => long(cx) };
     let b = plod::serve_one(text, app, St { .. }, wakes) { cx => short(cx) };
     let c = plod::serve_one(text, app, St { .. }, wakes) { cx => short_b(cx) };
@@ -195,7 +194,7 @@ fn put(n: i64) -> u8[>..] {
 fn slow(target: const u8[:], n: i64) {
     let box, e = http::mail_open(32, 256);
     http::exit_on_error(e);
-    let lane = plod::lane_of<Jobs>(box, Use.Slow);
+    let lane = plod::lane_of<Jobs>(box);
     let p = plod::play(lane, Jobs.Slow { n: n }) { u, a => run(u, a); };
     ask(str("GET ", target, " HTTP/1.1\r\nHost: x\r\n\r\n"), [plod::wake(p)]);
 }

@@ -2,18 +2,17 @@
 // plod::ask, and resumes when its reply comes. Each lane takes its own
 // fixed-mode enum of jobs, one variant per use case, and its threads run
 // them through the program's run case functions. Goose can't keep a
-// function to call later, so the request state keeps the lane's mark, a
-// variant of the program's Use, and the reply carries the job back, which
-// the mark's resume dispatches on again (spike 11):
+// function to call later, so the route names its resume when it asks: a
+// variant of the program's Use, with what the resume reads, which the
+// request state keeps. The reply carries the answer alone.
 //
 //   enum Writes { EntryCreate { project: i64, started: i64, stopped: i64 } }
-//   enum Use { None, Write }
+//   enum Use { None, EntryCreate }
 //   struct St { use: Use = Use.None }
 //
-//   cx.ask(cx.app.writer, Writes.EntryCreate { .. });               // the route
+//   cx.ask(cx.app.writer, Writes.EntryCreate { .. }, Use.EntryCreate);   // the route
 //   fn run(u: Writes.EntryCreate, w: Writer&, a) { a.reply_value(e); }   // on the lane
-//   fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
-//   fn resume(u: Writes.EntryCreate, cx) { cx.json(201, cx.answer<Entry>()); }
+//   fn resume(u: Use.EntryCreate, cx) { cx.json(201, cx.answer<Entry>()); }
 //
 //   plod::serve(cfg, app, St { .. }) { cx =>
 //       if cx.resumed() { cx.on_reply() { resume(cx.state.use, cx); }; } else { handle(cx); }
@@ -42,10 +41,9 @@ let REPLY_REFUSED: i32 = 0x10000000;
 let REPLY_CONT:    i32 = 0x20000000;
 let REPLY_MORE:    i32 = 0x40000000;
 
-// A lane whose jobs are variants of the enum U, and mark, the variant of the
-// program's Use that a route waiting on it holds in cx.state.use. U is in no
-// field: it types the jobs ask takes.
-struct Lane<U, M> { lane: http::Lane, mark: M }
+// A lane whose jobs are variants of the enum U. U is in no field: it types
+// the jobs ask takes.
+struct Lane<U> { lane: http::Lane }
 
 // What a lane's thread takes its jobs of U with: plod::lane_open passes it
 // to each thread, and plod::lane reads U from it. U is in no field: the
@@ -57,23 +55,21 @@ struct Jobs<U> { unused: bool = false }
 // W, given a where a is passed:
 // thread_fn W(box: http::Box, jobs: plod::Jobs<U>[, a: A]).
 //
-//   writer: plod::lane_open<Writes>(http::LaneConfig { slots: 64, .. }, Use.Write, writer),
-fn lane_open<U, M, W>(cfg: http::LaneConfig, mark: M) -> Lane<U, M> {
-    return Lane<U, M> { lane: http::lane_open(cfg, Jobs<U> { .. }, W), mark: mark };
+//   writer: plod::lane_open<Writes>(http::LaneConfig { slots: 64, .. }, writer),
+fn lane_open<U, W>(cfg: http::LaneConfig) -> Lane<U> {
+    return Lane<U> { lane: http::lane_open(cfg, Jobs<U> { .. }, W) };
 }
 
-fn lane_open<U, M, W>(cfg: http::LaneConfig, mark: M, a) -> Lane<U, M> {
-    return Lane<U, M> { lane: http::lane_spawn(cfg) { b => thread_spawn(W, b, Jobs<U> { .. }, a) }, mark: mark };
+fn lane_open<U, W>(cfg: http::LaneConfig, a) -> Lane<U> {
+    return Lane<U> { lane: http::lane_spawn(cfg) { b => thread_spawn(W, b, Jobs<U> { .. }, a) } };
 }
 
 // A lane of jobs of U of box alone, with no thread, as http::lane_of: for a
 // test that plays the lane.
-fn lane_of<U, M>(box: http::Box, mark: M) -> Lane<U, M> {
-    return Lane<U, M> { lane: http::lane_of(box), mark: mark };
-}
+fn lane_of<U>(box: http::Box) -> Lane<U> { Lane<U> { lane: http::lane_of(box) } }
 
 // Stops lane's threads and waits for them (http::lane_stop).
-fn lane_stop<U, M>(lane: const Lane<U, M>&) { http::lane_stop(lane.lane); }
+fn lane_stop<U>(lane: const Lane<U>&) { http::lane_stop(lane.lane); }
 
 // A job as it crosses to the thread that runs it.
 struct Ask<U> { reply: http::MailAddress = http::MailAddress { .. }, piece: i64 = 0, job: U }
@@ -83,21 +79,20 @@ struct Ask<U> { reply: http::MailAddress = http::MailAddress { .. }, piece: i64 
 fn is_waiting(cx) -> bool { cx.out.stream.waiting }
 
 // Sends job, a variant of the lane's U, to the least busy thread of lane,
-// and waits for its reply for at most ms milliseconds, with the lane's mark
-// in cx.state.use. A variant of another lane's enum doesn't compile. The
+// and waits for its reply for at most ms milliseconds, with u, a variant of
+// the program's Use that names the resume and holds what it reads, in
+// cx.state.use. A variant of another lane's enum doesn't compile. The
 // handler is called again when the reply comes, or answers 504 timeout if
 // it doesn't. Fails with 503 unavailable and Retry-After when every thread's
 // box is full, or the lane is stopped; with 500 job_too_long for a job
-// longer than a slot of the lane's box, which no retry admits; with 500
-// job_too_large, before the job is sent, when the job and its length don't
-// fit one message of a reply, which carries them at its front; and with 500
+// longer than a slot of the lane's box, which no retry admits; and with 500
 // already_waiting when the route waits already, as at an upgraded
 // connection's BODY during a wait: goose-http's exchange has one wait,
 // which a second job's reply would share. Needs Config.mail_slots and
 // max_waiting: past max_waiting, or without them, goose-http has no room
 // for the wait, and the route fails with 503 unavailable and Retry-After
-// before the job is sent. On an upgraded connection, the mark's resume gets
-// the client's bytes as BODY while it waits, and TIMEOUT in place of 504.
+// before the job is sent. On an upgraded connection, u's resume gets the
+// client's bytes as BODY while it waits, and TIMEOUT in place of 504.
 // The reply comes to an address of the ask's own (http::later_reply), as
 // http::REPLY: a reply to an earlier ask finds it stale, and a wake of the
 // exchange's own address meanwhile, as a paused stream's, doesn't end the
@@ -107,8 +102,8 @@ fn is_waiting(cx) -> bool { cx.out.stream.waiting }
 // budget that can't promise them fails the route with 503 unavailable and
 // Retry-After before the job is sent, and a reply_value past them gets 502
 // reply_too_large.
-fn ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 = REPLY_LIMIT) {
-    let sent = try_ask(cx, lane, job, ms, most);
+fn ask<U>(cx, lane: const Lane<U>&, job: U, u, ms: i64 = 5000, most: i64 = REPLY_LIMIT) {
+    let sent = try_ask(cx, lane, job, u, ms, most);
     if sent == NO_ROOM || sent == NO_BUDGET || sent == http::FULL || sent == http::STALE { unavailable(cx); }
     if sent != http::SENT { fail(cx, 500, "job_too_long"); }
 }
@@ -127,19 +122,14 @@ let NO_ROOM:   i32 = 5;
 // is stopped, or http::TOO_LONG for a job longer than a slot. The route
 // then answers its own way, or pauses and asks again, as a Tina handler
 // decides what follows a send to a full mailbox. Fails as ask does with
-// 500 job_too_large and 500 already_waiting.
-fn try_ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 = REPLY_LIMIT) -> i32 {
+// 500 already_waiting.
+fn try_ask<U>(cx, lane: const Lane<U>&, job: U, u, ms: i64 = 5000, most: i64 = REPLY_LIMIT) -> i32 {
     if is_waiting(cx) { fail(cx, 500, "already_waiting"); }
     let back = http::later_reply(cx.out, ms);
     guard cx.out.stream.waiting else { return NO_ROOM; }
     // A refusal below gives the wait back: goose-http retires a wait the
     // handler returns from without waiting, its timer and reply address too.
     let piece = http::mail_slot_size(back);
-    let need = echo_head_len(job);
-    if piece >= 0 && need > piece {
-        cx.out.stream.waiting = false;
-        fail_noted(cx, "job_too_large", str("mail_size is ", piece, " bytes; this lane's jobs need ", need));
-    }
     var x .= cx.ex;
     if x && !promise_reply(x, most) {
         cx.out.stream.waiting = false;
@@ -153,7 +143,7 @@ fn try_ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 
     }
     // The ask's TIMEOUT is its own 504, after a pause a wake ended.
     if x { x.mode = (x.mode & ~PAUSED) | REPLYING; }
-    cx.state.use = lane.mark;
+    cx.state.use = u;
     return sent;
 }
 
@@ -216,15 +206,15 @@ fn still_wanted<U>(a: const Asked<U>&) -> bool {
     return http::mail_live(a.reply);
 }
 
-// Replies v, a flat value, to the route that asked a, after the job: what
-// plod::answer reads. Returns false when the route has gone, as reply does.
+// Replies v, a flat value, to the route that asked a: what plod::answer
+// reads. Returns false when the route has gone, as reply does.
 // Its pieces are marked REPLY_VALUE, and the worker collects them whole in
 // its gather pool, within the most plod::ask promised, before the resume
 // runs.
 fn reply_value<U>(a: Asked<U>&, v) -> bool { reply_tagged(a, value_bytes(v), REPLY_VALUE) }
 
-// Replies data to the route that asked a, after the job, in pieces of at
-// most the size a carries, which plod::relay sends on as they come. A piece
+// Replies data to the route that asked a, in pieces of at most the size a
+// carries, which plod::relay sends on as they come. A piece
 // that finds the box full is sent again after a millisecond: the worker's
 // box is shared by all its waiting routes. Returns false when the worker's
 // box has closed, as when it stopped, when a piece is longer than its slots,
@@ -237,23 +227,18 @@ fn reply<U>(a: Asked<U>&, data: const u8[:]) -> bool { reply_tagged(a, data, 0) 
 // reply's work, with tag on each piece.
 fn reply_tagged<U>(a: Asked<U>&, data: const u8[:], tag: i32) -> bool {
     a.replied = true;
-    return send_reply(a, echo_head(a.job), data, tag);
+    return send_reply(a, data, tag);
 }
 
 // plod::reply_value in one message, which never waits for room: returns
 // http::SENT once it's sent, or else why not, with nothing sent:
 // http::FULL when the worker's box is full, http::STALE once the route has
-// gone, or http::TOO_LONG when the job, its length, and v don't fit one
-// message. The job counts as answered either way, so plod::lane adds no
-// refusal of its own, and a reply not sent leaves the route to its time
-// limit. For a lane that every worker asks, which must not wait on one
-// worker's box; plod::reply_value and plod::reply wait for room, which a
-// stream's pieces need.
-fn try_reply<U>(a: Asked<U>&, v) -> i32 {
-    var m = echo_head(a.job);
-    m.append(value_bytes(v));
-    return send_once(a, m, REPLY_VALUE);
-}
+// gone, or http::TOO_LONG when v doesn't fit one message. The job counts
+// as answered either way, so plod::lane adds no refusal of its own, and a
+// reply not sent leaves the route to its time limit. For a lane that every
+// worker asks, which must not wait on one worker's box; plod::reply_value
+// and plod::reply wait for room, which a stream's pieces need.
+fn try_reply<U>(a: Asked<U>&, v) -> i32 { send_once(a, value_bytes(v), REPLY_VALUE) }
 
 // plod::fail on a lane, as try_reply sends a reply: the refusal of a's job
 // with status and code, in one message, its code cut to fit, with
@@ -275,35 +260,12 @@ fn send_once<U>(a: Asked<U>&, m: const u8[:], tag: i32) -> i32 {
     return http::mail_send(a.reply, tag, m);
 }
 
-// A reply starts with its job: the length of the job's image in ECHO_HEAD
-// bytes, least significant first, then the image.
-let ECHO_HEAD = 4;
-
-fn echo_head<U>(job: U) -> u8[>..] {
-    var head: u8[>..] = [0, 0, 0, 0];
-    var one = [job];
-    one.to_bytes(head);
-    let n = head.len - ECHO_HEAD;
-    for i in ECHO_HEAD { head[i] = ((n >> (i * 8)) & 0xFF) as u8; }
-    return head;
-}
-
-// The length echo_head gives job, without writing its image: a view of the
-// job's bytes, after the image's ULEB128 length.
-fn echo_head_len<U>(job: U) -> i64 {
-    let one = [job];
-    let n = bytes_of(one).len;
-    var uleb: i64 = 1;
-    while (n >> (uleb * 7)) > 0 { uleb++; }
-    return ECHO_HEAD + uleb + n;
-}
-
 // Replies a refusal of a's job with status and code: the status's 4 bytes,
 // least significant first, and then the code, cut to fit one message, so
 // that the worker reads it whole.
 fn refuse<U>(a: Asked<U>&, status: i32, code: const u8[:]) -> bool {
     a.replied = true;
-    return send_reply(a, refusal_image(a, status, code), "", REPLY_REFUSED);
+    return send_reply(a, refusal_image(a, status, code), REPLY_REFUSED);
 }
 
 // refuse's message: the status's 4 bytes, least significant first, and the
@@ -324,32 +286,22 @@ fn refusal_of(bytes: const u8[:]) -> i32, const u8[:], bool {
     return status, bytes[4..], true;
 }
 
-// Sends head and then data, with tag, to the route that asked a, in pieces,
-// each after the first with REPLY_CONT and tag's REPLY_VALUE: reply's work.
-// A piece is a slice of head or of data, or the one piece that holds the end
-// of head and the start of data, copied together.
-fn send_reply<U>(a: Asked<U>&, head: const u8[:], data: const u8[:], tag: i32) -> bool {
+// Sends data, with tag, to the route that asked a, in pieces, each after
+// the first with REPLY_CONT and tag's REPLY_VALUE: reply's work.
+fn send_reply<U>(a: Asked<U>&, data: const u8[:], tag: i32) -> bool {
     var p .= a.played;
     if p {
         p.tag = tag;
-        p.data.append(head);
         p.data.append(data);
         return true;
     }
     let piece = max(a.piece, 1);
-    let h = head.len;
-    let total = h + data.len;
     var at = 0;
     var t = tag;
     loop {
-        let end = min(at + piece, total);
-        let more = end < total;
-        var joined: u8[>..] = [];
-        if at < h && end > h {
-            joined.append(head[at..]);
-            joined.append(data[..end - h]);
-        }
-        let part = if end <= h { head[at..end] } else if at >= h { data[at - h..end - h] } else { joined[..] };
+        let end = min(at + piece, data.len);
+        let more = end < data.len;
+        let part = data[at..end];
         loop {
             let sent = http::mail_send(a.reply, if more { t | REPLY_MORE } else { t }, part);
             if sent == http::SENT { break; }
@@ -387,52 +339,24 @@ inline fn on_reply<F>(cx) {
     };
 }
 
-// The job a reply carries back, of the lane's U: what a mark's resume
-// dispatches on. Fails with 500 not_a_reply at another event than REPLY, as
-// an upgraded connection's BODY during the wait, and with 502 bad_reply for
-// a reply that doesn't start with a job of U.
-//
-//   fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
-fn job<U>(cx) -> U {
-    guard cx.kind == http::REPLY else { fail(cx, 500, "not_a_reply"); }
-    let u, ok = echoed<U>(cx.reply);
-    guard ok else { fail(cx, 502, "bad_reply"); }
-    return u;
-}
-
-// The job at the front of a reply's bytes, and whether there is one.
-fn echoed<U>(bytes: const u8[:]) -> U, bool {
-    var u = default<U>();
-    let n = echo_len(bytes);
-    let ok = n >= 0 && http::mail_value(bytes[ECHO_HEAD..ECHO_HEAD + n], u);
-    return u, ok;
-}
-
-// The flat value reply_value replied after the job, or 502 bad_reply for a
-// reply that isn't one, as one that plod::reply sent in pieces.
+// The flat value reply_value replied. Fails with 500 not_a_reply at another
+// event than REPLY, as an upgraded connection's BODY during the wait, and
+// with 502 bad_reply for a reply that isn't a T, as one that plod::reply
+// sent in pieces.
 fn answer<T>(cx) -> T {
+    guard cx.kind == http::REPLY else { fail(cx, 500, "not_a_reply"); }
     var v = default<T>();
-    let n = echo_len(cx.reply);
-    guard !cx.more && n >= 0 && http::mail_value(cx.reply[ECHO_HEAD + n..], v) else { fail(cx, 502, "bad_reply"); }
+    guard !cx.more && http::mail_value(cx.reply, v) else { fail(cx, 502, "bad_reply"); }
     return v;
 }
 
-// The length of the job's image at the front of a reply, or -1.
-fn echo_len(bytes: const u8[:]) -> i64 {
-    guard bytes.len >= ECHO_HEAD else { return -1; }
-    var n: i64 = 0;
-    for i in ECHO_HEAD { n |= (bytes[i] as i64) << (i * 8); }
-    return if ECHO_HEAD + n <= bytes.len { n } else { -1 };
-}
-
-// Answers status with the reply's bytes after the job as the body, of
-// content_type: whole when the reply came in one message, or else as a
-// chunked response, a chunk per piece, which plod::serve sends on as the
-// pieces come. 502 bad_reply for a first piece that doesn't hold the job.
+// Answers status with the reply's bytes as the body, of content_type: whole
+// when the reply came in one message, or else as a chunked response, a
+// chunk per piece, which plod::serve sends on as the pieces come. Fails with
+// 500 not_a_reply at another event than REPLY.
 fn relay(cx, status: i32, content_type: const u8[:]) {
-    let n = echo_len(cx.reply);
-    guard n >= 0 else { fail(cx, 502, "bad_reply"); }
-    let data = cx.reply[ECHO_HEAD + n..];
+    guard cx.kind == http::REPLY else { fail(cx, 500, "not_a_reply"); }
+    let data = cx.reply;
     if !cx.more {
         http::respond(cx.out, status, content_type, data);
         return;

@@ -8,14 +8,14 @@ import plod from "../../";
 import .app;
 
 fn misrouted(cx) {
-    plod::ask(cx, cx.app.writer, Reports.ReportTotals { project: 1 });
+    plod::ask(cx, cx.app.writer, Reports.ReportTotals { project: 1 }, Use.ReportTotals { project: 1 });
 }
 
 fn main() {
     var a = App {
-        writer:  plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write },
-        reports: plod::Lane<Reports, Use> { lane: http::Lane { .. }, mark: Use.Report },
-        hasher:  plod::Lane<Hashes, Use> { lane: http::Lane { .. }, mark: Use.Hash },
+        writer:  plod::Lane<Writes> { lane: http::Lane { .. } },
+        reports: plod::Lane<Reports> { lane: http::Lane { .. } },
+        hasher:  plod::Lane<Hashes> { lane: http::Lane { .. } },
     };
     print(plod::serve_one("POST / HTTP/1.1\r\n\r\n", a, St { .. }) { cx => misrouted(cx) });
 }

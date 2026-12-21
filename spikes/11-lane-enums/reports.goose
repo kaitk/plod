@@ -22,7 +22,8 @@ fn routes(cx) {
 }
 
 fn project(cx) {
-    plod::ask(cx, cx.app.reports, Reports.ReportTotals { project: plod::param_int(cx, "id") });
+    let id = plod::param_int(cx, "id");
+    plod::ask(cx, cx.app.reports, Reports.ReportTotals { project: id }, Use.ReportTotals { project: id });
 }
 
 // On the reports lane: a project without entries is a 404 from here.
@@ -32,9 +33,8 @@ fn ::run(u: Reports.ReportTotals, r: Reader&, a) {
     plod::reply_value(a, t);
 }
 
-// On the worker: the job came back with the reply, so its project is at
-// hand without the request state holding it.
-fn ::resume(u: Reports.ReportTotals, cx) {
+// On the worker: the variant the route asked with holds its project.
+fn ::resume(u: Use.ReportTotals, cx) {
     let t = plod::answer<reports::Totals>(cx);
     if t.project != u.project { plod::fail(cx, 502, "bad_reply"); }
     plod::json(cx, 200, t);

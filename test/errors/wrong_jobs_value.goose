@@ -5,12 +5,11 @@ import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63ed
 import plod from "../../";
 enum Writes { Create { project: i64 } }
 enum Reports { Totals { project: i64 } }
-enum Use { None, Write }
 fn run(u: Reports.Totals, d: i64, a) { plod::reply_value(a, u.project); }
 thread_fn reader(box: http::Box, jobs: plod::Jobs<Reports>, d: i64) {
     plod::lane(box, jobs) { u, a => run(u, d, a); };
 }
 fn main() {
-    let writer = plod::lane_open<Writes>(http::LaneConfig { .. }, Use.Write, 5, reader);
+    let writer = plod::lane_open<Writes>(http::LaneConfig { .. }, 5, reader);
     plod::lane_stop(writer);
 }

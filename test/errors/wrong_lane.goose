@@ -8,18 +8,18 @@ import plod from "../../";
 enum Writes { Create { project: i64 } }
 enum Reports { Totals { project: i64 } }
 
-enum Use { None, Write, Report }
+enum Use { None, Totals }
 
 struct St { use: Use = Use.None }
 
-struct App { writer: plod::Lane<Writes, Use>, reports: plod::Lane<Reports, Use> }
+struct App { writer: plod::Lane<Writes>, reports: plod::Lane<Reports> }
 
 fn main() {
     var a = App {
-        writer:  plod::Lane<Writes, Use> { lane: http::Lane { .. }, mark: Use.Write },
-        reports: plod::Lane<Reports, Use> { lane: http::Lane { .. }, mark: Use.Report },
+        writer:  plod::Lane<Writes> { lane: http::Lane { .. } },
+        reports: plod::Lane<Reports> { lane: http::Lane { .. } },
     };
     print(plod::serve_one("POST / HTTP/1.1\r\n\r\n", a, St { .. }) { cx =>
-        plod::ask(cx, cx.app.writer, Reports.Totals { project: 1 });
+        plod::ask(cx, cx.app.writer, Reports.Totals { project: 1 }, Use.Totals);
     });
 }

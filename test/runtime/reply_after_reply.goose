@@ -9,24 +9,22 @@ import plod from "../../";
 
 enum Feeds { Next }
 
-enum Use { None, Feed, Stream }
+enum Use { None, Next, Stream }
 
 struct St { use: Use = Use.None }
 
-struct App { feeds: plod::Lane<Feeds, Use> }
+struct App { feeds: plod::Lane<Feeds> }
 
 fn handle(cx) {
     plod::route(cx) {
         plod::begin(cx, 200, "text/plain", -1, Use.Stream);
-        plod::ask(cx, cx.app.feeds, Feeds.Next);
+        plod::ask(cx, cx.app.feeds, Feeds.Next, Use.Next);
     };
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
-fn resume(u: Use.Feed, cx) { resume(plod::job<Feeds>(cx), cx); }
-
-fn resume(u: Feeds.Next, cx) {
+fn resume(u: Use.Next, cx) {
     plod::send(cx, str("reply ", plod::answer<i64>(cx), "\n"));
     cx.state.use = Use.Stream;
     plod::pause(cx, 300);
@@ -48,7 +46,7 @@ thread_fn feeder(box: http::Box, jobs: plod::Jobs<Feeds>) {
     plod::lane(box, jobs) { u, a => run(u, a); };
 }
 
-thread_fn worker(cfg: http::Config, feeds: plod::Lane<Feeds, Use>) {
+thread_fn worker(cfg: http::Config, feeds: plod::Lane<Feeds>) {
     var app = App { feeds: feeds };
     let e = plod::serve(cfg, app, St { .. }) { cx =>
         if plod::resumed(cx) { plod::on_reply(cx) { resume(cx.state.use, cx); }; } else { handle(cx); }
@@ -61,7 +59,7 @@ fn main() {
     var address: u8[>..] = [];
     if env("TMPDIR", dir) && dir.len > 0 { format(address, "unix:", dir, "/plod-reply-after-reply.sock"); }
     else { format(address, "unix:plod-reply-after-reply.sock"); }
-    let feeds = plod::lane_open<Feeds>(http::LaneConfig { .. }, Use.Feed, feeder);
+    let feeds = plod::lane_open<Feeds>(http::LaneConfig { .. }, feeder);
     let w = thread_spawn(worker, http::Config { address: address, workers: 1, mail_slots: 8, max_waiting: 8, .. },
                          feeds);
     var s = http::Socket { .. };

@@ -13,16 +13,16 @@ import api_gen;
 struct App {
     projects: api::Project[>..]&,
     live:     bool[>..]&,
-    db:       plod::Lane<DbJob, Use>,
+    db:       plod::Lane<DbJob>,
     audits:   i64 = 0,
     lookups:  i64 = 0,
 }
 
 struct User { name: u8[..16] = "", admin: bool = false }
 
-// The database lane's jobs, and the lane a route waits on.
+// The database lane's jobs, and the reply a route waits on.
 enum DbJob { Report { id: i64 } }
-enum Use { None, Db }
+enum Use { None, Report { id: i64 } }
 
 // The per-request state, cx.state.
 struct St { user: plod::Once<User>, use: Use = Use.None }

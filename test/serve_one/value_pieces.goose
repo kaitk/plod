@@ -10,12 +10,12 @@ import expect from "../";
 
 enum Counts { Next { n: i64 } }
 
-enum Use { None, Count }
+enum Use { None, Next }
 
 struct St { use: Use = Use.None }
 
 // most is the reply limit of the route's first ask.
-struct App { to: plod::Lane<Counts, Use>, most: i64 = plod::REPLY_LIMIT }
+struct App { to: plod::Lane<Counts>, most: i64 = plod::REPLY_LIMIT }
 
 // A value wider than a piece.
 struct Row { n: i64, digits: u8[..40] }
@@ -24,17 +24,16 @@ fn handle(cx) {
     if plod::resumed(cx) {
         plod::on_reply(cx) { resume(cx.state.use, cx); };
     } else {
-        plod::route(cx) { plod::ask(cx, cx.app.to, Counts.Next { n: 1 }, 5000, cx.app.most); };
+        plod::route(cx) { plod::ask(cx, cx.app.to, Counts.Next { n: 1 }, Use.Next, 5000, cx.app.most); };
     }
 }
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
-fn resume(u: Use.Count, cx) { resume(plod::job<Counts>(cx), cx); }
 
 // Two waits in turn: the first answer asks again.
-fn resume(u: Counts.Next, cx) {
+fn resume(u: Use.Next, cx) {
     let r = plod::answer<Row>(cx);
-    if r.n < 2 { plod::ask(cx, cx.app.to, Counts.Next { n: r.n + 1 }); } else { plod::text(cx, 200, str(r.n, " ", r.digits)); }
+    if r.n < 2 { plod::ask(cx, cx.app.to, Counts.Next { n: r.n + 1 }, Use.Next); } else { plod::text(cx, 200, str(r.n, " ", r.digits)); }
 }
 
 fn run(u: Counts.Next, a) { plod::reply_value(a, Row { n: u.n, digits: "0123456789" }); }
@@ -78,7 +77,7 @@ fn in_use() -> i64 { http::gather_promised }
 fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Counts>(box, Use.Count) };
+    var app = App { to: plod::lane_of<Counts>(box) };
     let text = expect::request("GET", "/count");
     let req, status = http::parse(text);
     assert(status == 200);

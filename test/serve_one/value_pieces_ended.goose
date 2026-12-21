@@ -10,15 +10,15 @@ import expect from "../";
 
 enum Feeds { Next { n: i64 } }
 
-// Echo is the upgrade's, Ticks the response's, Upload the body's, and Feed
-// the lane's mark.
-enum Use { None, Echo, Ticks, Upload, Feed }
+// Echo is the upgrade's, Ticks the response's, Upload the body's, and Next
+// the ask's.
+enum Use { None, Echo, Ticks, Upload, Next }
 
 struct St { use: Use = Use.None }
 
 // The CLOSED calls each variant got.
 // most is the reply limit of /ticks's ask.
-struct App { to: plod::Lane<Feeds, Use>, echo: i64 = 0, ticks: i64 = 0, feed: i64 = 0, most: i64 = plod::REPLY_LIMIT }
+struct App { to: plod::Lane<Feeds>, echo: i64 = 0, ticks: i64 = 0, feed: i64 = 0, most: i64 = plod::REPLY_LIMIT }
 
 // A value wider than a piece.
 struct Row { n: i64, digits: u8[..40] }
@@ -29,15 +29,15 @@ fn handle(cx) {
     } else if cx.req.target == "/ticks" {
         plod::route(cx) {
             plod::begin(cx, 200, "text/plain", -1, Use.Ticks);
-            plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }, 5000, cx.app.most);
+            plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }, Use.Next, 5000, cx.app.most);
         };
     } else if cx.req.target == "/upload" {
         plod::route(cx) { plod::body_in_pieces(cx, 64, Use.Upload); };
     } else if cx.req.target == "/up" {
         plod::upgrade(cx, "echo", Use.Echo);
-        plod::ask(cx, cx.app.to, Feeds.Next { n: 1 });
+        plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }, Use.Next);
     } else {
-        plod::route(cx) { plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }); };
+        plod::route(cx) { plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }, Use.Next); };
     }
 }
 
@@ -48,13 +48,14 @@ fn resume(u: Use.Echo, cx) { if cx.kind == http::CLOSED { cx.app.echo++; } }
 fn resume(u: Use.Ticks, cx) { if cx.kind == http::CLOSED { cx.app.ticks++; } }
 
 // Asks at the body's first piece.
-fn resume(u: Use.Upload, cx) { if cx.kind == http::BODY { plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }); } }
+fn resume(u: Use.Upload, cx) { if cx.kind == http::BODY { plod::ask(cx, cx.app.to, Feeds.Next { n: 1 }, Use.Next); } }
 
 // The reply, or on the upgraded connection, bytes that come meanwhile:
 // "fail" fails the route, and "end" ends it.
-fn resume(u: Use.Feed, cx) {
+fn resume(u: Use.Next, cx) {
     if cx.kind == http::REPLY {
-        resume(plod::job<Feeds>(cx), cx);
+        let r = plod::answer<Row>(cx);
+        plod::text(cx, 200, str(r.n, " ", r.digits));
     } else if cx.kind == http::CLOSED {
         cx.app.feed++;
     } else if cx.kind == http::BODY && cx.body == "fail" {
@@ -62,11 +63,6 @@ fn resume(u: Use.Feed, cx) {
     } else if cx.kind == http::BODY && cx.body == "end" {
         plod::end(cx);
     }
-}
-
-fn resume(u: Feeds.Next, cx) {
-    let r = plod::answer<Row>(cx);
-    plod::text(cx, 200, str(r.n, " ", r.digits));
 }
 
 fn run(u: Feeds.Next, a) { plod::reply_value(a, Row { n: u.n, digits: "0123456789" }); }
@@ -125,7 +121,7 @@ fn closed(app: App&) -> u8[>..] {
 fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Feeds>(box, Use.Feed) };
+    var app = App { to: plod::lane_of<Feeds>(box) };
     let one = plod::play(app.to, Feeds.Next { n: 1 }) { u, a => run(u, a); };
     let no = plod::play(app.to, Feeds.Next { n: 1 }) { u, a => refuse(u, a); };
     let size = (one.data.len + 2) / 3;
@@ -135,7 +131,7 @@ fn main() {
     let upload = "POST /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 6\r\n\r\n";
 
     // Upgraded, the first piece, then a BODY whose handler fails: the route
-    // gets CLOSED in the lane's mark, and a CLOSED from the client after it
+    // gets CLOSED in its ask's variant, and a CLOSED from the client after it
     // reaches no one and frees nothing twice.
     var fails = conn(up);
     var fails_out: u8[>..] = [];

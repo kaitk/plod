@@ -35,7 +35,7 @@ enum Use { None, Report, Upload }
 
 struct St { use: Use = Use.None, size: i64 = 0 }
 
-type Lane = plod::Lane<Reports, Use>;
+type Lane = plod::Lane<Reports>;
 
 let CORS = plod::Cors { origins: "https://a.example", expose: "X-Total", .. };
 
@@ -43,9 +43,7 @@ let ALLOWED = "Access-Control-Allow-Origin: https://a.example\r\nAccess-Control-
 
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
-fn resume(u: Use.Report, cx) { resume(plod::job<Reports>(cx), cx); }
-
-fn resume(u: Reports.Report, cx) { plod::text(cx, 200, str("got ", plod::answer<i64>(cx))); }
+fn resume(u: Use.Report, cx) { plod::text(cx, 200, str("got ", plod::answer<i64>(cx))); }
 
 // The lane's reply to the report, 42.
 fn reported(to: const Lane&) -> plod::Played {
@@ -67,7 +65,7 @@ fn later_route(cx, what: const u8[:], which: const u8[:], to: const Lane&) {
                 plod::body_in_pieces(cx, 1 << 20, Use.Upload);
             } else {
                 if what == "gathered" { plod::body(cx); }
-                plod::ask(cx, to, Reports.Report);
+                plod::ask(cx, to, Reports.Report, Use.Report);
             }
         };
     }

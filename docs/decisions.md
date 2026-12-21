@@ -1264,6 +1264,44 @@ rejected:
 - Keeping the tagged `ask` and `read_reply` beside the new calls: two ways to do one
   thing, which the 2026-10-19 entry above rules out.
 
+Decided (2026-12-21), replacing from the 2026-10-19 entry above the lane's mark in
+`Lane<U, M>` and `lane_open`, the job carried back in front of the answer with
+`plod::job`, the 2026-10-19 check that a job fits the reply's first message (500
+`job_too_large`), the paragraph on what the mark costs, and from the 2026-12-21 entry
+under "Handlers" the stderr note that `job_too_large` alone used: the route names its
+`resume` when it asks, `plod::ask(cx, lane, job, u)`, with `u` a variant of the
+program's `Use` holding what that `resume` reads, and the lane replies the answer
+alone. The echo made the largest job of a lane set the size of every slot that carries
+a reply: a 16,000-byte message text made a worker's 64 reply slots 1 MB, mostly empty,
+a test that left `mail_size` at 256 got 500 `job_too_large` for a job it didn't change,
+and a password in a job passed back through those slots. Since goose-http v0.8.13 each
+ask has a reply address of its own, so a late reply goes stale and needs no job or
+number to tell it from the next ask's. So:
+
+- `plod::Lane<U>` holds the `http::Lane` alone; `plod::lane_open<U>(cfg, W)` and
+  `plod::lane_of<U>(box)` take no mark. `plod::ask` and `plod::try_ask` take `u` after
+  the job and put it in `cx.state.use` once the job is sent, as `plod::pause` and
+  `plod::begin` take theirs.
+- A reply is the answer's bytes: `plod::answer` reads the value, and `plod::relay`
+  sends the bytes. Both fail with 500 `not_a_reply` at another event than `REPLY`,
+  which `plod::job` checked. The lane's box stays sized for jobs
+  (`http::LaneConfig.size`), and `Config.mail_size` for answers.
+- A route that waits costs a variant of `Use` per `resume`, where it cost a mark per
+  lane and a `resume` per job: the same count of `resume`s, one fewer level of
+  dispatch, and no `resume` that only calls `plod::job`. The compiler still checks that
+  every variant has its `resume`.
+
+The request state grows to `Use`'s largest variant, which holds what a `resume` reads,
+an id or a count, where a mark took a byte. Each reply copies fewer bytes, and neither
+side writes or reads the job's image again. This rejected:
+
+- Keeping the job in the request state, spike 10's shape: every connection's state
+  would take the size of the largest job.
+- A smaller echo, a number per ask that the `resume` looks up: the reply address does
+  that already, and the `resume` would still need the request's data.
+- Keeping `plod::job` beside the new `ask` for a release: two ways to resume, which the
+  2026-10-19 entry rules out, and the old shape is what made the slots large.
+
 ### Value replies in pieces
 
 Decided (2026-10-19): the lane decides whether a reply's pieces are collected. This

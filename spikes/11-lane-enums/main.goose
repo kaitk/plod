@@ -1,9 +1,9 @@
 // Spike 11: task 050's use cases with one enum per lane, on
 // docs/best-practices/lanes/'s program, as spike 10 has them with one enum
 // for the program. Each lane takes its own enum of jobs and its own state;
-// a route waits with its lane's mark, and the lane's reply carries the job
-// back, which the mark's resume dispatches on. The calls are the package's,
-// waiting.goose, which took them from this spike's proposal.goose.
+// a route waits with the variant of Use it asks with, whose resume gets the
+// lane's answer. The calls are the package's, waiting.goose, which took them
+// from this spike's proposal.goose.
 // README.md has the verdict.
 //
 // main plays goose-http's loop, as spikes 06, 09, and 10 do, so that the
@@ -41,13 +41,6 @@ fn serve_event(cx) {
     }
 }
 
-// The job a reply carries back, for the output: the reply is all the worker
-// holds of it.
-fn shown(u: Use.None, bytes: const u8[:]) -> u8[>..] { str("") }
-fn shown(u: Use.Write, bytes: const u8[:]) -> u8[>..] { str(" ", plod::echoed<Writes>(bytes)) }
-fn shown(u: Use.Report, bytes: const u8[:]) -> u8[>..] { str(" ", plod::echoed<Reports>(bytes)) }
-fn shown(u: Use.Hash, bytes: const u8[:]) -> u8[>..] { str(" ", plod::echoed<Hashes>(bytes)) }
-
 // One request through to its whole response, printed without CRs: REQUEST,
 // then a REPLY for each reply message addressed to it, as the loops do; then
 // the request state once the route has answered.
@@ -67,10 +60,10 @@ fn exchange<H>(box: http::Box, key: u64, a: App&, text: const u8[:]) {
         http::mail_take(box) { k, tag, bytes =>
             if stream.waiting && k == stream.reply {
                 stream.waiting = false;
-                // The mark the route waits with, and the job the reply
-                // carries back, or that the job failed.
+                // The variant the route waits with, and whether the job
+                // failed.
                 format(wakes, "\n  wake: ", st.state.use,
-                       if (tag & plod::REPLY_REFUSED) != 0 { str(", job failed") } else { shown(st.state.use, bytes) });
+                       if (tag & plod::REPLY_REFUSED) != 0 { str(", job failed") } else { str("") });
                 plod::on_event(http::Event { kind: http::REPLY, req: r, data: bytes, whole: false, trailers: "",
                                              tag: tag }, st, a, reply) { cx => H(cx) };
                 http::retire(stream);
@@ -91,9 +84,9 @@ fn main() {
     http::exit_on_error(e);
     http::timer_reset(http::wait_timers, 16);   // the loop's waits
     var a = App {
-        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: 16, .. }, Use.Write, writer),
-        reports: plod::lane_open<Reports>(http::LaneConfig { slots: 2, .. }, Use.Report, reader),
-        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: 16, .. }, Use.Hash, hasher),
+        writer:  plod::lane_open<Writes>(http::LaneConfig { slots: 16, .. }, writer),
+        reports: plod::lane_open<Reports>(http::LaneConfig { slots: 2, .. }, reader),
+        hasher:  plod::lane_open<Hashes>(http::LaneConfig { threads: 2, slots: 16, .. }, hasher),
     };
     var key: u64 = 0;
     fn served(text: const u8[:]) {

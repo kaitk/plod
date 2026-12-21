@@ -110,8 +110,8 @@ Values the route keeps between pieces go in the request state, which starts fres
 each request: the file's path and the number of bytes received so far. Values that don't
 change, such as the project, go in the variant. The program's `Use` enum lists what a
 route waits on, beside `None`: here no lane, only the routes that read their body,
-each with what it needs at each call. A program with lanes adds a mark for each beside
-them ([page 11](11-waiting.md#asking-a-lane-and-resuming)):
+each with what it needs at each call. A program with lanes adds a variant for each job's
+reply beside them ([page 11](11-waiting.md#asking-a-lane-and-resuming)):
 
 ```rust
 // What each route that reads its body in pieces waits on, with what it

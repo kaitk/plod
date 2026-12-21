@@ -10,22 +10,22 @@ import expect from "../";
 // The lane's one job.
 enum Asks { Ask }
 
-// Echo is the upgrade's, Asked the lane's mark. Each resume writes what it
-// got to the connection, so the bytes after the 101 show which resume each
-// event reached.
-enum Use { None, Echo, Asked }
+// Echo is the upgrade's, Ask the ask's. Each resume writes what it got to
+// the connection, so the bytes after the 101 show which resume each event
+// reached.
+enum Use { None, Echo, Ask }
 
 struct St { use: Use = Use.None }
 
 // closed counts the CLOSED calls, whose writes go nowhere.
-struct App { to: plod::Lane<Asks, Use>, closed: i64 = 0 }
+struct App { to: plod::Lane<Asks>, closed: i64 = 0 }
 
 fn handle(cx) {
     if plod::resumed(cx) {
         plod::on_reply(cx) { resume(cx.state.use, cx); };
     } else {
         plod::upgrade(cx, "echo", Use.Echo);
-        if cx.req.target == "/ask" { plod::ask(cx, cx.app.to, Asks.Ask, 200); }
+        if cx.req.target == "/ask" { plod::ask(cx, cx.app.to, Asks.Ask, Use.Ask, 200); }
     }
 }
 
@@ -34,26 +34,21 @@ fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 // The bytes back as they are, or an ask for "ask".
 fn resume(u: Use.Echo, cx) {
     plod::send(cx, str("[", kind_of(cx), " to echo: ", cx.body, "]"));
-    if cx.kind == http::BODY && cx.body == "ask" { plod::ask(cx, cx.app.to, Asks.Ask, 200); }
+    if cx.kind == http::BODY && cx.body == "ask" { plod::ask(cx, cx.app.to, Asks.Ask, Use.Ask, 200); }
 }
 
-// The reply, which carries the job back, or the timeout or bytes during the
-// wait, which don't: of these, "again" asks a second time, and "check" asks
-// plod::is_waiting.
-fn resume(u: Use.Asked, cx) {
+// The reply, or the timeout or bytes during the wait: of these, "again"
+// asks a second time, and "check" asks plod::is_waiting.
+fn resume(u: Use.Ask, cx) {
     if cx.kind == http::REPLY {
-        resume(plod::job<Asks>(cx), cx);
+        plod::send(cx, str("[REPLY to asked: ", plod::answer<Word>(cx), "]"));
+        cx.state.use = Use.Echo;
         return;
     }
     plod::send(cx, str("[", kind_of(cx), " to asked: ", cx.body, "]"));
-    if cx.kind == http::BODY && cx.body == "again" { plod::ask(cx, cx.app.to, Asks.Ask, 200); }
+    if cx.kind == http::BODY && cx.body == "again" { plod::ask(cx, cx.app.to, Asks.Ask, Use.Ask, 200); }
     if cx.kind == http::BODY && cx.body == "check" && plod::is_waiting(cx) { plod::send(cx, "[waiting]"); }
     if cx.kind == http::TIMEOUT { cx.state.use = Use.Echo; }
-}
-
-fn resume(u: Asks.Ask, cx) {
-    plod::send(cx, str("[REPLY to asked: ", plod::answer<Word>(cx), "]"));
-    cx.state.use = Use.Echo;
 }
 
 struct Word { s: u8[..16] }
@@ -81,7 +76,7 @@ fn upgraded(app: App&, target: const u8[:], after: const u8[:], wakes: const plo
 fn main() {
     let box, e = http::mail_open(16, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Asks>(box, Use.Asked) };
+    var app = App { to: plod::lane_of<Asks>(box) };
     let reply = plod::play(app.to, Asks.Ask) { u, a => plod::reply_value(a, Word { s: "reply" }); };
     let data = reply.data;
 

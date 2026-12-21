@@ -188,19 +188,19 @@ than once only for what one lane can't do: a second lane in turn.
 Each lane takes a fixed-mode enum of its jobs, a variant per use case, and the program
 writes a case function per variant on each side: `run` on the lane, and `resume` on
 the worker. The compiler dispatches on the tag and checks that every variant has its
-case (§8.2). Goose can't store a function to call later, so the request state keeps
-the lane's *mark*, a variant of the program's `Use` enum, and the lane's reply carries
-the job back in front of its answer, which the mark's `resume` dispatches on again:
+case (§8.2). Goose can't store a function to call later, so the route names its
+`resume` when it asks: a variant of the program's `Use` enum, with what that `resume`
+reads, which the request state keeps while the route waits. The lane's reply carries
+the answer alone:
 
 ```rust
 enum Reports { Totals { project: i64 } }   // the reports lane's jobs
-enum Use { None, Report }                  // a mark for each lane, and None
+enum Use { None, Totals }                  // a variant for each resume, and None
 struct St { use: Use = Use.None }
 
-cx.ask(cx.app.reports, Reports.Totals { project: id });           // the route
-fn run(u: Reports.Totals, r: Reader&, a) { a.reply_value(t); }    // on the lane
-fn resume(u: Use.Report, cx) { resume(cx.job<Reports>(), cx); }
-fn resume(u: Reports.Totals, cx) { cx.json(200, cx.answer<Totals>()); }
+cx.ask(cx.app.reports, Reports.Totals { project: id }, Use.Totals);   // the route
+fn run(u: Reports.Totals, r: Reader&, a) { a.reply_value(t); }        // on the lane
+fn resume(u: Use.Totals, cx) { cx.json(200, cx.answer<Totals>()); }
 
 plod::serve(cfg, app, St { .. }, handle, resume);   // calls resume for a later call
 ```
@@ -215,19 +215,17 @@ explains. A reply longer than a slot comes in pieces. The lane marks the pieces 
 `plod::reply_value`, and the worker collects them in a run of goose-http's gather
 pool, as it gathers bodies, up to the reply limit `plod::ask` promised from the same
 budget, and calls the `resume` once with the whole reply. `plod::reply`'s pieces go unmarked,
-and `plod::relay` sends each on as a chunk as it comes. Either way the job, behind its
-4-byte length, must fit the first piece, which the `resume` and `relay` read it from:
-`plod::ask` checks it against the reply's slot size before it sends the job, and fails
-the route with 500 `job_too_large` otherwise. The lane's enum is fixed-mode, so every
-job takes the size of the largest variant.
+and `plod::relay` sends each on as a chunk as it comes. The lane's enum is fixed-mode,
+so every job takes the size of the largest variant, in the lane's box only: the
+worker's slots hold answers.
 `plod::still_wanted` tells the lane whether the route still waits, so it can skip the
-work of a client that has gone. The mark is the only byte a waiting route keeps in its
+work of a client that has gone. The ask's variant is all a waiting route keeps in its
 state, and a route that never waits keeps nothing on the connection. The tutorial
 builds this from [work that waits](tutorial/11-waiting.md) to
 [limits](tutorial/13-limits.md), and
 [decisions](decisions.md#one-enum-of-jobs-per-lane) has the shapes it rejected.
 
-The lane is goose-http's `http::Lane`, in a `plod::Lane` with its enum and mark: N
+The lane is goose-http's `http::Lane`, in a `plod::Lane` with its enum: N
 boxes, one per thread, and the threads' ids, which `plod::lane_open` opens and spawns
 through `http::lane_open` from an `http::LaneConfig` and the program's `thread_fn`, as
 `http::run` spawns the workers. Each thread gets a `plod::Jobs<U>`, which holds no data:
@@ -259,7 +257,7 @@ Every call after a request's first goes through the same case functions, not onl
 reply. A route that reads its body in pieces (`plod::body_in_pieces`), sends its
 response in pieces (`plod::begin`, `plod::file`), pauses before a response begins
 (`cx.pause(ms, u)`), or takes an upgraded connection
-(`plod::upgrade`) gives a variant of the program's `Use`, beside the lanes' marks,
+(`plod::upgrade`) gives a variant of the program's `Use`, as `plod::ask` does,
 which carries what the route needs at each call. `plod::serve` then
 calls the handler again for each event of the exchange, with `cx.kind` saying which:
 `BODY`, `END`, `MORE`, `TIMEOUT`, or `CLOSED`. `CLOSED` comes once to a route that ended early, so
@@ -286,10 +284,10 @@ handles every kind, because Goose can't keep a block to call at the next event.
 
 Each call goes to the variant that is in `cx.state.use` at the time, and Plod
 keeps no other. An upgraded connection that waits on `plod::ask` therefore gets the
-client's bytes in the `resume` of the lane's mark, which also gets the `TIMEOUT`, since
+client's bytes in the `resume` its ask named, which also gets the `TIMEOUT`, since
 a 504 can't follow the 101, and which sets the upgrade's variant back when the wait
-ends. Only the `REPLY` carries a job to dispatch on, so that `resume` tells the events
-apart by `cx.kind`. An exchange has one wait, so a second `plod::ask` during it fails.
+ends. Only the `REPLY` carries an answer, so that `resume` tells the events apart by
+`cx.kind`. An exchange has one wait, so a second `plod::ask` during it fails.
 
 A body gathered for `plod::body`, a reply `plod::ask` waits for, and what a route's
 middleware keeps for a later answer are each an `http::Gather`, a run of goose-http's

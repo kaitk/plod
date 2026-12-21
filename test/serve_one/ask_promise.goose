@@ -9,11 +9,11 @@ import expect from "../";
 
 enum Counts { Next }
 
-enum Use { None, Count, Upload, Raw, Open, Paused }
+enum Use { None, Next, Upload, Raw, Open, Paused }
 
 struct St { use: Use = Use.None, asks: i64 = 0 }
 
-struct App { to: plod::Lane<Counts, Use> }
+struct App { to: plod::Lane<Counts> }
 
 // A value wider than a piece.
 struct Row { n: i64, digits: u8[..40] }
@@ -22,7 +22,7 @@ let MOST = 1000;
 
 fn ask(cx) {
     cx.state.asks++;
-    plod::ask(cx, cx.app.to, Counts.Next, 5000, MOST);
+    plod::ask(cx, cx.app.to, Counts.Next, Use.Next, 5000, MOST);
 }
 
 fn handle(cx) {
@@ -61,8 +61,8 @@ fn resume(u: Use.Open, cx) {}
 
 fn resume(u: Use.Raw, cx) {}
 
-// The lane's mark: the reply, and what else comes while it's awaited.
-fn resume(u: Use.Count, cx) {
+// The ask's resume: the reply, and what else comes while it's awaited.
+fn resume(u: Use.Next, cx) {
     if cx.kind == http::TIMEOUT {
         if cx.state.asks < 2 { ask(cx); } else { plod::text(cx, 200, "gave up"); }
         return;
@@ -89,8 +89,6 @@ fn resume(u: Use.Count, cx) {
         plod::text(cx, 200, str(r.n, " ", r.digits));
     }
 }
-
-fn resume(u: Counts.Next, cx) {}
 
 // The bytes promised to replies, and how many are live.
 fn live() -> i64, i64 {
@@ -158,7 +156,7 @@ let WHOLE = 1 << 20;
 fn main() {
     let box, e = http::mail_open(256, 256);
     http::exit_on_error(e);
-    var app = App { to: plod::lane_of<Counts>(box, Use.Count) };
+    var app = App { to: plod::lane_of<Counts>(box) };
 
     // Runs F on an exchange that has had its request: method on target, with a
     // body of size bytes, whole with the head, or gathered. Without room, the

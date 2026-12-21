@@ -2,7 +2,7 @@
 // reads its body as it arrives (body_in_pieces), sends its response as the client
 // takes it, or takes the connection's bytes says so with a variant of the
 // program's Use, which holds what the route needs at each call and goes in
-// cx.state.use, as a lane's mark does at plod::ask. serve calls the handler
+// cx.state.use, as plod::ask's does. serve calls the handler
 // again for each event of the exchange, plod::resumed, with cx.kind saying
 // which (goose-http's docs/patterns.md, "Request bodies" and "Long
 // responses"):
@@ -332,7 +332,7 @@ fn file_sending<S, A, R>(cx: Cx<S, A, R>&, u) {
 // connection. It gets http::CLOSED once if the client closes first, or the
 // route fails, and http::DRAINED after http::after_drain.
 // http::upgrade_of(cx.req) says what the request asks to switch to. A route that then waits on a lane (plod::ask) gets the bytes that come
-// meanwhile in the resume of the lane's mark, and sets cx.state.use back to
+// meanwhile in the resume its ask named, and sets cx.state.use back to
 // u's to get them where they went before. An HTTP/2 stream can't switch:
 // goose-http answers it 501, and the route gets no calls.
 fn upgrade<S, A, R>(cx: Cx<S, A, R>&, protocol: const u8[:], u) {

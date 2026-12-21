@@ -51,7 +51,7 @@ sequenceDiagram
     participant S as Lane (a thread)
     participant D as Database
     C->>W: PUT /v1/projects/1/tasks/3/assignee
-    Note over W: the route checks the request,<br/>then plod::ask(DbJob.Assign)
+    Note over W: the route checks the request,<br/>then plod::ask(DbJob.Assign, Use.Assign)
     W->>S: the job, by mail
     Note over S: blocking calls, as long<br/>as the statements take
     S->>D: begin
@@ -61,8 +61,8 @@ sequenceDiagram
     W->>C2: 200 ok
     S->>D: update the task
     S->>D: commit
-    S->>W: the job back, and plod::reply_value's answer
-    Note over W: resume(DbJob.Assign)
+    S->>W: plod::reply_value's answer
+    Note over W: resume(Use.Assign)
     W->>C: 200 {"task":3,"assignee":2}
 ```
 
@@ -143,7 +143,7 @@ thread_fn database(box: http::Box, jobs: plod::Jobs<DbJob>, delay_ms: i64) {
 `jobs` says which enum the thread runs, and `plod::lane` takes the job's type from it.
 `run(u, c, a)` dispatches on the job's variant, as a `match` would, and the compiler
 checks that every variant of `DbJob` has its `run`. `main` opens the lane with
-`plod::lane_open`, naming its jobs' enum and its *mark*, `Use.Db`, below. It starts the
+`plod::lane_open`, naming its jobs' enum. It starts the
 thread with a box of 64 slots of 256 bytes and passes it its `plod::Jobs<DbJob>` and
 `DELAY_MS`; a thread whose `jobs` names another enum doesn't compile. It gives the
 worker the lane, and stops it with `plod::lane_stop` once the worker returns, which
@@ -153,7 +153,7 @@ off until `Config.mail_slots` and `max_waiting` are set
 From [`main.goose`](11-waiting/main.goose):
 
 ```rust
-    let lane = plod::lane_open<DbJob>(http::LaneConfig { .. }, Use.Db, DELAY_MS, database);
+    let lane = plod::lane_open<DbJob>(http::LaneConfig { .. }, DELAY_MS, database);
     defer plod::lane_stop(lane);
     let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
     plod::run(cfg, lane, worker);
@@ -163,31 +163,32 @@ From [`main.goose`](11-waiting/main.goose):
 
 ## Asking a lane, and resuming
 
-The route reads and checks the request, then calls `plod::ask` once, passing the lane
-and the job. From [`app.goose`](11-waiting/app.goose), which holds the routes apart
-from `main` so that a test can import them:
+The route reads and checks the request, then calls `plod::ask` once, passing the lane,
+the job, and what to resume with. From [`app.goose`](11-waiting/app.goose), which holds
+the routes apart from `main` so that a test can import them:
 
 ```rust
     cx.put("/projects/:id/tasks/:task/assignee") {
         let user = cx.header_req("X-User");
         let assignee = cx.query_int_req("user");
-        // Returns at once; the reply comes to resume(u: DbJob.Assign, cx).
+        // Returns at once; the reply comes to resume(u: Use.Assign, cx).
         cx.ask(cx.app.db, DbJob.Assign {
             project: cx.param_int("id"), task: cx.param_int("task"),
             user:    cx.int_of(user, "X-User"), assignee: assignee,
-        });
+        }, Use.Assign);
 ```
 
-`cx.app.db` is a `plod::Lane<DbJob, Use>`, so `plod::ask` takes only a `DbJob`: a job
-sent to the wrong lane doesn't compile.
+`cx.app.db` is a `plod::Lane<DbJob>`, so `plod::ask` takes only a `DbJob`: a job sent
+to the wrong lane doesn't compile.
 
-Goose has no `async` and can't store a closure to call later. Instead, `plod::ask`
-keeps the lane's mark in the request state: a variant of the program's `Use` enum,
-which says what the route waits on, `None` for nothing:
+Goose has no `async` and can't store a closure to call later. Instead, the route names
+its `resume` when it asks: `plod::ask` keeps a variant of the program's `Use` enum in
+the request state, which says what the route waits on, `None` for nothing:
 
 ```rust
-// What a route waits on: here, the database lane.
-enum Use { None, Db }
+// What a route waits on: here, the reply to each job, with what its
+// resume reads.
+enum Use { None, Project, Assign }
 
 struct St { use: Use = Use.None }
 ```
@@ -206,23 +207,19 @@ It is `plod::serve(cfg, app, St { .. }) { cx => ... }` with a block that calls
 `cx.on_reply() { resume(cx.state.use, cx); }` when `cx.resumed()` and
 `handle(cx)` otherwise, which a program that needs more around the call writes itself.
 
-The lane's reply carries its job back in front of the answer. The mark's `resume`
-reads it with `plod::job` and dispatches again, to the `resume` for that job, which
-reads the answer with `plod::answer`. A reply that refuses the job never reaches it:
-`plod::on_reply` has already failed the route with the job's status and code:
+The lane's reply carries only its answer, which the `resume` reads with
+`plod::answer`. A reply that refuses the job never reaches it: `plod::on_reply` has
+already failed the route with the job's status and code:
 
 ```rust
-// The database's reply carries its job back: resume again on it.
-fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
+fn resume(u: Use.Assign, cx) { cx.json(200, cx.answer<Assigned>()); }
 ```
 
-```rust
-fn resume(u: DbJob.Assign, cx) { cx.json(200, cx.answer<Assigned>()); }
-```
-
-`u` holds the job as the route sent it, so what the route needs when it resumes travels
-with the job, and the request state keeps only the mark. A job and its answer longer
-than one message of the worker's box, 256 bytes by default, come in pieces, which the
+What the `resume` needs from the request goes in the variant's fields, as
+`Use.AddMember { project: project, user: user }` on [the next page](12-two-lanes.md):
+only what it reads, since every connection's request state is the size of the largest
+variant, so a message's text or a password stays in the job. An answer longer than one
+message of the worker's box, 256 bytes by default, comes in pieces, which the
 worker collects before the `resume` runs, within the reply limit `plod::ask` takes, 64
 KB by default, which it promises from the gather budget of
 [page 10](10-large-bodies.md#body-limits-and-the-gather-budget). A reply that is

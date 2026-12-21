@@ -205,7 +205,8 @@ moving it to another path changes one line.
 ## 2.7 The program's types are in `app.goose`
 
 Declare the program's types in `app.goose`, the application's entry: `App`, the worker
-state; `St`, the request state; `Use`, what a route waits on, a mark for each lane; and
+state; `St`, the request state; `Use`, what a route waits on, a variant for each job's
+reply; and
 each lane's enum of jobs and the state its thread owns. `app.goose` imports
 `dispatch.goose`, which imports the domains.
 `main.goose` keeps only what a test must not run: the lanes' threads, the workers, and

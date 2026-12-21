@@ -18,8 +18,9 @@ fn routes(cx) {
 // take that much longer, as a long period would.
 fn project(cx) {
     let ms, has_ms = cx.query_int("ms");
-    // Returns at once; at the reply, the worker calls resume(u: Reports.ReportTotals, cx).
-    cx.ask(cx.app.reports, Reports.ReportTotals { project: cx.param_int("id"), ms: if has_ms { ms } else { 0 } });
+    // Returns at once; at the reply, the worker calls resume(u: Use.ReportTotals, cx).
+    cx.ask(cx.app.reports, Reports.ReportTotals { project: cx.param_int("id"), ms: if has_ms { ms } else { 0 } },
+           Use.ReportTotals);
 }
 
 // The rows a reader's query of the entries table returns, in place of a
@@ -39,4 +40,4 @@ fn ::run(u: Reports.ReportTotals, r: Reader&, a) {
 }
 
 // On the worker: the answer.
-fn ::resume(u: Reports.ReportTotals, cx) { cx.json(200, cx.answer<reports::Totals>()); }
+fn ::resume(u: Use.ReportTotals, cx) { cx.json(200, cx.answer<reports::Totals>()); }

@@ -36,11 +36,11 @@ enum ReportJob {
     Status { id: i64 },
 }
 
-enum Use { None, Db, Reports }
+enum Use { None, Summary, Gone, Start, Status }
 
 struct St { use: Use = Use.None }
 
-struct App { db: plod::Lane<DbJob, Use>, reports: plod::Lane<ReportJob, Use> }
+struct App { db: plod::Lane<DbJob>, reports: plod::Lane<ReportJob> }
 
 struct Summary { project: i64 = 0, tasks: i64 = 0 }
 
@@ -75,20 +75,18 @@ fn v1(cx) {
     cx.get("/projects/:id/summary") {
         let ms, has_ms = cx.query_int("ms");
         let job = DbJob.Summary { project: cx.param_int("id"), ms: if has_ms { ms } else { 0 } };
-        cx.ask(cx.app.db, job, WAIT_MS);
+        cx.ask(cx.app.db, job, Use.Summary, WAIT_MS);
     };
-    cx.get("/gone") { cx.ask(cx.app.db, DbJob.Gone, WAIT_MS); };
+    cx.get("/gone") { cx.ask(cx.app.db, DbJob.Gone, Use.Gone, WAIT_MS); };
     cx.post("/projects/:id/reports") {
-        cx.ask(cx.app.reports, ReportJob.Start { project: cx.param_int("id") });
+        cx.ask(cx.app.reports, ReportJob.Start { project: cx.param_int("id") }, Use.Start);
     };
     cx.get("/reports/:id") {
-        cx.ask(cx.app.reports, ReportJob.Status { id: cx.param_int("id") });
+        cx.ask(cx.app.reports, ReportJob.Status { id: cx.param_int("id") }, Use.Status);
     };
 }
 
 fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }
-fn resume(u: Use.Db, cx) { resume(cx.job<DbJob>(), cx); }
-fn resume(u: Use.Reports, cx) { resume(cx.job<ReportJob>(), cx); }
 
 // On the database lane: a job whose client has gone isn't run.
 fn run(u: DbJob.Summary, c: db::Conn&, gone: Gone&, a) {
@@ -102,11 +100,11 @@ fn run(u: DbJob.Summary, c: db::Conn&, gone: Gone&, a) {
     if !a.reply_value(Summary { project: u.project, tasks: ts.len }) { gone.dropped++; }
 }
 
-fn resume(u: DbJob.Summary, cx) { cx.json(200, cx.answer<Summary>()); }
+fn resume(u: Use.Summary, cx) { cx.json(200, cx.answer<Summary>()); }
 
 fn run(u: DbJob.Gone, c: db::Conn&, gone: Gone&, a) { a.reply_value(gone); }
 
-fn resume(u: DbJob.Gone, cx) { cx.json(200, cx.answer<Gone>()); }
+fn resume(u: Use.Gone, cx) { cx.json(200, cx.answer<Gone>()); }
 
 // On the reports lane: a report starts, and runs between the lane's jobs.
 fn run(u: ReportJob.Start, all: Report[>..]&, a) {
@@ -115,7 +113,7 @@ fn run(u: ReportJob.Start, all: Report[>..]&, a) {
 }
 
 // The report has started: 202, and where to ask about it.
-fn resume(u: ReportJob.Start, cx) {
+fn resume(u: Use.Start, cx) {
     let r = cx.answer<Report>();
     cx.json(202, r) { cx.field("Location", str("/v1/reports/", r.id)); };
 }
@@ -125,7 +123,7 @@ fn run(u: ReportJob.Status, all: Report[>..]&, a) {
     a.reply_value(all[u.id - 1]);
 }
 
-fn resume(u: ReportJob.Status, cx) { cx.json(200, cx.answer<Report>()); }
+fn resume(u: Use.Status, cx) { cx.json(200, cx.answer<Report>()); }
 
 thread_fn database(box: http::Box, jobs: plod::Jobs<DbJob>) {
     var c = db::open(DELAY_MS);
@@ -170,8 +168,8 @@ fn main() {
     // Two slots, the fewest a box has: two jobs waiting behind the one the
     // database works on fill it.
     let app = App {
-        db:      plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, Use.Db, database),
-        reports: plod::lane_open<ReportJob>(http::LaneConfig { slots: 16, .. }, Use.Reports, reports),
+        db:      plod::lane_open<DbJob>(http::LaneConfig { slots: 2, .. }, database),
+        reports: plod::lane_open<ReportJob>(http::LaneConfig { slots: 16, .. }, reports),
     };
     defer plod::lane_stop(app.db);
     defer plod::lane_stop(app.reports);

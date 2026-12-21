@@ -9,7 +9,7 @@ struct SecurityApp { lane: Lane }
 fn main() {
     let box, e = http::mail_open(2, 256);
     http::exit_on_error(e);
-    let lane = plod::lane_of<Reports>(box, Use.Report);
+    let lane = plod::lane_of<Reports>(box);
     var app = SecurityApp { lane: lane };
     let reply = reported(lane);
     var options = plod::security_api();
@@ -23,16 +23,16 @@ fn main() {
                 else {
                     if timing == 0 {
                         plod::security_headers(cx, cfg) {
-                            plod::ask(cx, cx.app.lane, Reports.Report);
+                            plod::ask(cx, cx.app.lane, Reports.Report, Use.Report);
                             cx.scratch.append("unrelated scratch bytes");
                         };
                     } else if timing == 1 {
                         plod::timed(cx, false) {
-                            plod::security_headers(cx, cfg) { plod::ask(cx, cx.app.lane, Reports.Report); };
+                            plod::security_headers(cx, cfg) { plod::ask(cx, cx.app.lane, Reports.Report, Use.Report); };
                         };
                     } else {
                         plod::security_headers(cx, cfg) {
-                            plod::timed(cx, false) { plod::ask(cx, cx.app.lane, Reports.Report); };
+                            plod::timed(cx, false) { plod::ask(cx, cx.app.lane, Reports.Report, Use.Report); };
                         };
                     }
                 }
