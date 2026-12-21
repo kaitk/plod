@@ -1124,19 +1124,18 @@ cx.sse_event("note", text, str(row));
 ```
 
 A paused stream holds one of the worker's `Config.max_waiting` timers while it waits;
-one catching up through `MORE` holds none, so counting open streams, as below, is the
-safe bound. goose-http tells a pause there is no timer free only after the
-handler returns, by when the stream's head has gone, so Plod can't answer that stream
-503: it cuts the stream short, which the browser reconnects after its retry delay, which
-`cx.sse_retry(ms)` at the start sets, and the browser chooses without it. A server that
-streams counts its open streams in the worker state, keeps the count below
-`max_waiting` with room for its other waits, and answers a stream past it with
-`cx.unavailable()`, 503 `unavailable` with `Retry-After: 1`, before `plod::sse_begin`.
-A browser's `EventSource` that gets a 503 fails, and doesn't reconnect, whatever
-`Retry-After` says: a page that streams opens a new `EventSource` itself after its
-`error` event, when `readyState` is `CLOSED`, waiting a few seconds first, and longer
-each time. Refusing at `max_waiting` before the head, by reserving the timer first,
-waits for goose-http's reserved waits.
+one catching up through `MORE` holds none. With no timer free, `cx.pause(ms)` fails with
+503, which cuts a stream already begun; the browser reconnects after its retry delay,
+which `cx.sse_retry(ms)` at the start sets, and the browser chooses without it.
+`cx.sse_begin(u, ms)` books the first pause before the head, so such a stream gets the
+503 whole instead. A browser's `EventSource` that gets a 503, or any status but 200,
+fails for good, whatever `Retry-After` says. So a page that reads with `EventSource`
+gets `cx.sse_begin(u)`, whose cut stream it reopens itself, or opens a new
+`EventSource` after its `error` event, when `readyState` is `CLOSED`, waiting a few
+seconds first, and longer each time. A reader built on `fetch` retries a 503 as any
+other. A server that streams can also count its open streams in the worker state and
+answer past its own bound with `cx.unavailable()`, 503 `unavailable` with
+`Retry-After: 1`, before `plod::sse_begin`.
 
 ### 4.3 WebSocket
 
@@ -1251,12 +1250,17 @@ its address out before it ([Later calls](#4-later-calls)). Keep the address that
 
 A stream can ask a lane after it has given out its address. A lane's reply comes to an
 address of the ask's own, as `http::REPLY`, so a wake of the stream's address during
-the ask doesn't end it: the route's next `cx.pause` gets that wake at once, as `WAKE`.
-A reply that comes after its ask's `TIMEOUT` reaches nothing, not the route's next wait.
+the ask doesn't end it: the route's next `cx.pause` gets that wake at once, as `WAKE`,
+or at its `TIMEOUT` when the worker's box is full. Only Plod's pauses give it back: a
+route under `plod::own_waits` that waits again with `http::later`, or calls
+`plod::after_pass`, loses it, and catches up at its next wake or time limit. A reply
+that comes after its ask's `TIMEOUT` reaches nothing, not the route's next wait, and a
+`REPLY` with no `plod::ask` waiting for one, as a lane's message after its reply, is
+dropped.
 
-Take an address out of `app` when a send to it returns `http::STALE`, as at the
-stream's `CLOSED`: the stream has ended, and a later one may not take the address
-again. On `plod::serve_epoll`, a `WAKE`, `REPLY`, or `TIMEOUT` that comes while a file
+Take an address out of `app` when a send to it returns `http::STALE`: the stream
+doesn't wait now. It has ended, as at its `CLOSED`, or it catches up through `MORE` and
+gives the address again at its next pause, as the example's streams do. On `plod::serve_epoll`, a `WAKE`, `REPLY`, or `TIMEOUT` that comes while a file
 handed to the loop (`plod::send_file`) waits for the socket can be lost, a known issue
 of goose-http; `plod::serve` keeps it
 ([goose-http's known issues](https://github.com/kaitk/goose-http/blob/main/docs/known-issues.md)).

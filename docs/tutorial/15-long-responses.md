@@ -171,7 +171,9 @@ When the worker already holds `max_waiting` waits, goose-http has no room for th
 and `plod::pause` fails with 503, which cuts the response short; the case function gets
 `CLOSED`. A client of Server-Sent Events reconnects to a stream that is cut. To answer
 503 instead, begin with the pause: `plod::begin(cx, 200, type, -1, u, ms)`, or
-`plod::sse_begin(cx, u, ms)`, books it before the head is written.
+`plod::sse_begin(cx, u, ms)`, books it before the head is written. A browser's
+`EventSource` gives up for good on a 503, so a page that reads with it keeps the cut
+([reference](../reference.md#42-server-sent-events)).
 
 ## Which answer to use
 

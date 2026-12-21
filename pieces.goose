@@ -118,7 +118,8 @@ fn begin<S, A, R>(cx: Cx<S, A, R>&, status: i32, content_type: const u8[:], leng
 // returns http::STALE, once the route no longer pauses: at its end, its
 // CLOSED, or a call that doesn't pause again. A wake that comes while the
 // route asks a lane (plod::ask) doesn't end the ask: the pause after it
-// gets it, as a WAKE on the loop's next pass.
+// gets it, as a WAKE on the loop's next pass, or at its TIMEOUT when the
+// worker's box is full.
 fn pause<S, A, R>(cx: Cx<S, A, R>&, ms: i64) -> http::MailAddress {
     var x .= cx.ex;
     guard x else { fail(cx, 500, "not_served"); }
