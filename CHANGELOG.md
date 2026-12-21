@@ -111,6 +111,9 @@ Fixed:
   `plod::ask` sent its job, answered 503 with `Retry-After`, which invited a retry that
   ran the job twice; it answers 500 `no_budget_after_send`. A response already begun is
   cut, where the 503 was written into it.
+- A wait asked at the `CLOSED` Plod gives a route that failed or answered early, as a
+  cleanup's `plod::try_ask`, sent its job and booked a timer no exchange owned; it
+  finds no room, as at goose-http's own `CLOSED`.
 - `test/httparena/spec.goose` declares goose-http as the entry does.
 
 ## v0.5.35 (2026-12-20)

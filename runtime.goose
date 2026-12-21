@@ -552,7 +552,10 @@ fn on_later<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, m
         // CLOSED's answer goes nowhere: the response has ended, or been cut.
         var sink: u8[>..] = [];
         var keep = out.keep_alive;
+        // Its stream's timer is marked over, as goose-http marks its own
+        // CLOSED's, so that a wait asked there finds no room.
         var stream = out.stream;
+        stream.timer = http::Handle { slot: http::OVER, gen: 0 };
         let r = if k == http::CLOSED {
             http::Reply { buf: sink, common: "", keep_alive: keep, minor: out.minor, head: out.head, stream: stream,
                           fd: out.fd }
