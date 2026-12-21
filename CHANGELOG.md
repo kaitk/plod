@@ -19,7 +19,7 @@ Breaking, and what a program changes:
 - With no timer free, `plod::ask`, `plod::pause`, and `plod::after_pass` fail with 503
   `unavailable` in the call. `plod::ask` refuses before the job is sent, where the job
   was sent and then answered 503, and `plod::try_ask` returns `plod::NO_ROOM`. A pause
-  after `plod::begin` still cuts the response. `cx.no_room()` is gone, since no
+  after `plod::begin` cuts the response, where v0.5.35 ended it in order. `cx.no_room()` is gone, since no
   `TIMEOUT` comes at once: a route that owns its waits reads `cx.out.stream.waiting`
   after `http::later`. `plod::after_pass` is called before the route writes, as
   [`examples/group-commit`](examples/group-commit/main.goose) does.
@@ -29,7 +29,16 @@ Breaking, and what a program changes:
 - `cx.sse_event`, `cx.sse_json`, and `cx.sse_retry` return nothing. A name or id the
   browser would misread, or a negative delay, fails the route with 500 `bad_sse_field`,
   which cuts the stream; they returned false, which no caller checked
-  ([reference](docs/reference.md#42-server-sent-events)).
+  ([reference](docs/reference.md#42-server-sent-events)). Since they can fail, so can
+  `cx.sse_data`, and a handler that calls any of them outside `plod::route`, as a
+  block-form `serve`'s can, no longer compiles: wrap it in `plod::route`.
+- `plod::ask` answers a job longer than a slot of the lane's box with 500
+  `job_too_long`, as it answers one that doesn't fit a reply's message with 500
+  `job_too_large`. It answered 503 `unavailable`, which tells a client to retry a
+  request that fails every time ([reference](docs/reference.md#41-lanes)).
+- `plod::pause(cx, ms)` and `plod::after_pass` fail with 500 `already_waiting` while
+  a `plod::ask` is outstanding, as after one in the same call; they replaced the ask's
+  wait. A second pause in a call still sets the time again.
 - goose-http `v0.8.13`: `http::NO_ROOM` and `Stream.rearm` are gone. A program that
   calls `http::later` itself checks `out.stream.waiting` after it.
 
@@ -80,13 +89,6 @@ Added:
 
 Changed:
 
-- `plod::ask` answers a job longer than a slot of the lane's box with 500
-  `job_too_long`, as it answers one that doesn't fit a reply's message with 500
-  `job_too_large`. It answered 503 `unavailable`, which tells a client to retry a
-  request that fails every time ([reference](docs/reference.md#41-lanes)).
-- `plod::pause(cx, ms)` and `plod::after_pass` fail with 500 `already_waiting` while
-  a `plod::ask` is outstanding, as after one in the same call; they replaced the ask's
-  wait. A second pause in a call still sets the time again.
 - On HTTP/1.1, a paused response that finds no timer free is cut and closes its
   connection, where it ended chunked and kept the connection, so a refused
   Server-Sent Events stream reconnects on a new connection.
