@@ -80,8 +80,9 @@ Checked against the current code: the stall is real only for the first, booked p
 `sse_begin(u, ms)` calls `begin` with `ms`, which books `http::later` before the head is
 written, and no `MORE` comes while the exchange waits; but a later call that sends
 without pausing again does get `MORE` next, so a catch-up does not stall at every page
-as the claim implied. A self-wake is sufficient but not required to end the first pause
-early (its `TIMEOUT` ends it too), and the unpaused `plod::sse_begin(cx, u)` starts a
+as the claim implied. A self-wake that is sent ends the first pause early but is not
+required (its `TIMEOUT` ends it too, and a wake the worker's box drops leaves the pause
+running), and the unpaused `plod::sse_begin(cx, u)` starts a
 catch-up through `MORE` with no first pause. A form that books the timer without pausing
 is impossible at goose-http `v0.8.14`, where booking and waiting are one operation in
 `http::later`; that would be a goose-http change, so none was attempted. The fix is a
@@ -171,7 +172,9 @@ need pending and replay machinery in runtime.goose, a redesign, goose-http promi
 later `END` for a whole request. The fix is the rule `docs/reference.md` §4 now states
 after its event table, that every call uses the variant in `cx.state.use` at that call,
 so an ask at a body's `BODY` sends the `END` to the ask's resume before the `REPLY` where
-one already follows, and that a resume a body's events can reach checks `cx.kind` before
+one already follows (a body taken with `http::take_input` keeps coming during the wait,
+in either order against the `REPLY`), and that a resume a body's events can reach checks
+`cx.kind` before
 it answers and remembers in the request state an `END` its reply needs, and
 `test/serve_one/body_ask.goose`, which proves the sequence for a whole body: the `BODY`
 at the upload's resume, the `END` at the ask's resume before the `REPLY`, and the answer

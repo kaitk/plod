@@ -843,11 +843,13 @@ and the request state holds the route's progress.
 Every call uses the variant in `cx.state.use` at that call, and `plod::ask` puts the
 variant it is given there, so an ask made at a body's `BODY` sends what follows to the
 ask's resume, not to the variant the body was read with. An `END` that already follows
-the piece in the same read, as on HTTP/1.1, a whole body's `END`, which Plod gives right
-after its one `BODY`, and the pieces and `END` of a body the call took with
-`http::take_input` reach the ask's resume before the `REPLY`; the body's later pieces
-wait, as goose-http holds a body while the exchange waits. Which of these comes depends
-on the protocol and on whether the body came whole with its head. A resume that a
+the piece in the same read, as on HTTP/1.1, and a whole body's `END`, which Plod gives
+right after its one `BODY`, reach the ask's resume before the `REPLY`. A body the call
+took with `http::take_input` keeps coming during the wait, its pieces and `END` going
+to the ask's resume as well, but against the `REPLY` in either order: the reply can
+arrive before the upload has ended. Otherwise the body's later pieces wait, as
+goose-http holds a body while the exchange waits. Which of these comes depends on the
+protocol and on whether the body came whole with its head. A resume that a
 body's events can reach checks `cx.kind` before it answers, since `plod::answer` fails
 with 500 `not_a_reply` at any event but `REPLY`, and remembers in the request state an
 `END` its reply needs.
@@ -1179,6 +1181,9 @@ if cx.out.head { return; }
 cx.sse_event("note", page);
 http::wake(to, 0);
 ```
+
+The wake can be dropped, as [Worker mail](#44-worker-mail) says, and the pause then
+runs to its `TIMEOUT`.
 
 At the `WAKE`, and at each `MORE` once the client has taken a page, send the next one
 without pausing again: a call that sends without pausing gets `MORE` next, so a
