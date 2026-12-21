@@ -1,6 +1,7 @@
 # 072: Gaps found in the first application
 
-Status: in-progress (2026-12-21). P-r is done; P-o, P-p, P-q, P-s, and P-t are open.
+Status: in-progress (2026-12-21). P-r is done and P-o is reported as a goose-http
+dependency; P-p, P-q, P-s, and P-t are open.
 
 Snowline found six small Plod gaps while building its support chat. The rows below
 were written from the application's side against Plod `v0.6.1`, goose-http `v0.8.14`,
@@ -35,17 +36,30 @@ application-side description can be wrong about Plod's insides.
 
 ### P-o: worker addresses before the first request
 
-**Sore point.** A worker's address exists only once its loop runs, and Plod calls the
-program only for requests and mail, so a lane that mails workers learns each address
-from a route: each worker's first stream asks the writer with `http::worker_address()`
-before it reads, and the writer keeps the list. A start function `plod::serve` calls once
-with the worker's address, or a lane opened with the workers to mail, would register them
-before the first request.
+**Sore point; reported 2026-12-21 as a goose-http dependency.** A worker's address
+exists only once its loop runs, and Plod calls the program only for requests and
+mail, so a lane that mails workers learns each address from a route: each worker's
+first stream asks the writer with `http::worker_address()` before it reads, and the
+writer keeps the list. A start function `plod::serve` calls once with the worker's
+address, or a lane opened with the workers to mail, would register them before the
+first request.
 
 Snowline's stand-in is `Writes.Listen` in `server/delivery/routes.goose`. Start in
 `runtime.goose`'s `serve` forms, `waiting.goose`'s `lane_open`, and goose-http's
 `http::worker_address` documentation. Check whether goose-http offers a start callback
 before designing around its absence.
+
+Checked against goose-http `v0.8.14`: it has no call between a worker's address
+existing and its loop's first event. The address is assigned when `open_waiting` opens
+the loop's box and `http::worker_address()` returns it; called before the loop it is
+stale, as `docs/reference.md` already says, and `docs/decisions.md` records that
+goose-http has no call before the loop's first event. `plod::lane_open` opens only the
+lane's own threads, so a lane cannot be opened with workers that don't exist yet, and
+a registration job sent without waiting for its reply is P-m, out of scope. The
+dependency is a per-worker start hook in goose-http, called once the loop's box is open
+with the worker's address, covering both loops and the TLS and HTTP/3 forwarders; it
+is made in goose-http, by its rules, from a worktree of its `origin/main`. No Plod
+file changes for this row.
 
 ### P-p: the first pause of an SSE catch-up
 
@@ -114,8 +128,8 @@ Snowline's stand-in is the upload's GET in `server/uploads/`. Start in `pieces.g
 
 ## Acceptance criteria
 
-- [ ] P-o registers workers before the first request, with a test and reference text, or
-      reports the goose-http dependency that prevents it
+- [x] P-o reports the goose-http dependency that prevents registering workers before
+      the first request: no start callback at `v0.8.14` (2026-12-21)
 - [ ] P-p documents or removes the catch-up stall, with a test or compiling example
 - [ ] P-q refuses the cross-origin unsafe methods described above, with hostile tests and
       reference text, or records why the smaller reading is sufficient
