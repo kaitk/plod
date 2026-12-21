@@ -1,5 +1,19 @@
 # Writing Goose, and recording what it lacks
 
+## Read the pinned release first
+
+Run `GOOSE=$(scripts/goose.sh)` once. The release unpacks under
+`build/goose-<release>-<asset>/`, with `docs/`, `samples/`, and `stdlib/`. Read
+[the tutorial][goose-tutorial] before writing Goose, check
+[the specification][goose-spec] before assuming a feature exists, and search
+[the stdlib][goose-stdlib] before writing a helper. Use the pinned archive when its
+docs differ from `main`; update these links with the pin.
+
+For enum dispatch, read specification §7.1, §7.6, and §8.2 beside the
+case-function entries in `docs/goose-findings.md`. Ordinary overloads resolve
+before tag dispatch, function values are compile-time entities, every variant
+needs a case, and a dispatched call passes no case's defaults.
+
 - Write Goose the way the pinned release's `samples/` and `stdlib/` do: flat data,
   references into growing arrays, `return ... from` for errors, untyped parameters for
   generics.
@@ -36,3 +50,7 @@
 - `docs/goose-findings.md` lists bugs first and feature requests after, each part from
   the least work a fix is expected to take to the most. Place a new entry by that
   order, and delete an entry once the pin has its fix (2026-10-14).
+
+[goose-tutorial]: https://github.com/aardappel/goose/blob/v2026.6/docs/tutorial.md
+[goose-spec]: https://github.com/aardappel/goose/blob/v2026.6/docs/goose_spec.md
+[goose-stdlib]: https://github.com/aardappel/goose/blob/v2026.6/docs/stdlib.md

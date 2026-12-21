@@ -77,3 +77,4 @@ Work can start at any point unless the table says otherwise.
 | 069: database integration beyond 052 | Todo; goose-sqlite's transaction block, a statement cache, and a migrator. Builds on 052. |
 | 070: rate limiting | Todo; a limiter by key on the worker or a lane, applied where a route calls it. The exact form waits on 056/09. |
 | 071: tests of whole routes | Done (2026-12-20); archived once a release's notes carry it, with the new module `plod.response`. |
+| 072: gaps found in the first application | P-r done (2026-12-21); P-o, P-p, P-q, P-s, and P-t remain. Each row stops if it needs goose-http or an out-of-scope task. |

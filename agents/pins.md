@@ -19,7 +19,8 @@ gh api repos/aardappel/goose/releases/tags/<tag> -q '.assets[] | "\(.name) \(.di
 
 Then run `scripts/test.sh`, which reruns every spike against its recorded output, update
 the commit and verdict in each spike's README, and update the release in
-`docs/development.md` ("Get Goose") and `README.md`'s quick start, in its own commit.
+`docs/development.md` ("Get Goose") and `README.md`'s quick start, plus the documentation
+links in `agents/goose.md`, in its own commit.
 
 Pin a commit only when a Goose fix that this repository needs isn't in a release yet,
 and return to a release once one has it (2026-10-15). Set `goose_commit` in
@@ -32,8 +33,15 @@ pinned commit rather than wait for the release (2026-10-19).
 
 The import in `plod.goose` is the pin: a release tag on `main`. While developing, a
 branch may name a full commit hash, since git can't fetch an abbreviated one; move it to
-a tag before the work lands on `main`, which is itself tagged then (2026-12-20). The
-same reference is in each of the package's files, in each root file under `test/`,
+a tag before the work lands on `main`, which is itself tagged then (2026-12-20).
+
+At the start of a session, compare the import with the newest tag from
+`git ls-remote --tags https://github.com/kaitk/goose-http 'v*'`. Compare versions
+numerically: lexicographic order puts `v0.8.9` after `v0.8.14`. GitHub's "latest
+release" can also be older than the newest tag (checked 2026-12-21), so it is not the
+pin check.
+
+The same reference is in each of the package's files, in each root file under `test/`,
 `examples/`, `docs/tutorial/`, `docs/best-practices/`, `spikes/`, and `bench/`.
 `scripts/move-http-pin.sh` changes every one. `README.md`'s quick start and
 `docs/tutorial/01-running.md` name the latest release pair instead, goose-http at the
