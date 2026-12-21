@@ -1,7 +1,7 @@
 # 072: Gaps found in the first application
 
-Status: in-progress (2026-12-21). P-r and P-p are done and P-o is reported as a
-goose-http dependency; P-q, P-s, and P-t are open.
+Status: in-progress (2026-12-21). P-r, P-p, and P-q are done and P-o is reported as a
+goose-http dependency; P-s and P-t are open.
 
 Snowline found six small Plod gaps while building its support chat. The rows below
 were written from the application's side against Plod `v0.6.1`, goose-http `v0.8.14`,
@@ -90,17 +90,41 @@ next page at the `WAKE` without pausing again, then `MORE`.
 
 ### P-q: cross-origin changes on cookie-authenticated routes
 
-**Gotcha.** Nothing refuses a change from another origin on a route that a cookie
-authenticates: `plod::cookie_auth` reads the cookie alone, and `plod::cors` only adds what
-a cross-origin caller is allowed. A cookie route written as the reference shows is open to
-a page of the same site, such as a sibling subdomain, which `SameSite` lets through, and
-to a browser without `SameSite`. Go 1.25's `http.CrossOriginProtection` is the model:
+**Gotcha; done 2026-12-21, documentation only.** Nothing refuses a change from
+another origin on a route that a cookie authenticates: `plod::cookie_auth` reads the
+cookie alone, and `plod::cors` only adds what a cross-origin caller is allowed. A
+cookie route written as the reference shows is open to a page of the same site, such
+as a sibling subdomain, which `SameSite` lets through, and to a browser without
+`SameSite`. Go 1.25's `http.CrossOriginProtection` is the model:
 refuse an unsafe method whose `Sec-Fetch-Site` isn't `same-origin` or `none`, or, without
 it, whose `Origin` isn't a listed one or the request's own.
 
 Snowline's stand-in is `same_origin` in `server/middleware.goose`. Start in
 `middleware.goose`'s `cookie_auth` and `cors`, and check the current reference's cookie
 example before changing it.
+
+Checked against the current code: `cookie_auth` does read the cookie alone, and
+`jwt_cookie` delegates to it, but the claim that nothing refuses is wrong as a
+universal claim. `cors` refuses an `Origin` it doesn't list with 403
+`origin_not_allowed`, and the reference's cookie example (§1.2) is a `set_cookie`
+example, not a `cookie_auth` route, so "a cookie route written as the reference
+shows" was inaccurate. The residual gap is real: no `Sec-Fetch-Site` policy exists
+anywhere, and a request without `Origin`, or with an origin `cors` lists, reaches the
+protected block. The fix is documentation only. A runtime refusal is a stop for this
+branch: the session helper's CSRF decision belongs to task 068, a new general
+`plod::same_origin` middleware would be a new public API, and a default origin check
+inside `cookie_auth` or `cors` would change shared authentication and CORS paths,
+which the project rules reject for one feature. The reference now says, in §2 after
+the middleware table, that `cookie_auth` and `jwt_cookie` authenticate the cookie
+alone and don't check the request's origin, that `SameSite=Lax` still leaves a
+state-changing `GET` and a sibling subdomain's pages unprotected (same-site is not
+same-origin), that on every method but `GET`, `HEAD`, and `OPTIONS` a
+cookie-authenticated route must check `Origin` or `Sec-Fetch-Site` itself and refuse
+a cross-origin request, that `cors` is not a substitute (it refuses an unlisted origin
+only where the program puts it, and lets a request without `Origin` through), and
+that WebSocket routes, which use `GET`, need their own origin check; §1.2 and §4.3
+cross-reference the rule. This closes the row under the acceptance criterion's
+"records why the smaller reading is sufficient" branch.
 
 ### P-r: the `Use.None` resume
 
@@ -145,8 +169,9 @@ Snowline's stand-in is the upload's GET in `server/uploads/`. Start in `pieces.g
       the first request: no start callback at `v0.8.14` (2026-12-21)
 - [x] P-p documents the catch-up stall and the composition that continues it, with a
       regression test (2026-12-21)
-- [ ] P-q refuses the cross-origin unsafe methods described above, with hostile tests and
-      reference text, or records why the smaller reading is sufficient
+- [x] P-q records why the smaller reading is sufficient: the reference states the
+      cookie-authenticated route's origin-check duty, and a runtime refusal is left to
+      task 068 (2026-12-21)
 - [x] P-r documents the exhaustive `resume` requirement and records the Goose gap
       (2026-12-21)
 - [ ] P-s documents or holds the body's `END` during an ask, with a regression test

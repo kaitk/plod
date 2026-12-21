@@ -185,6 +185,9 @@ cx.json_bytes(200, "{\"ok\":true}") {
 };
 ```
 
+Cookie flags such as `SameSite` don't replace the origin check a cookie-authenticated
+route owes on a state-changing request ([Middleware](#2-middleware)).
+
 `cx.clear_cookie(cookie)` uses the same writer, with an empty value,
 `Max-Age=0`, and an expiry at the Unix epoch. It preserves the other attributes and
 returns the same boolean. Pass the original name, path, and domain to remove the
@@ -299,6 +302,16 @@ can have its own, and a public route none.
 | `cx.require_any_role(roles, ["a", "b"])` | Fails 403 `forbidden`, `detail` `role: a or b`, unless `roles` holds one of them. |
 | `cx.once() { ... }` | Runs the block at the request's first call alone, for a middleware's side effects, such as a counter or an audit log: below. |
 | `cx.later_call()` | Whether the handler is called after the request's first call: with a gathered body, or for a later event ([Later calls](#4-later-calls)). Outside `plod::serve` and `serve_one`, false for `http::REQUEST`. |
+
+`cookie_auth` and `jwt_cookie` authenticate the cookie alone and don't check the
+request's origin. `SameSite=Lax` still leaves a state-changing `GET` and a sibling
+subdomain's pages unprotected, since same-site is not same-origin. On every method
+except `GET`, `HEAD`, and `OPTIONS`, a cookie-authenticated route must check `Origin`
+or `Sec-Fetch-Site` itself and refuse a cross-origin request. `cors` is not a
+substitute: it refuses an origin it doesn't list only where the program puts it, and
+lets a request without `Origin` through. WebSocket routes use `GET`, so an
+unsafe-method check doesn't protect them; they need their own origin check
+([WebSocket](#43-websocket)).
 
 `timed`, `cors`, `security_headers`, and `compressed` work on either side of
 `plod::routes`. Around it, every answer gets their fields, the 404s outside every
@@ -1198,10 +1211,10 @@ fn resume(u: Use.Echo, cx) {
 
 A browser lets any page open a WebSocket to any server, and sends the server's cookies
 with the request, subject to their `SameSite`. A route that authenticates by cookie must
-therefore check the origin, or another site's page can open the connection as the user.
-`plod::cors` around the route does: an `Origin` it doesn't list gets 403
-`origin_not_allowed` before the upgrade, and a request without one, which no browser
-sends, passes. List the origins, since `*` lets every page in.
+therefore check the origin itself, or another site's page can open the connection as
+the user. The origin rule for cookie-authenticated routes says why a WebSocket needs
+its own check ([Middleware](#2-middleware)). List the origins, since `*` lets every
+page in.
 
 Send with goose-http's `http::ws_send(cx.out, op, data)`, at any later call, and close
 with `http::ws_close(cx.out, ws, code, reason)`. A ping gets its pong and the client's
