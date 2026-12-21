@@ -630,16 +630,27 @@ fn stash_kept(k: const Kept&, scratch: const u8[:], base: const u8[:], req: cons
 // Answers 503 unavailable, with common for its fields, for a route that
 // left its answer to a later call when the worker's budget can't keep what
 // its middleware decided for it: the wait ends, and a route reading its body
-// gets CLOSED (after).
+// gets CLOSED (after). A response begun is cut instead, and a route whose
+// job plod::ask has sent gets 500 no_budget_after_send, with no Retry-After
+// to send the job again.
 fn refuse_kept<S>(st: Slot<S>&, out: http::Reply, common: const u8[:]) {
+    let sent = (st.ex.mode & REPLYING) != 0;
     out.stream.waiting = false;
     drop_reply(st.ex);
     // No event comes once the wait is over: SENDING with no response open
     // makes after give the route the CLOSED that own_waits promises.
     if (st.ex.mode & OWNED) != 0 { st.ex.mode |= SENDING; }
+    if out.stream.open {
+        http::cut(out);
+        return;
+    }
     var o = out;
     o.common = common;
-    write_error(o, st.state, 503, "unavailable", "", -1, "", "", RETRY_AFTER);
+    if sent {
+        write_error(o, st.state, 500, "no_budget_after_send", "", -1, "");
+    } else {
+        write_error(o, st.state, 503, "unavailable", "", -1, "", "", RETRY_AFTER);
+    }
 }
 
 // common, or with KEPT, common and then the fields x kept, onto fields,

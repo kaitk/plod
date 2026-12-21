@@ -107,6 +107,10 @@ Fixed:
   wake during an ask was taken for the reply; each now reaches nothing, or the next
   pause. A lane's message after its reply, as a refusal after `reply_value` or a second
   reply, reached the route's next pause and cut a healthy stream; it's now dropped.
+- What the middleware keeps for a later answer, refused by a full gather budget after
+  `plod::ask` sent its job, answered 503 with `Retry-After`, which invited a retry that
+  ran the job twice; it answers 500 `no_budget_after_send`. A response already begun is
+  cut, where the 503 was written into it.
 - `test/httparena/spec.goose` declares goose-http as the entry does.
 
 ## v0.5.35 (2026-12-20)

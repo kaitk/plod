@@ -754,7 +754,8 @@ count against the budget: a route that takes large bodies, or many at once, read
 in pieces. The budget also holds the replies `plod::ask` waits for
 ([Lanes](#41-lanes)), and what the middleware keeps for an answer at a later call
 ([Middleware](#2-middleware)), which a budget too full to hold answers 503 at the
-request.
+request: 500 `no_budget_after_send` once `plod::ask` has sent its job, which a retry would
+send again, and a response already begun is cut.
 
 ```rust
 cx.post("/projects") {
