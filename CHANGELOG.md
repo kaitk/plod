@@ -3,7 +3,14 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.6.1 (2026-12-21)
+
+A route names its `resume` when it asks, and a lane's reply carries the answer alone,
+so `Config.mail_size` only needs to fit answers. This is a breaking API change despite
+the patch number: every program with a lane changes its asks, its `resume`s, and
+`plod::lane_open`, as the note under "Breaking" below shows. goose-http `v0.8.14`, whose
+`http::closed_reply` builds Plod's own `CLOSED` reply. Built with Goose `v2026.6`;
+goose-compress `v0.1.7`, goose-hash `v0.0.8`, and goose-tls `v0.0.10` as before.
 
 Breaking, and what a program changes:
 
