@@ -6,7 +6,7 @@
 // own, beside a scope still in today's form. ask compares whole answers, so
 // a second answer appended would show. README.md has the verdict.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.13";
+import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
 import plod from "../../";
 import .compact;
 import .marked;

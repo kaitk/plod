@@ -1,6 +1,6 @@
 // plod::path_of, on a parsed request's target and on the other forms.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.13";
+import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
 import plod from "../../";
 
 fn main() {

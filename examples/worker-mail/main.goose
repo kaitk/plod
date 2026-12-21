@@ -17,7 +17,7 @@
 //   curl -d 'first note' localhost:8080/notes
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.13";
+import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
 import plod from "../../";
 
 // The lane's jobs: a worker to mail after each note, and a note to keep.

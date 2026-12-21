@@ -2,7 +2,7 @@
 // scope, the extractors, and answers in JSON.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.13";
+import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
 import plod from "../../../";
 
 struct Project { id: i64, name: u8[..64], archived: bool }

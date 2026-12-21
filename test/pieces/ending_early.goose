@@ -1,7 +1,7 @@
 // A body read in pieces that ends early: a failure at a piece, an answer
 // before the END, and a client that hangs up midway.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.13";
+import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
 import plod from "../../";
 import expect from "../";
 import common;
