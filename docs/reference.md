@@ -840,6 +840,18 @@ and the request state holds the route's progress.
 | `plod::ws_upgrade` | `http::BODY` per arrival and `http::CLOSED`, both for `plod::ws_read`; `http::DRAINED` after `http::after_drain` | pings, Closes, and frames the protocol forbids ([WebSocket](#43-websocket)) |
 | `plod::relay`, at a reply's first piece | none | the reply's later pieces |
 
+Every call uses the variant in `cx.state.use` at that call, and `plod::ask` puts the
+variant it is given there, so an ask made at a body's `BODY` sends what follows to the
+ask's resume, not to the variant the body was read with. An `END` that already follows
+the piece in the same read, as on HTTP/1.1, a whole body's `END`, which Plod gives right
+after its one `BODY`, and the pieces and `END` of a body the call took with
+`http::take_input` reach the ask's resume before the `REPLY`; the body's later pieces
+wait, as goose-http holds a body while the exchange waits. Which of these comes depends
+on the protocol and on whether the body came whole with its head. A resume that a
+body's events can reach checks `cx.kind` before it answers, since `plod::answer` fails
+with 500 `not_a_reply` at any event but `REPLY`, and remembers in the request state an
+`END` its reply needs.
+
 `http::CLOSED` means that the exchange ended before the route finished, and that the
 case function releases what the state holds, such as a file. It comes once, to a route
 that called `body_in_pieces`, `begin`, `file`, or `upgrade`, when the client goes, when a body

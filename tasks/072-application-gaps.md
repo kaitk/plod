@@ -1,7 +1,7 @@
 # 072: Gaps found in the first application
 
-Status: in-progress (2026-12-21). P-r, P-p, and P-q are done and P-o is reported as a
-goose-http dependency; P-s and P-t are open.
+Status: in-progress (2026-12-21). P-r, P-p, P-q, and P-s are done and P-o is reported as
+a goose-http dependency; P-t is open.
 
 Snowline found six small Plod gaps while building its support chat. The rows below
 were written from the application's side against Plod `v0.6.1`, goose-http `v0.8.14`,
@@ -139,18 +139,42 @@ without new evidence.
 
 ### P-s: a body's `END` during an ask
 
-**Gotcha.** A route that asks a lane at a `BODY` of `plod::body_in_pieces`, to write the
-piece, gets the body's `END` during the wait, at the resume its ask named: goose-http
-calls `END` right after the last piece of a read, and Plod gives a body that came whole
-with its head as a `BODY` and an `END` in one call. The reference says the body waits
-during an ask, but not that its `END` doesn't. A resume that doesn't expect it loses the
-`END`, and the route waits for nothing. A sentence in the reference would do; holding the
-`END` until the ask's reply has come would do more.
+**Gotcha; done 2026-12-21, a reference rule and a regression test.** A route that asks a
+lane at a `BODY` of `plod::body_in_pieces`, to write the piece, gets the body's `END`
+during the wait, at the resume its ask named: goose-http calls `END` right after the last
+piece of a read, and Plod gives a body that came whole with its head as a `BODY` and an
+`END` in one call. The reference says the body waits during an ask, but not that its
+`END` doesn't. A resume that doesn't expect it loses the `END`, and the route waits for
+nothing. A sentence in the reference would do; holding the `END` until the ask's reply has
+come would do more.
 
 Snowline's stand-in is in `server/uploads/routes.goose`, which remembers the `END` in the
 request state. Start in `pieces.goose`'s `body_in_pieces`, `waiting.goose`'s `ask` and
 `on_reply`, and `runtime.goose`'s event dispatch. Holding the `END` may belong to
 goose-http; stop rather than work around it here if so.
+
+Checked against the current code: the `END` does reach the ask's resume. `try_ask`
+replaces `cx.state.use` with the ask's variant, and every later call dispatches on the
+variant current at that call, so for a body that came whole with its head Plod's `after`
+gives the `BODY` and then the `END` in the same turn, the `END` going to the resume the
+ask named, and goose-http likewise calls `END` right after the last piece of a read on
+HTTP/1.1. A resume that ignores the `END` loses it: `after` clears `RECEIVING` at the
+`END`, so it is not sent again. Two claims were wrong. HTTP/2 holds the `END` while the
+exchange waits (goose-http `v0.8.14`, h2.goose), so the `END` comes during an ask only
+for HTTP/1.1 same-read pieces and a whole body's synthetic `END`, not always. And the
+route does not wait for nothing: the ask remains waiting, and an unconditional
+`plod::answer` at the `END` fails the route with 500 `not_a_reply` rather than hanging.
+Holding the `END` until the ask's reply came was not attempted: the HTTP/1.1 same-read
+ordering is goose-http's own, and deferring Plod's synthetic `END` for a whole body would
+need pending and replay machinery in runtime.goose, a redesign, goose-http promising no
+later `END` for a whole request. The fix is the rule `docs/reference.md` §4 now states
+after its event table, that every call uses the variant in `cx.state.use` at that call,
+so an ask at a body's `BODY` sends the `END` to the ask's resume before the `REPLY` where
+one already follows, and that a resume a body's events can reach checks `cx.kind` before
+it answers and remembers in the request state an `END` its reply needs, and
+`test/serve_one/body_ask.goose`, which proves the sequence for a whole body: the `BODY`
+at the upload's resume, the `END` at the ask's resume before the `REPLY`, and the answer
+at the `REPLY` with the remembered `END`.
 
 ### P-t: fields of the route's own on `plod::file`
 
@@ -174,7 +198,8 @@ Snowline's stand-in is the upload's GET in `server/uploads/`. Start in `pieces.g
       task 068 (2026-12-21)
 - [x] P-r documents the exhaustive `resume` requirement and records the Goose gap
       (2026-12-21)
-- [ ] P-s documents or holds the body's `END` during an ask, with a regression test
+- [x] P-s documents the body's `END` during an ask and what a resume must do with it,
+      with a regression test (2026-12-21)
 - [ ] P-t lets a file route add its own fields without manual `cx.out.common` handling,
       with a test and reference text
 - [ ] Every row leaves `scripts/test.sh` passing and updates all documentation and
