@@ -3,6 +3,26 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.6.3 (2026-12-21)
+
+Route-level body limits for `post`, `put`, and `patch`, and a body limit on
+`plod::json_body` that checks the media type before the size: backwards compatible, no
+existing program changes. Built with Goose `v2026.6`; goose-http `v0.8.14`,
+goose-compress `v0.1.7`, goose-hash `v0.0.8`, and goose-tls `v0.0.10` as before.
+
+- `plod::post`, `plod::put`, and `plod::patch` take an optional byte `limit`
+  (`cx.post(pattern, limit)`), defaulting to no route-level cap while gathering. When
+  set, a `Content-Length` over `limit` is refused with 413 `payload_too_large` before
+  the body is sent, a chunked body is refused once it passes `limit`, and a body that
+  arrived with the head (or after middleware read `plod::body`) is refused before the
+  block runs. The limit holds for `plod::body(cx)` and `cx.take<T>()` inside the block.
+- `plod::json_body` takes an optional byte `limit` (`cx.json_body(limit)`, 1 MB by
+  default) and checks `application/json` (415 `unsupported_media_type`) before reading
+  the body against `limit` (413 `payload_too_large`).
+- Generated `x-body-limit` routes emit `plod::json_body(cx, n)` directly instead of
+  `plod::body(cx, n)` before `plod::take`, so a wrong media type with an oversized body
+  gets 415 rather than 413. `plod::take<T>` stays generic.
+
 ## v0.6.2 (2026-12-21)
 
 Documentation and tests only, closing the gaps the first application found: this

@@ -116,7 +116,7 @@ Save this as `hello.goose`:
 
 ```rust
 import http from "github.com/kaitk/goose-http@v0.8.14";
-import plod from "github.com/kaitk/plod@v0.6.2";
+import plod from "github.com/kaitk/plod@v0.6.3";
 
 fn handle(cx) {
     cx.routes() { cx =>
