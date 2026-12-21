@@ -1,7 +1,7 @@
 // Bodies past their route's limit: one with a Content-Length refused at its
 // head, and a chunked one once it passes, which closes the connection.
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
 import expect from "../";
 import common;

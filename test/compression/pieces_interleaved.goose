@@ -4,7 +4,7 @@
 // its own pieces coded alone, as the exchanges' addresses, which goose-http
 // keeps apart, pick their encoders; and every encoder is back after.
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;

@@ -1,7 +1,7 @@
 // A body with a Content-Length, gathered as a chunked one is: in a run of
 // its head that grows as the body fills it, never past twice what it holds.
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
 import expect from "../";
 import common;

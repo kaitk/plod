@@ -2,7 +2,7 @@
 // A typed route helper given a context whose per-request state is another
 // type than the one it names.
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
 
 struct Session { user: i64 = 0 }

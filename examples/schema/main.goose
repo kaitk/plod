@@ -9,7 +9,7 @@
 //   curl -s 'localhost:8080/v1/projects?limit=10'
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
 import .api_gen;
 import .app;

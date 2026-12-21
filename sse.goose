@@ -2,7 +2,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 
 // A 200 event stream, with u in cx.state.use as for begin. Pause it with
 // plod::pause and finish it with plod::end.

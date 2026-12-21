@@ -4,7 +4,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 
 // What serve answers to text, one request's bytes, through H(cx) inside
 // plod::route: the status line, the fields, and the body, without Date or

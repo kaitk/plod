@@ -2,7 +2,7 @@
 // worker's gather budget gets the body's bytes back, as it does when the
 // response ends at a later call.
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
 import expect from "../";
 

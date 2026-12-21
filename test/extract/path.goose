@@ -1,7 +1,7 @@
 // Path parameters, plod::param and plod::param_int, decoded, each failure's
 // answer, and given a program's own http::router.
 import std;
-import http from "github.com/kaitk/goose-http@36b8e099ea820bcd9f24f4d892967c63edca805f";
+import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
 import expect from "../";
 import common;
