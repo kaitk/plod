@@ -3,6 +3,15 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Fixed:
+
+- The `CLOSED` Plod gives a route that failed or answered early gets its reply from
+  goose-http's `http::closed_reply`. An `http::wait_on` there gave back the exchange's
+  own timer, sockets, and reply address, and a `send_file` there could take a file that
+  nothing closed.
+
 ## v0.6.0 (2026-12-21)
 
 goose-http `v0.8.13`, whose waits refuse in the call that asks and whose replies have an
