@@ -3,31 +3,60 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.6.0 (2026-12-21)
+
+goose-http `v0.8.13`, whose waits refuse in the call that asks and whose replies have an
+address of their own: every wait of Plod's refuses before anything is sent, and a
+stream can ask a lane while its address is out. Built with Goose `v2026.6`;
+goose-compress `v0.1.7`, goose-hash `v0.0.8`, and goose-tls `v0.0.10` as before.
+
+Breaking, and what a program changes:
+
+- A lane's reply comes as `http::REPLY`, not `http::WAKE`, and `plod::job` fails with
+  500 `not_a_reply` at any other event. A `resume` that tests `cx.kind == http::WAKE`
+  for a reply, as an upgraded connection's does, tests `http::REPLY`. A route paused
+  with `plod::pause` still gets `WAKE`.
+- With no timer free, `plod::ask`, `plod::pause`, and `plod::after_pass` fail with 503
+  `unavailable` in the call. `plod::ask` refuses before the job is sent, where the job
+  was sent and then answered 503, and `plod::try_ask` returns `plod::NO_ROOM`. A pause
+  after `plod::begin` still cuts the response. `cx.no_room()` is gone, since no
+  `TIMEOUT` comes at once: a route that owns its waits reads `cx.out.stream.waiting`
+  after `http::later`. `plod::after_pass` is called before the route writes, as
+  [`examples/group-commit`](examples/group-commit/main.goose) does.
+- `plod::Wake`'s `early` is gone. `no_room: true` makes the route's next wait find no
+  timer free; `doorbell: true` is a wake of the exchange's own address, which a route
+  that asks gets as `WAKE` while it goes on waiting.
+- `cx.sse_event`, `cx.sse_json`, and `cx.sse_retry` return nothing. A name or id the
+  browser would misread, or a negative delay, fails the route with 500 `bad_sse_field`,
+  which cuts the stream; they returned false, which no caller checked
+  ([reference](docs/reference.md#42-server-sent-events)).
+- goose-http `v0.8.13`: `http::NO_ROOM` and `Stream.rearm` are gone. A program that
+  calls `http::later` itself checks `out.stream.waiting` after it.
 
 Added:
 
+- `plod::begin(cx, status, content_type, length, u, ms)` and
+  `plod::sse_begin(cx, u, ms)` begin a stream paused, booking the pause before the
+  head, so a stream with no timer free gets 503 whole rather than begin and be cut.
+  They return the stream's address ([reference](docs/reference.md#4-later-calls)).
+- A route that fails with 500 writes one line to stderr with the code, method, and
+  path, at most 10 a second on each worker. `job_too_large`'s line gives the reply's
+  message size and what the job needs ([reference](docs/reference.md#5-errors)).
 - Worker mail: `plod::serve(cfg, app, fresh, handle, resume, mail)` and
   `plod::serve_epoll`, and `plod.tls`'s and `plod.h3`'s forms with `handle` and
   `resume`, call `mail(app, tag, data)` for each message to the worker's own address,
   `http::worker_address()`, with the worker state. A lane mails each worker once after
   a write, and the worker wakes its own streams with `http::wake`. Plod dropped such
   mail without a word; the other forms still drop it, and now say so once on stderr.
-  Both forms of `plod::pause` return the route's address for that. An exchange's
-  address is also where a lane's reply comes while it asks, so a stream asks only
-  before it gives its address out ([reference](docs/reference.md#44-worker-mail),
+  Both forms of `plod::pause` return the route's address for that. A wake during an
+  ask doesn't end it: the route's next pause gets it at once
+  ([reference](docs/reference.md#44-worker-mail),
   [example](examples/worker-mail/main.goose)).
-- `cx.no_room()`: at a `TIMEOUT`, whether it is goose-http's at once, for want of a
-  timer, rather than the wait's time limit. A route that owns its waits
-  (`plod::own_waits`), or an upgraded connection's, and waited again at every
-  `TIMEOUT` spun while no timer was free; it answers or ends at a `no_room` one. It
-  stays true for the rest of the call, after `plod::end` too
-  ([reference](docs/reference.md#4-later-calls)).
 - `cx.unavailable()`, in the reference: 503 `unavailable` with `Retry-After: 1`, for a
   route's own refusal for load ([reference](docs/reference.md#5-errors)).
 - `cx.sse_event(event, data, id)` and `cx.sse_json(v, event, id)`: an event with an
   id, which the browser sends back as `Last-Event-ID` when it reconnects. An empty id,
-  or one with CR, LF, or NUL, writes nothing and returns false
+  or one with CR, LF, or NUL, fails as a bad name does
   ([reference](docs/reference.md#42-server-sent-events)).
 - A whole route under test, the jobs it sends included:
   `plod::serve_one(text, app, fresh, cfg, handle, resume) { p => ... }` calls the
@@ -74,7 +103,10 @@ Fixed:
 - On HTTP/2 and HTTP/3, a body past its limit with no response begun, gathered by
   `plod::body` or read with `plod::body_in_pieces`, gets its 413 and the connection
   stays open, where Plod closed the whole connection.
-- `test/httparena/spec.goose` declares goose-http `v0.8.11`, as the entry does.
+- A reply that came after its ask's `TIMEOUT` reached the route's next wait, and a
+  wake during an ask was taken for the reply; each now reaches nothing, or the next
+  pause.
+- `test/httparena/spec.goose` declares goose-http as the entry does.
 
 ## v0.5.35 (2026-12-20)
 
