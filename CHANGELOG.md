@@ -3,6 +3,36 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.6.2 (2026-12-21)
+
+Documentation and tests only, closing the gaps the first application found: this
+release breaks nothing, and no program changes. Built with Goose `v2026.6`; goose-http
+`v0.8.14`, goose-compress `v0.1.7`, goose-hash `v0.0.8`, and goose-tls `v0.0.10` as
+before.
+
+- Where a `resume` goes to `plod::serve`, every variant of `Use` needs a case,
+  `Use.None` too: the [reference](docs/reference.md) says so where it introduces
+  `Use`, the Goose gap is recorded in `docs/goose-findings.md`, and
+  `test/errors/resume_none.goose` must not compile without the case.
+- A stream that begins a catch-up with a timed `cx.sse_begin(u, ms)` gets no `MORE`
+  until that first pause ends: the reference says so, with the self-wake that ends the
+  pause early (a dropped wake leaves it running to its `TIMEOUT`), and
+  `test/sse/sse_catchup.goose` proves the sequence.
+- `plod::cookie_auth` and `plod::jwt_cookie` authenticate the cookie alone: the
+  reference states the origin check a cookie-authenticated route owes on every method
+  but `GET`, `HEAD`, and `OPTIONS`, and that `plod::cors` is not a substitute.
+- A route that asks a lane at a body's `BODY` gets an `END` already following at the
+  ask's `resume`, before the `REPLY` (a body taken with `http::take_input` keeps
+  coming in either order against it): the reference says so, and
+  `test/serve_one/body_ask.goose` proves it for a whole body.
+- A file route adds fields of its own with goose-http's `http::insert_field` at a mark
+  saved before the call, for open and ended heads alike: the reference shows the
+  shape, and `test/pieces/send_file.goose` and `test/pieces/files.goose` assert the
+  fields on the answers that serve a file and their absence on the error answer.
+- Registering worker addresses before the first request needs a start callback
+  goose-http `v0.8.14` does not have: reported as a goose-http dependency, not worked
+  around here.
+
 ## v0.6.1 (2026-12-21)
 
 A route names its `resume` when it asks, and a lane's reply carries the answer alone,
