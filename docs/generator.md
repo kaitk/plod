@@ -246,7 +246,7 @@ let e = plod::serve(cfg, app) { cx => api::dispatch(cx) };
 | A path parameter, `"type": "string"`, with `format: ascii` or none | the segment, decoded, from `plod::path_str`, checked as ASCII for `format: ascii` |
 | Query, header, and cookie parameters | a struct, `<OperationId>Params`, read by `plod::take` (below) |
 | `requestBody` with `application/json` and a `$ref` to an object | the object, from `plod::take`; 415 for another media type |
-| `"x-body-limit": n` on a `requestBody`, a positive byte count | `plod::body(cx, n)` before `plod::take`, so the route takes a body of up to `n` bytes, not 1 MB; 413 past it |
+| `"x-body-limit": n` on a `requestBody`, a positive byte count | `plod::json_body(cx, n)` with the object's reader, checking 415 before 413, so the route takes a body of up to `n` bytes, not 1 MB; 413 past it |
 | `security: [{"<scheme>": []}]`, on the operation or the document | `<handlers>::security_<scheme>(cx)`, whose result the handler gets |
 
 The router's namespace also gets `MAX_BODY`, the largest `x-body-limit` or 1 MB, for

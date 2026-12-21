@@ -17,8 +17,13 @@ A larger body is gathered when the route asks for it: [Large bodies](10-large-bo
 the generator declare for `T`. `v` is always null; only its type matters.
 
 For a hand-written body reader, the overload passes the reader to `plod::json_body`,
-which answers 415 unless the request says `application/json`, or 400
-`invalid_body` if the reader rejects the body. The reader collects the members as
+which answers 415 unless the request says `application/json`, 413 past its limit (1 MB
+by default, or `cx.json_body(limit)` for another limit, with 415 checked before 413),
+or 400 `invalid_body` if the reader rejects the body. On a server whose `max_body` is
+larger than a JSON route allows (for example, 20 MB for uploads while a JSON route takes
+64 KB), pass the limit to the route itself, `cx.post("/projects", 64 * 1024) { ... }`,
+so an oversized body is refused at `Content-Length` before it is sent or while a chunked
+body is gathered ([Large bodies](10-large-bodies.md)). The reader collects the members as
 slices, checks them, and builds the struct at the end: a struct that holds a string
 can't be filled field by field. From
 [`04-json/reader`](04-json/reader/main.goose):

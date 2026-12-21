@@ -357,21 +357,24 @@ inline fn route_before_body<S, A, F>(cx: Cx<S, A, http::Router>&, method: const 
 // The route for a method on pattern, inside plod::routes. get takes HEAD too.
 // post, put, and patch run their block once, with the body whole: one
 // longer than goose-http's read buffer leaves the route before the block,
-// which runs at the handler's next call (gather_body). The route's own
-// limit, plod::body's, is checked once the body is whole.
+// which runs at the handler's next call (gather_body). When limit is given,
+// it holds while the body is gathered: a Content-Length over limit fails
+// with 413 before the body is sent, and a chunked body once it passes limit.
+// Without it, the route's own limit, plod::body's or plod::json_body's, is
+// checked once the body is whole.
 //
 //   cx.get("/projects/:id") { project(cx, cx.param_int("id")); };
 inline fn get<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
     route_before_body(cx, "GET", pattern) { F(); };
 }
-inline fn post<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
-    route_before_body(cx, "POST", pattern) { gather_body(cx); F(); };
+inline fn post<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:], limit: i64 = ANY_LIMIT) {
+    route_before_body(cx, "POST", pattern) { gather_body(cx, limit); F(); };
 }
-inline fn put<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
-    route_before_body(cx, "PUT", pattern) { gather_body(cx); F(); };
+inline fn put<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:], limit: i64 = ANY_LIMIT) {
+    route_before_body(cx, "PUT", pattern) { gather_body(cx, limit); F(); };
 }
-inline fn patch<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
-    route_before_body(cx, "PATCH", pattern) { gather_body(cx); F(); };
+inline fn patch<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:], limit: i64 = ANY_LIMIT) {
+    route_before_body(cx, "PATCH", pattern) { gather_body(cx, limit); F(); };
 }
 inline fn delete<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
     route_before_body(cx, "DELETE", pattern) { F(); };

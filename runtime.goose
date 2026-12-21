@@ -894,24 +894,37 @@ fn release(x: Exchange&) {
     x.mode &= ~GATHERING;
 }
 
-// The limit gather_body gathers to, none of Plod's own: goose-http refuses
-// a body past Config.max_body. The route's first plod::body replaces it
-// with the route's limit; until then it marks the body read for
+// The limit gather_body gathers to when the route gives none: goose-http
+// refuses a body past Config.max_body. The route's first plod::body replaces
+// it with the route's limit; until then it marks the body read for
 // plod::body_in_pieces.
 let ANY_LIMIT: i64 = 1 << 62;
 
 // What plod::post, plod::put, and plod::patch do before their block: a
 // body that hasn't come with the head leaves the route without an answer,
-// serve gathers it, and the handler's next call runs the block once, with
-// the body whole. The code before the route runs at both calls.
-fn gather_body<S, A, R>(cx: Cx<S, A, R>&) {
+// serve gathers it up to limit, and the handler's next call runs the block
+// once, with the body whole. A Content-Length over limit fails with 413
+// before the body is sent, a chunked body fails once it passes limit, and a
+// body that arrived with the head fails before the block runs. The code
+// before the route runs at both calls.
+fn gather_body<S, A, R>(cx: Cx<S, A, R>&, limit: i64 = ANY_LIMIT) {
     var g .= cx.ex;
-    guard g && g.limit == 0 else { return; }
-    g.limit = ANY_LIMIT;
-    guard cx.more else { return; }
-    if !http::gather_head(g.run, cx.req) { unavailable(cx); }
-    g.mode |= GATHERING;
-    return [Failure { status: 0, at: -1, code: "", detail: "", challenge: "" }] from attempt;
+    guard g else {
+        if cx.body.len > limit { fail(cx, 413, "payload_too_large"); }
+        return;
+    }
+    guard g.limit == 0 else {
+        if cx.body.len > limit { fail(cx, 413, "payload_too_large"); }
+        return;
+    }
+    g.limit = limit;
+    if cx.more {
+        if !cx.req.chunked && cx.req.body > g.limit { fail(cx, 413, "payload_too_large"); }
+        if !http::gather_head(g.run, cx.req) { unavailable(cx); }
+        g.mode |= GATHERING;
+        return [Failure { status: 0, at: -1, code: "", detail: "", challenge: "" }] from attempt;
+    }
+    if cx.body.len > g.limit { fail(cx, 413, "payload_too_large"); }
 }
 
 // The request's body, of at most limit bytes: a longer one fails the route
@@ -1092,13 +1105,14 @@ fn fail_param(cx, detail: const u8[:]) {
         from attempt;
 }
 
-// The JSON body as R(r, scratch), a generated reader, reads it: 415 unless
-// the request says it's application/json, 413 past plod::body's limit, and
-// 400 invalid_body for a body R refused or one with more after its value.
-// Generated from_request overloads call it.
-inline fn json_body<R>(cx) {
+// The JSON body as R(r, scratch), a generated or hand-written reader, reads
+// it: 415 unless the request says it's application/json, 413 past limit (or
+// the route's first limit, 1 MB by default), and 400 invalid_body for a body
+// R refused or one with more after its value. Generated from_request
+// overloads call it.
+inline fn json_body<R>(cx, limit: i64 = BODY_LIMIT) {
     guard http::has_type(cx.req, "application/json") else { fail(cx, 415, "unsupported_media_type"); }
-    var r = json::reader(body(cx));
+    var r = json::reader(body(cx, limit));
     let v = R(&r, cx.scratch);   // a block given the local itself gets a copy of it
     if !json::finish(r) { fail_body(cx, r); }
     v

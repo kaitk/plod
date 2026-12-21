@@ -69,7 +69,7 @@ answers as `plod::otherwise` does: 404, 405 with `Allow`, OPTIONS, 501, and 400
 | Call | Does |
 |---|---|
 | `cx.get(pattern) { ... }` | For a GET or HEAD on `pattern`, takes the request and runs the block |
-| `plod::post`, `plod::put`, `plod::patch`, `plod::delete` | The same for their method; `post`, `put`, and `patch` gather the body before the block, which runs once with it whole ([Extractors](#3-extractors)) |
+| `plod::post`, `plod::put`, `plod::patch`, `plod::delete` | The same for their method; `post`, `put`, and `patch` gather the body before the block, which runs once with it whole, and take an optional byte limit (`cx.post(pattern, limit)`) that holds while the body is gathered ([Extractors](#3-extractors)) |
 | `cx.route_before_body(method, pattern) { ... }` | The same for `method`, with the block run before the body is read: for a route that reads its body in pieces or answers before it ([Extractors](#3-extractors)), and for any other method, such as OPTIONS or a method of the program's own |
 | `cx.scope("/v1") { ... }` | For a path that starts with the prefix at a segment boundary, runs the block, whose routes match the rest of the path; then answers as `routes` does if the block didn't, and takes the request |
 | `cx.scope_param("/organizations/:org") { org => ... }` | `scope` for a prefix of literal segments that ends in one parameter. The block gets that segment, non-empty and still encoded, for `plod::path_str` and `plod::path_int`; `plod::param` can't read it. Parameter scopes nest. A pattern with no parameter, or an empty name, stops the program at the first request that reaches it; the name runs to the pattern's end |
@@ -682,6 +682,7 @@ returns. Otherwise the extractor returns the request's own bytes.
 | `cx.header_req("X-Request-Id")` | the value alone, of `header` | `X-Request-Id: required` |
 | `cx.require("q", found)` | | `q: required` |
 | `cx.take<T>()` | a `T`, by `T`'s `from_request` overload | its own |
+| `cx.json_body(limit) { r, scratch => ... }` | the JSON body as the block's reader reads it, of at most `limit` bytes (1 MB by default) | 415 `unsupported_media_type` for another media type (checked before the size); 413 `payload_too_large`; 400 `invalid_body` |
 | `plod::body(cx, limit)` | the body, whole, of at most `limit` bytes (1 MB by default); a larger one in pieces with `plod::body_in_pieces` ([later calls](#4-later-calls)) | 413 `payload_too_large`; 503 `unavailable` past the worker's gather budget; 500 `body_too_late` at a later call than the request's |
 
 A query parameter, form field, or cookie that repeats gives its first value, and its
@@ -705,8 +706,11 @@ A program that builds its own `http::Router` can still pass it explicitly to
 `plod::take<T>` reads any type with an overload declared in the `plod` namespace, as
 `fn plod::from_request(cx, v: const app::Session?) -> app::Session`. `v` is always null,
 and its type picks the overload. The generator writes one for each schema object, which
-reads the JSON body: 415 unless the request says `application/json`, and 400
-`invalid_body` for a body the reader refuses.
+calls `plod::json_body` to read the JSON body: 415 unless the request says
+`application/json`, 413 past the limit, and 400 `invalid_body` for a body the reader
+refuses. `cx.json_body(limit)` takes an optional byte limit (1 MB by default) and checks
+the media type before the size, so a wrong media type with an oversized body gets 415
+rather than 413.
 
 goose-http hands a body to the handler with its head when both fit its read buffer,
 8 KB by default
@@ -718,15 +722,19 @@ timing: a body that fits arrives whole however slowly it's sent, and a longer on
 leaves the route even when it comes in one read. The code before the route,
 middleware included, runs at both calls, with its side effects in `plod::once`
 ([Middleware](#2-middleware),
-[decision](decisions.md#a-post-put-or-patch-route-gathers-its-body-first)). The
-route's limit, its first `plod::body(cx, limit)`, or the 1 MB of `plod::take` of a JSON
-type, `plod::body`, or a form extractor without one, is checked once the body is whole,
-with 413 `payload_too_large`. The first call's limit holds for the request, so a route
-that takes a JSON body over 1 MB calls `plod::body` with its limit first; a generated
-route does so for its `x-body-limit` ([generator](generator.md)). `http::Config`'s
-`max_body`, 1 MB by default, caps every route, and goose-http refuses a longer body
-before any route runs, so a program with a larger limit raises it too: to
-`api::MAX_BODY` with a schema.
+[decision](decisions.md#a-post-put-or-patch-route-gathers-its-body-first)). Passing a
+byte limit to `cx.post(pattern, limit)`, `put`, or `patch` enforces it while the body is
+gathered: a `Content-Length` past `limit` is refused with 413 before the body is sent, a
+chunked body once it passes `limit`, and a body that arrived with the head before the
+block runs. That limit holds for the request, so `cx.take<T>()` and `plod::body(cx)`
+inside the block inherit it without needing a separate `plod::body` call. Without a
+limit on the route, `post`, `put`, and `patch` gather up to `Config.max_body`, and the
+route's first `plod::body(cx, limit)` or `cx.json_body(limit)` (1 MB by default) checks
+its limit once the body is whole, with 413 `payload_too_large`. A generated route with
+`x-body-limit` calls `plod::json_body(cx, limit)` directly, checking 415 before 413
+([generator](generator.md)). `http::Config`'s `max_body`, 1 MB by default, caps every
+route, and goose-http refuses a longer body before any route runs, so a program with a
+larger limit raises it too: to `api::MAX_BODY` with a schema.
 
 `cx.route_before_body(method, pattern) { ... }` runs its block before the body
 is read: the route for one that reads its body in pieces with `plod::body_in_pieces`,

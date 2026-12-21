@@ -263,8 +263,7 @@ fn route_list_projects(cx) {
 fn route_create_project(cx) {
     plod::route(cx) {
         let s_ = app::security_token(cx);
-        plod::body(cx, 2 * 1024 * 1024);
-        let body_ = plod::take<ProjectCreate>(cx);
+        let body_ = plod::json_body(cx, 2 * 1024 * 1024) { r, scratch => api::read_project_create(r, scratch) };
         app::create_project(cx, s_, body_);
     };
 }

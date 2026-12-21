@@ -1558,7 +1558,15 @@ library's default is the safe form. The faults that entry found each have an ans
   `plod::body`'s, is checked once the body is whole. A route over the server's maximum
   raises `max_body`, as it had to before. The cost: a body over a route's smaller limit
   is gathered, up to `max_body`, before its 413, where a `Content-Length` over it was
-  refused before the body was sent.
+  refused before the body was sent. Updated (2026-12-21): `plod::post`, `plod::put`, and
+  `plod::patch` now take an optional byte `limit` (`plod::post(cx, pattern, limit)`),
+  defaulting to `ANY_LIMIT`, so a route on a server with a larger `max_body` can enforce
+  its limit at `Content-Length` before the body is sent and while a chunked body is
+  gathered, as `route_before_body` does. `plod::json_body` also takes an optional
+  `limit` (default 1 MB), checking `application/json` (415) before the size (413);
+  generated `x-body-limit` routes emit `plod::json_body(cx, n)` directly instead of
+  `plod::body(cx, n)` before `plod::take`, so a wrong media type with an oversized body
+  gets 415 rather than 413. `plod::take<T>` stays generic.
 - A route that reads `plod::body_in_pieces`, or answers before its body, such as a 401
   in the block, is `plod::route_before_body(cx, method, pattern)` (named `route_on`
   until 2026-12-12), the route the method forms are built on, documented now rather

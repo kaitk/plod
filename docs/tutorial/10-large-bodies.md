@@ -90,7 +90,7 @@ applies to the bodies a worker gathers at once:
 
 | Limit | Set by | Past it |
 |---|---|---|
-| A route's | its first `plod::body(cx, limit)`, 1 MB without one | 413 `{"error":"payload_too_large"}` |
+| A route's | `cx.post(pattern, limit)` (or `put`, `patch`), or its first `plod::body(cx, limit)` / `cx.json_body(limit)`; 1 MB without one | 413 `{"error":"payload_too_large"}` |
 | A generated route's | `x-body-limit` on its `requestBody`, in bytes | the same |
 | The server's | `http::Config`'s `max_body`, 1 MB by default | goose-http's 413, without a body, before any route runs |
 | The gather budget, per worker | `http::gather_budget(bytes)` in `main`, 64 MB by default | 503 `{"error":"unavailable"}` with `Retry-After: 1` |
@@ -106,10 +106,14 @@ the default. A route that accepts more raises `max_body` to its limit, as
 `api::MAX_BODY` is the largest `x-body-limit` in the schema, or 1 MB.
 
 A body over the server's limit is refused before it's sent, or for a chunked body, once
-it passes the limit. One over a route's is refused once `plod::post` has gathered it;
-in a `plod::route_before_body` route, as the server's is. The first call sets the route's limit
-for the request. To accept a JSON body over 1 MB, call `plod::body` with the limit it
-needs before `plod::take`, as generated routes do for `x-body-limit`.
+it passes the limit. Giving `plod::post`, `plod::put`, or `plod::patch` a limit —
+`cx.post(pattern, limit)` — enforces it the same way while the body is gathered, and
+that limit holds for `plod::body(cx)` and `cx.take<T>()` inside the block. Without a
+limit on `post`, `put`, or `patch`, a body over a route's limit is refused once it has
+been gathered up to `max_body`; in a `plod::route_before_body` route, as the server's
+is. The first limit set holds for the request. To give a JSON reader a limit of its own
+with 415 checked before 413, pass it to `cx.json_body(limit)`; generated routes do this
+for `x-body-limit`.
 
 The worker holds each body it gathers until the route returns, so the server's limit bounds
 the memory that each connection importing at the same time uses for its body. The

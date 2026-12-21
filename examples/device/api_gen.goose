@@ -502,8 +502,7 @@ fn route_get_settings(cx) {
 fn route_put_settings(cx) {
     plod::route(cx) {
         let s_ = app::security_token(cx);
-        plod::body(cx, 1 * 1024);
-        let body_ = plod::take<Settings>(cx);
+        let body_ = plod::json_body(cx, 1 * 1024) { r, scratch => api::read_settings(r, scratch) };
         app::put_settings(cx, s_, body_);
     };
 }
@@ -512,8 +511,7 @@ fn route_put_settings(cx) {
 fn route_put_firmware(cx) {
     plod::route(cx) {
         let s_ = app::security_token(cx);
-        plod::body(cx, 256 * 1024);
-        let body_ = plod::take<FirmwareUpload>(cx);
+        let body_ = plod::json_body(cx, 256 * 1024) { r, scratch => api::read_firmware_upload(r, scratch) };
         app::put_firmware(cx, s_, body_);
     };
 }

@@ -157,8 +157,15 @@ fn emit_op(t: Tables&, r: Route, o: Op) {
         int_checks(t.fns, p, p.local, "", in2);
     }
     if o.count_q > 0 { format(t.fns, in2, "let q_ = plod::take<", o.params_type, ">(cx);\n"); }
-    if o.body_limit > 0 { format(t.fns, in2, "plod::body(cx, ", size(o.body_limit), ");\n"); }
-    if o.body >= 0 { format(t.fns, in2, "let body_ = plod::take<", t.objs[o.body].name, ">(cx);\n"); }
+    if o.body >= 0 {
+        if o.body_limit > 0 {
+            format(t.fns, in2, "let body_ = plod::json_body(cx, ", size(o.body_limit), ") { r, scratch => ", t.ns, "::read_");
+            format_snake_name(t.fns, t.objs[o.body].name);
+            t.fns.append("(r, scratch) };\n");
+        } else {
+            format(t.fns, in2, "let body_ = plod::take<", t.objs[o.body].name, ">(cx);\n");
+        }
+    }
     format(t.fns, in2, t.handlers, "::", o.handler, "(cx");
     if o.scheme.len > 0 { t.fns.append(", s_"); }
     for p in t.params[o.first..o.first + o.count] { format(t.fns, ", ", p.local); }
