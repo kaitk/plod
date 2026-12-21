@@ -1121,6 +1121,27 @@ worker's mail ([Worker mail](#44-worker-mail)). The existing
 the client leaves. The helpers keep no stream state of their own and add no work to
 requests that don't call them.
 
+A timed `cx.sse_begin(u, ms)` also holds back the first `MORE`: no `MORE` comes until
+its booked pause ends, even when the route sent a first page before returning. A
+stream that begins a catch-up with more to send waits for that pause to end, at its
+`TIMEOUT` or at a `WAKE`. To continue the catch-up at once, end the pause itself: send
+the first page, call `http::wake(to, 0)` on the address the call returned, and send
+the next page at the `WAKE` that follows:
+
+```rust
+let to = cx.sse_begin(Use.Events, 60000);
+if cx.out.head { return; }
+cx.sse_event("note", page);
+http::wake(to, 0);
+```
+
+At the `WAKE`, and at each `MORE` once the client has taken a page, send the next one
+without pausing again: a call that sends without pausing gets `MORE` next, so a
+catch-up sends its pages one after another and pauses only when it is caught up. With
+the unpaused `cx.sse_begin(u)`, a catch-up starts through `MORE` with no first pause:
+[`examples/worker-mail`](../examples/worker-mail/main.goose) sends its batches that
+way and pauses only when caught up.
+
 An id replays nothing by itself. The browser sends the last id it got as
 `Last-Event-ID` when it reconnects, and the server reads that field at the request,
 which a later call doesn't have, and sends what followed it from its own store. An id

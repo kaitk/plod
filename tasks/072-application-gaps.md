@@ -1,7 +1,7 @@
 # 072: Gaps found in the first application
 
-Status: in-progress (2026-12-21). P-r is done and P-o is reported as a goose-http
-dependency; P-p, P-q, P-s, and P-t are open.
+Status: in-progress (2026-12-21). P-r and P-p are done and P-o is reported as a
+goose-http dependency; P-q, P-s, and P-t are open.
 
 Snowline found six small Plod gaps while building its support chat. The rows below
 were written from the application's side against Plod `v0.6.1`, goose-http `v0.8.14`,
@@ -63,17 +63,30 @@ file changes for this row.
 
 ### P-p: the first pause of an SSE catch-up
 
-**Gotcha, mild.** `plod::sse_begin(cx, u, ms)` books the timer by pausing, so the stream
-gets no `MORE` until that pause ends. A stream that sends a first page of a catch-up and
-returns, as at any later call, stalls until its heartbeat; it must wake itself
-(`http::wake` of its own address) to send the next at the `WAKE`. The reference says "no
-`MORE` comes until the pause ends", but not what it means for a stream that begins with
-more to send. A form that books the timer without pausing, or a sentence and an example
-in the reference, would do.
+**Gotcha, mild; done 2026-12-21.** `plod::sse_begin(cx, u, ms)` books the timer by
+pausing, so the stream gets no `MORE` until that pause ends. A stream that sends a
+first page of a catch-up and returns, as at any later call, stalls until its heartbeat;
+it must wake itself (`http::wake` of its own address) to send the next at the `WAKE`.
+The reference says "no `MORE` comes until the pause ends", but not what it means for a
+stream that begins with more to send. A form that books the timer without pausing, or a
+sentence and an example in the reference, would do.
 
 Snowline's stand-in is the `http::wake(to, 0)` after `plod::sse_begin` in
 `server/delivery/routes.goose`. Start in `sse.goose`, `pieces.goose`'s `begin` and
 `pause`, and `docs/reference.md` §4.2.
+
+Checked against the current code: the stall is real only for the first, booked pause.
+`sse_begin(u, ms)` calls `begin` with `ms`, which books `http::later` before the head is
+written, and no `MORE` comes while the exchange waits; but a later call that sends
+without pausing again does get `MORE` next, so a catch-up does not stall at every page
+as the claim implied. A self-wake is sufficient but not required to end the first pause
+early (its `TIMEOUT` ends it too), and the unpaused `plod::sse_begin(cx, u)` starts a
+catch-up through `MORE` with no first pause. A form that books the timer without pausing
+is impossible at goose-http `v0.8.14`, where booking and waiting are one operation in
+`http::later`; that would be a goose-http change, so none was attempted. The fix is a
+paragraph and an example in `docs/reference.md` §4.2, and `test/sse/sse_catchup.goose`,
+which proves the sequence: timed begin, a first page, no `MORE` until the pause ends, the
+next page at the `WAKE` without pausing again, then `MORE`.
 
 ### P-q: cross-origin changes on cookie-authenticated routes
 
@@ -130,7 +143,8 @@ Snowline's stand-in is the upload's GET in `server/uploads/`. Start in `pieces.g
 
 - [x] P-o reports the goose-http dependency that prevents registering workers before
       the first request: no start callback at `v0.8.14` (2026-12-21)
-- [ ] P-p documents or removes the catch-up stall, with a test or compiling example
+- [x] P-p documents the catch-up stall and the composition that continues it, with a
+      regression test (2026-12-21)
 - [ ] P-q refuses the cross-origin unsafe methods described above, with hostile tests and
       reference text, or records why the smaller reading is sufficient
 - [x] P-r documents the exhaustive `resume` requirement and records the Goose gap
