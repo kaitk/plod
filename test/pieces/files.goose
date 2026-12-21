@@ -2,8 +2,9 @@
 // directory's index.html, a directory without one, paths that leave the
 // directory, precompressed copies by Accept-Encoding, HEAD, and a range; an
 // empty directory, the working directory, whose names can't be absolute
-// paths; and a cached file replaced. Writes test_files/ in the working
-// directory.
+// paths; a cached file replaced; and the route's own fields, inserted at the
+// call's mark, on each answer that serves a file and on no error. Writes
+// test_files/ in the working directory.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
@@ -22,20 +23,15 @@ fn fetch(cached: bool, target: const u8[:], fields: const u8[:] = "", method: co
         } else {
             plod::routes(cx) { cx =>
                 plod::get(cx, "/static/*name") {
+                    // The route's own fields, inserted at the mark the answer began at.
+                    let mark = cx.out.buf.len;
                     if cached { plod::cached_files(cx, dir, "name", 1 << 20, cx.state.file, Use.Download); }
                     else { plod::files(cx, dir, "name", cx.state.file, Use.Download); }
+                    insert_own_fields(cx, mark);
                 };
             };
         }
     };
-}
-
-// The value of the response field name, or "-" for none.
-fn field_of(out: const u8[:], name: const u8[:]) -> const u8[:] {
-    let at = find(out, str("\r\n", name, ": "));
-    guard at >= 0 && at < find(out, "\r\n\r\n") else { return "-"; }
-    let from = at + name.len + 4;
-    return out[from..from + find(out[from..], "\r\n")];
 }
 
 fn show(what: const u8[:], out: const u8[:]) {
@@ -56,13 +52,18 @@ fn main() {
 
     for cached in [false, true] {
         print(if cached { "== plod::cached_files" } else { "== plod::files" });
-        show("file", fetch(cached, "/static/style.css"));
+        let served = fetch(cached, "/static/style.css");
+        show("file", served);
+        own_fields(served, true);
         // Without its '/', a directory is 404: its index's relative links would miss.
         show("directory without /", fetch(cached, "/static/docs"));
         show("directory/", fetch(cached, "/static/docs/"));
         show("root without index", fetch(cached, "/static/"));
         show("no index", fetch(cached, "/static/empty/"));
-        show("no file", fetch(cached, "/static/none.js"));
+        let missing = fetch(cached, "/static/none.js");
+        show("no file", missing);
+        // The fail unwinds before the insertions, so the error answer has none.
+        own_fields(missing, false);
         // The router refuses dot segments, escaped or not, before any route.
         show("..", fetch(cached, "/static/../secret.txt"));
         show("%2e%2e", fetch(cached, "/static/%2e%2e/secret.txt"));
@@ -76,10 +77,12 @@ fn main() {
         let head = fetch(cached, "/static/app.js", "Accept-Encoding: gzip\r\n", "HEAD");
         show("HEAD", head);
         print("HEAD length: ", field_of(head, "Content-Length"));
+        own_fields(head, true);
         let part = fetch(cached, "/static/app.js", "Range: bytes=4-8\r\n");
         show("range", part);
         print("range: ", field_of(part, "Content-Range"));
         assert(field_of(part, "ETag") != "-" && field_of(part, "Last-Modified") != "-");
+        own_fields(part, true);
         show("empty dir", fetch(cached, "/static/test_files/style.css", "", "GET", ""));
         show("empty dir, %2f", fetch(cached, "/static/%2fetc%2fhosts", "", "GET", ""));
     }
@@ -88,7 +91,9 @@ fn main() {
     // carries the new bytes.
     assert(write_file("test_files/style.new", "main {}\n"));
     assert(rename_file("test_files/style.new", "test_files/style.css"));
-    show("replaced", fetch(true, "/static/style.css"));
+    let replaced = fetch(true, "/static/style.css");
+    show("replaced", replaced);
+    own_fields(replaced, true);
 
     for name in ["app.js", "app.js.gz", "app.js.br", "style.css", "docs/index.html"] {
         assert(delete_file(str("test_files/", name)));

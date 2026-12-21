@@ -915,6 +915,26 @@ doesn't know gets `application/octet-stream`.
 whoever can write in `dir` can publish any file the server can read. Don't mount a
 directory that holds uploads or other people's files.
 
+The file calls take no fields of the route's own. The route adds them around
+the call with goose-http's `http::insert_field`: save `cx.out.buf.len` before
+the call as the mark, and insert each field right after it, before the handler
+returns or any later `cx.send_file`. The field goes at the end of the head,
+before its blank line, and the body bytes already buffered move up; it works
+for a head still open (200, 206) and one the call already ended (304, 416,
+HEAD, a cached whole answer). It returns whether the field was written, so a
+route checks it for a value derived from the request. A file-open failure
+fails the route through `plod::fail`, so the statements after the call don't
+run: fields an error answer needs belong in middleware, not here. The field
+appends at the end of the head and doesn't replace an existing one, so don't
+duplicate a field security middleware already adds.
+
+```rust
+let mark = cx.out.buf.len;
+cx.file(path, cx.state.file, Use.Download);
+http::insert_field(cx.out, mark, "X-Content-Type-Options", "nosniff");
+http::insert_field(cx.out, mark, "Content-Disposition", "attachment; filename=\"plans.txt\"");
+```
+
 `http::Config`'s `max_body` caps `plod::body_in_pieces`'s limit as it caps `plod::body`'s. A
 piece of about 16 KB at each `MORE` keeps within `Config.max_queued`
 ([goose-http's long responses](https://github.com/kaitk/goose-http/blob/main/docs/patterns.md#long-responses)).

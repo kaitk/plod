@@ -1,7 +1,8 @@
 # 072: Gaps found in the first application
 
-Status: in-progress (2026-12-21). P-r, P-p, P-q, and P-s are done and P-o is reported as
-a goose-http dependency; P-t is open.
+Status: done (2026-12-21). All six rows are closed: P-r, P-p, P-q, P-s, and P-t
+done, P-o reported as a goose-http dependency. `scripts/test.sh` passes at the
+final commit.
 
 Snowline found six small Plod gaps while building its support chat. The rows below
 were written from the application's side against Plod `v0.6.1`, goose-http `v0.8.14`,
@@ -178,14 +179,39 @@ at the `REPLY` with the remembered `END`.
 
 ### P-t: fields of the route's own on `plod::file`
 
-**Sore point, mild.** `plod::file` takes no fields of the route's own, so a file served
-with `nosniff`, `Content-Disposition`, and `Cache-Control` sets them in `cx.out.common`
-around the call, through `cx.scratch`, as `plod::cors` does inside. A `fields` block, as
-`plod::json_bytes` takes, would do.
+**Sore point, mild; done 2026-12-21, reference text and test assertions, no
+source change.** `plod::file` takes no fields of the route's own, so a file
+served with `nosniff`, `Content-Disposition`, and `Cache-Control` sets them in
+`cx.out.common` around the call, through `cx.scratch`, as `plod::cors` does
+inside. A `fields` block, as `plod::json_bytes` takes, would do.
 
 Snowline's stand-in is the upload's GET in `server/uploads/`. Start in `pieces.goose`'s
 `file` and `files`, `runtime.goose`'s `json_bytes` fields block, and `middleware.goose`'s
 `cors`.
+
+Checked against the current code: the file calls do take no fields block
+(`pieces.goose`'s `file`, `files`, and `cached_files`), and `plod::json_bytes` does have
+one (`runtime.goose`), but the manual `cx.out.common`/`cx.scratch` workaround is not
+needed. goose-http `v0.8.14` already provides `http::insert_field(out, mark, name,
+value)` (message.goose, documented in its docs/api.md), which adds a field at a saved
+mark, `out.buf.len` from before the response began: the field goes at the end of the
+head, before its blank line, and the bytes after it, already-buffered body bytes
+included, move up, for a head still open and one already ended alike; `cx.out` is
+public, so a route calls it directly around the file call. A `json_bytes`-style block
+around the file call would not work: `serve_opened` delegates the whole answer to
+`http::serve_file`, whose `file_head` writes the head and sometimes ends it itself
+(304, 416, HEAD, an empty file), and `http::serve_cached` can send the whole cached body
+in the request's turn, while `plod::field` only appends at the buffer's current end and
+is valid only while the head is open. No source change was made, and no overload or
+`Cx` field added: the capability already exists at the pin, and a fields block would add
+machinery without adding capability. The fix is the reference guidance and the
+assertions: `docs/reference.md` now documents the mark/`http::insert_field` shape right
+after the file-call table, and `test/pieces/send_file.goose` and
+`test/pieces/files.goose` capture the mark around the file call and insert
+`X-Content-Type-Options`, `Content-Disposition`, and `Cache-Control` with the boolean
+results asserted true, then check the fields present on the 200, 206, 304, HEAD, and
+cached whole answers and absent on the file-open error answer, where the `plod::fail`
+unwinds before the insertions.
 
 ## Acceptance criteria
 
@@ -200,7 +226,10 @@ Snowline's stand-in is the upload's GET in `server/uploads/`. Start in `pieces.g
       (2026-12-21)
 - [x] P-s documents the body's `END` during an ask and what a resume must do with it,
       with a regression test (2026-12-21)
-- [ ] P-t lets a file route add its own fields without manual `cx.out.common` handling,
-      with a test and reference text
-- [ ] Every row leaves `scripts/test.sh` passing and updates all documentation and
-      programs its change touches
+- [x] P-t lets a file route add its own fields without manual `cx.out.common` handling,
+      with a test and reference text (2026-12-21: no source change needed, goose-http
+      `v0.8.14`'s `http::insert_field` at a saved mark already does it; documented in
+      `docs/reference.md` and asserted in `test/pieces/send_file.goose` and
+      `test/pieces/files.goose`)
+- [x] Every row leaves `scripts/test.sh` passing and updates all documentation and
+      programs its change touches (2026-12-21)

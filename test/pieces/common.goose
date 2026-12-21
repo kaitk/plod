@@ -1,6 +1,7 @@
 // What the tests of bodies read in pieces and responses sent in pieces
 // share: the routes' waits and the case functions that resume them, which
-// log what they saw, through plod::serve_one.
+// log what they saw, through plod::serve_one, and the helpers that read a
+// response's fields and insert a route's own.
 import std;
 import http from "github.com/kaitk/goose-http@v0.8.14";
 import plod from "../../";
@@ -99,4 +100,34 @@ fn rows_of(text: const u8[:], rows: i64, length: i64 = -1) -> u8[>..], u8[>..] {
         }
     };
     return out, log;
+}
+
+// The value of a response's field name, or "-" for none.
+fn field_of(out: const u8[:], name: const u8[:]) -> const u8[:] {
+    let at = find(out, str("\r\n", name, ": "));
+    guard at >= 0 && at < find(out, "\r\n\r\n") else { return "-"; }
+    let from = at + name.len + 4;
+    return out[from..from + find(out[from..], "\r\n")];
+}
+
+// The route's own fields a file answer carries in these tests, inserted at
+// the mark the answer began at, each insertion's result asserted.
+fn insert_own_fields(cx, mark: i64) {
+    assert(http::insert_field(cx.out, mark, "X-Content-Type-Options", "nosniff"));
+    assert(http::insert_field(cx.out, mark, "Content-Disposition", "attachment; filename=\"f.txt\""));
+    assert(http::insert_field(cx.out, mark, "Cache-Control", "no-store"));
+}
+
+// Whether out carries the fields insert_own_fields inserted.
+fn own_fields(out: const u8[:], present: bool) {
+    let nosniff = field_of(out, "X-Content-Type-Options");
+    let disposition = field_of(out, "Content-Disposition");
+    let cache = field_of(out, "Cache-Control");
+    if present {
+        assert(nosniff == "nosniff");
+        assert(disposition == "attachment; filename=\"f.txt\"");
+        assert(cache == "no-store");
+    } else {
+        assert(nosniff == "-" && disposition == "-" && cache == "-");
+    }
 }
