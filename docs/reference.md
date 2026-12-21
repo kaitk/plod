@@ -1045,12 +1045,14 @@ box.
 
 A reply carries the answer alone, so `mail_size` is sized for answers, and a job of any
 size the lane's box holds gets its reply in the same slots. A lane's enum is
-fixed-mode, so every job of the lane is the size of its largest variant, and adding a
-larger variant enlarges every slot of the lane's box (`http::LaneConfig.size`), but no
-worker's. What a `resume` needs from the request goes in the variant the route asks
-with, which the request state holds until the exchange ends: keep it to what the
-`resume` reads, an id rather than the text that was written, since the request state
-of every connection is the size of `Use`'s largest variant. A job passes through its
+fixed-mode, so every job of the lane is the size of its largest variant, which must fit
+a slot of the lane's box (`http::LaneConfig.size`), or every ask of the lane fails with
+500 `job_too_long`: adding a larger variant enlarges every job of the lane, and the
+lane's slots must grow with it, but no worker's. What a `resume` needs from the request
+goes in the variant the route asks with, which the request state holds until the
+exchange ends: keep it to what the `resume` reads, an id rather than the text that was
+written, since the request state of every connection is the size of `Use`'s largest
+variant. A job passes through its
 lane's box, and an answer through the worker's; both live in the process's memory and
 aren't erased after they're read, so hash a password on the lane, for example, and
 reply only what the `resume` needs.
