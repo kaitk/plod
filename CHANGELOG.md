@@ -49,8 +49,9 @@ Added:
   head, so a stream with no timer free gets 503 whole rather than begin and be cut.
   They return the stream's address ([reference](docs/reference.md#4-later-calls)).
 - A route that fails with 500 writes one line to stderr with the code, method, and
-  path, at most 10 a second on each worker. `job_too_large`'s line gives the reply's
-  message size and what the job needs ([reference](docs/reference.md#5-errors)).
+  path, a control byte in them as `\xNN`, at most 10 a second on each worker.
+  `job_too_large`'s line gives the reply's message size and what the job needs
+  ([reference](docs/reference.md#5-errors)).
 - Worker mail: `plod::serve(cfg, app, fresh, handle, resume, mail)` and
   `plod::serve_epoll`, and `plod.tls`'s and `plod.h3`'s forms with `handle` and
   `resume`, call `mail(app, tag, data)` for each message to the worker's own address,
