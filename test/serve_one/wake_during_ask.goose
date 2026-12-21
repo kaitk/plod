@@ -11,16 +11,18 @@ enum Feeds { Next }
 
 enum Use { None, Stream, Feed }
 
-struct St { use: Use = Use.None }
+// late is read at the request: a later call has no head.
+struct St { use: Use = Use.None, late: bool = false }
 
-// What the case functions saw, in order: T, R, B for the wake given to the
-// pause, W, t for the ask's TIMEOUT, C.
+// What the case functions saw, in order: T, L for an ask past its limit, R,
+// B for the wake given to the pause, W, t for the ask's TIMEOUT, C.
 struct App { to: plod::Lane<Feeds, Use>, log: u8[>..]& }
 
 fn handle(cx) {
     if plod::resumed(cx) {
         plod::on_reply(cx) { resume(cx.state.use, cx); };
     } else {
+        cx.state.late = cx.req.target == "/late";
         plod::route(cx) { plod::sse_begin(cx, Use.Stream, 1000); };
     }
 }
@@ -32,9 +34,12 @@ fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 fn resume(u: Use.Stream, cx) {
     if cx.kind == http::TIMEOUT {
         cx.app.log.append("T ");
-        let late = cx.req.target == "/late";
+        let late = cx.state.late;
         plod::ask(cx, cx.app.to, Feeds.Next, if late { 1 } else { 5000 });
-        if late { sleep_ms(3); }
+        if late {
+            cx.app.log.append("L ");
+            sleep_ms(3);
+        }
     } else if cx.kind == http::WAKE {
         cx.app.log.append("W ");
         plod::sse_data(cx, "woken");
@@ -82,7 +87,7 @@ fn main() {
                                [plod::Wake { timeout: true }, plod::Wake { doorbell: true }, plod::Wake { timeout: true }])
                { cx => handle(cx); };
     expect::same(expect::body_of(late), "0\r\n\r\n", "late body");
-    expect::same(log, "T t ", "a wake past the ask's limit");
+    expect::same(log, "T L t ", "a wake past the ask's limit");
     http::mail_close(box);
     print("a wake during an ask: ok");
 }
