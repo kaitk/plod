@@ -48,3 +48,4 @@ number ("task 019"); the number stays unique.
 - 062: Static files, and whether a cache pays (done; `062-static-files.md` at `7f7285e1`)
 - 064: One route form whatever the body's timing (done; `064-body-route-variants.md` at `2ab549a3`)
 - 065: Middleware runs once per request, and `route_on` becomes `route_before_body` (done; `065-middleware-once.md` at `2c097c92`)
+- 072: Gaps found in the first application (done; `072-application-gaps.md` at `1200770d`)
