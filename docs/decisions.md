@@ -590,6 +590,15 @@ completeness asks, rather than through goose-http's `http::start`, `http::field`
 `http::finish`. Rejected: fields kept on `Cx` until the answer, which would cost every
 request a field for a few routes' use.
 
+Decided (2026-12-21): a route that fails with 500 writes one line to stderr, `plod: 500
+<code> at <method> <path>`, its query left out, since it can hold a token, and a note
+for the operator where Plod has one, as `job_too_large`'s message size and what the
+job needs. A 500 had logged nothing, so a server's own faults were seen only by its
+clients. Each worker writes at most 10 a second, the tenth saying so, so a fault every
+request meets can't flood the log. The client still gets the bare code. Rejected:
+logging every status, which a server under a scan would fill its log with, and a
+logging hook, which no program has asked for.
+
 ## Waiting on another thread
 
 Checked by spike 06; built in `waiting.goose`. Goose can't store a function to call
@@ -708,6 +717,14 @@ the call returns false without writing, as for a name with a line break. Rejecte
 an `id` parameter that defaults to `""` for none, where an empty value given by
 mistake would silently mean no id; and a form that writes `id:` alone to clear it,
 which no stream has needed.
+
+Decided (2026-12-21), replacing the entry above's return of false: `plod::sse_event`,
+`plod::sse_json`, and `plod::sse_retry` return nothing, and a name or id the browser
+would misread, or a negative delay, fails the route with 500 `bad_sse_field`, writing
+nothing, which cuts the stream. A boolean that no caller checked lost the event
+without a word; the bad field is the program's error, as a bad JSON writer is.
+Rejected: writing the event with the field stripped, which would send what the
+program didn't mean.
 
 Decided (2026-12-20): a stream that finds no timer free past `Config.max_waiting` still
 ends, after its head, rather than getting 503. goose-http books a wait's timer after
@@ -893,6 +910,49 @@ the reply's time limit;
 a second pause in a call still sets the time again, as in v0.5.35, since a stream
 that pauses twice loses nothing. Rejected: refusing any pause while the route
 waits, as the form with `u` does, which would break that.
+
+Decided (2026-12-21), on goose-http v0.8.13, replacing the 2026-10-22 entry on
+`NO_ROOM`'s tag, the 2026-10-23 entry's `NO_ROOM` going to a route that owns its waits,
+the 2026-12-20 entry on `plod::no_room`, the 2026-12-20 entry that an exchange's address
+is one, the 2026-10-23 `try_ask` entry's sentence that the want of a timer comes after
+the handler returns, and the `NO_ROOM` case of the 2026-12-20 entry on cutting a
+response: goose-http books a wait's timer in the call that asks, and gives a reply an
+address of the wait's own (`http::later_reply`), whose mail comes as `REPLY`. So:
+
+- Every wait of Plod's refuses in its call. `plod::ask` and `plod::try_ask` refuse
+  before the job is sent, `plod::try_ask` with `plod::NO_ROOM`, so a job never runs for
+  a route that answered 503. `plod::pause` and `plod::after_pass` fail with 503
+  `unavailable` and `Retry-After: 1`, which cuts a response already begun.
+  `plod::after_pass` is called before the route writes. A route that owns its waits
+  reads `cx.out.stream.waiting` after `http::later`, as goose-http's handlers do.
+  `plod::no_room`, the `ROOMLESS` bit, and `Wake.early` go: no `TIMEOUT` comes at once.
+- A reply is `REPLY`, and `plod::job` checks for it. A late reply goes stale with its
+  ask, so it can't reach the route's next wait. A wake of the exchange's address during
+  an ask doesn't end it: Plod waits on with `http::wait_on`, which keeps the ask's
+  limit, sets a mode bit, `WOKEN`, and replays the wake with `http::wake` at the route's
+  next pause, `plod::begin` with a pause, or `plod::sse_begin` with one. A second bit,
+  `REPLYING`, says the exchange waits for the reply, from the job's send to its last
+  piece. A wake that comes past the ask's limit, before its `TIMEOUT`, gets a wait of no
+  time, whose `TIMEOUT` is the ask's 504. The rule that a stream asks only before it
+  gives out its address goes, and with it every Plod-side tag or id that told replies
+  from wakes.
+- `serve_one`'s `Wake` gains `doorbell`, a wake of the exchange's address, and
+  `no_room`, no timer free for the route's next wait; it books its waits in a timer
+  table of one, which `no_room` fills.
+
+This rejected: keeping `NO_ROOM` as a Plod-side `TIMEOUT` for compatibility, which
+would keep the spin it caused; and dropping a wake during an ask, which a stream that
+reads from its place would catch up at its heartbeat, but late by a heartbeat.
+
+Decided (2026-12-21), replacing the 2026-12-20 entry that a stream that finds no timer
+free still ends after its head: `plod::begin(cx, status, content_type, length, u, ms)`
+and `plod::sse_begin(cx, u, ms)` book the first pause before writing the head, and
+return the stream's address, so a stream with no timer free gets 503 `unavailable`
+whole. goose-http's `later` books the timer in the call, so nothing else is needed. A
+pause later in the stream still cuts it, as no answer can follow a head. Rejected:
+retracting a head already written, which Goose forbids while a slice of the request
+is live (spec §5.1), and making every `plod::begin` pause, which a download or export
+that only sends at `MORE` doesn't want.
 
 Decided (2026-10-23): `plod::try_ask` is `plod::ask` that returns its refusal at
 admission, where `plod::ask` answers it with 503. It returns `http::SENT`, or why the

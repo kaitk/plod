@@ -166,11 +166,12 @@ as for [work that waits](11-waiting.md):
     let cfg = http::Config { workers: 1, mail_slots: 64, max_waiting: 1024, .. };
 ```
 
-When the worker already holds `max_waiting` waits, goose-http gives `TIMEOUT` at once
-([answers that wait](https://github.com/kaitk/goose-http/blob/main/docs/api.md#answers-that-wait)).
-Plod tells that `TIMEOUT` from the pause's own by its tag, `http::NO_ROOM`, cuts the
-response short, and the case function gets `CLOSED`. A client of Server-Sent Events
-reconnects to a stream that is cut.
+When the worker already holds `max_waiting` waits, goose-http has no room for the pause
+([answers that wait](https://github.com/kaitk/goose-http/blob/main/docs/api.md#answers-that-wait)),
+and `plod::pause` fails with 503, which cuts the response short; the case function gets
+`CLOSED`. A client of Server-Sent Events reconnects to a stream that is cut. To answer
+503 instead, begin with the pause: `plod::begin(cx, 200, type, -1, u, ms)`, or
+`plod::sse_begin(cx, u, ms)`, books it before the head is written.
 
 ## Which answer to use
 

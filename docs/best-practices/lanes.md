@@ -526,7 +526,7 @@ if cx.resumed() {
 }
 ```
 
-The mark's `resume` tells the outcomes apart by `cx.kind`. `http::WAKE` decodes the
+The mark's `resume` tells the outcomes apart by `cx.kind`. `http::REPLY` decodes the
 reply. `http::TIMEOUT` answers 504 and never asks again, since a write may have run.
 `http::CLOSED` returns.
 

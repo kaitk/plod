@@ -265,16 +265,18 @@ calls the handler again for each event of the exchange, with `cx.kind` saying wh
 `BODY`, `END`, `MORE`, `TIMEOUT`, or `CLOSED`. `CLOSED` comes once to a route that ended early, so
 that its case function releases what the state holds. A route can pause before its
 response begins, or after `plod::begin`, with `plod::pause`, and gets `TIMEOUT` when
-the time has passed. When goose-http has no timer free, it gives `TIMEOUT` at once,
-tagged `http::NO_ROOM`, and Plod answers 503 with `Retry-After` before
-`plod::begin`, as for `plod::ask`, or cuts an open response short after it; the
-exchange keeps a mode bit for a pause before `plod::begin`. A route that begins its
-own waits with goose-http, as a database pool does on its sockets, calls
-`plod::own_waits` first,
+the time has passed. goose-http books a wait's timer in the call that asks it, so
+when none is free, the call itself fails with 503 and `Retry-After`: `plod::pause`
+before `plod::begin`, `plod::ask` before its job is sent, and a pause after `plod::begin`
+by cutting the open response short. `plod::begin` with a pause books it before the
+head, so a stream gets the 503 whole. The exchange keeps a mode bit for a pause before
+`plod::begin`. A route that begins its own waits with goose-http, as a database pool
+does on its sockets, calls `plod::own_waits` first,
 another mode bit: it then gets each wait's `WAKE`, `TIMEOUT`, and `CLOSED`, and Plod
-answers none of them. A third bit, set at each `TIMEOUT`, lets `plod::no_room` tell
-goose-http's `TIMEOUT` at once from a time limit that passed, so that the route
-answers rather than wait again. `plod::after_pass` is `own_waits` and a wake of the
+answers none of them. `plod::ask` waits with `http::later_reply`, whose address is the
+ask's own: the reply comes as `REPLY`, and a `WAKE` of the exchange's address during
+the ask is waited past with `http::wait_on`, its limit kept, and replayed with
+`http::wake` at the route's next pause, two more mode bits. `plod::after_pass` is `own_waits` and a wake of the
 exchange itself, which goose-http delivers after the rest of the worker's pass: the first
 `WAKE` of a pass can commit every write the pass's routes made, and each answers once
 its commit is done ([decision](decisions.md#waiting-on-another-thread),
@@ -286,7 +288,7 @@ Each call goes to the variant that is in `cx.state.use` at the time, and Plod
 keeps no other. An upgraded connection that waits on `plod::ask` therefore gets the
 client's bytes in the `resume` of the lane's mark, which also gets the `TIMEOUT`, since
 a 504 can't follow the 101, and which sets the upgrade's variant back when the wait
-ends. Only the `WAKE` carries a job to dispatch on, so that `resume` tells the events
+ends. Only the `REPLY` carries a job to dispatch on, so that `resume` tells the events
 apart by `cx.kind`. An exchange has one wait, so a second `plod::ask` during it fails.
 
 A body gathered for `plod::body`, a reply `plod::ask` waits for, and what a route's
