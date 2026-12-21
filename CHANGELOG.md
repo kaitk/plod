@@ -105,7 +105,8 @@ Fixed:
   stays open, where Plod closed the whole connection.
 - A reply that came after its ask's `TIMEOUT` reached the route's next wait, and a
   wake during an ask was taken for the reply; each now reaches nothing, or the next
-  pause.
+  pause. A lane's message after its reply, as a refusal after `reply_value` or a second
+  reply, reached the route's next pause and cut a healthy stream; it's now dropped.
 - `test/httparena/spec.goose` declares goose-http as the entry does.
 
 ## v0.5.35 (2026-12-20)

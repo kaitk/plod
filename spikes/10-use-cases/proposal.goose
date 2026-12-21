@@ -30,6 +30,9 @@ fn ask(cx, lane: const http::Lane&, u, ms: i64 = 5000) {
         cx.out.stream.waiting = false;
         plod::fail(cx, 503, "unavailable");
     }
+    // The bit plod::try_ask sets, without which serve drops the reply.
+    var x .= cx.ex;
+    if x { x.mode |= plod::REPLYING; }
 }
 
 fn asking<U>(back: http::MailAddress, piece: i64, job: U) -> plod::Ask<U> {

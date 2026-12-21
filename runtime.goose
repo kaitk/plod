@@ -409,6 +409,14 @@ fn port_of(text: const u8[:]) -> i64 {
 // which the caller then calls for a route that reads, sends, or upgrades
 // (Exchange.mode), and settle_reply, for any other that waits for a reply.
 inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply) -> i64 {
+    // A REPLY with no ask waiting for one, as a lane's second message after
+    // its reply, which later_reply's address still takes at the route's next
+    // pause: dropped, and the pause waits on, as for a wake during an ask.
+    if ev.kind == http::REPLY && (st.ex.mode & REPLYING) == 0 {
+        http::wait_on(out);
+        if !out.stream.waiting { http::later(out, 0); }
+        return -1;
+    }
     if ev.kind == http::REPLY && (ev.tag & REPLY_MORE) == 0 { st.ex.mode &= ~REPLYING; }
     if ev.kind == http::REPLY && (ev.tag & (REPLY_CONT | REPLY_VALUE)) != 0 {
         if (ev.tag & REPLY_VALUE) == 0 {

@@ -927,7 +927,10 @@ address of the wait's own (`http::later_reply`), whose mail comes as `REPLY`. So
   reads `cx.out.stream.waiting` after `http::later`, as goose-http's handlers do.
   `plod::no_room`, the `ROOMLESS` bit, and `Wake.early` go: no `TIMEOUT` comes at once.
 - A reply is `REPLY`, and `plod::job` checks for it. A late reply goes stale with its
-  ask, so it can't reach the route's next wait. A wake of the exchange's address during
+  ask, so it can't reach the route's next wait. A message after the last piece of a
+  reply, as a lane's refusal after it replied, still reaches a wait asked again after the
+  reply, since goose-http keeps the reply's address live through `http::later`: Plod
+  drops a `REPLY` while `REPLYING` is clear, and the wait goes on. A wake of the exchange's address during
   an ask doesn't end it: Plod waits on with `http::wait_on`, which keeps the ask's
   limit, sets a mode bit, `WOKEN`, and replays the wake with `http::wake` at the route's
   next pause, `plod::begin` with a pause, or `plod::sse_begin` with one. A second bit,
