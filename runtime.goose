@@ -493,7 +493,7 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
             if stash_kept(kept, scratch, out.common, ev.req, st.ex.run) {
                 st.ex.mode |= KEPT;
             } else {
-                refuse_kept(st, out, scratch[kept.from..kept.to]);
+                refuse_kept(st, out, scratch[kept.from..kept.to], ev.req);
             }
         }
     } else if ev.kind == http::WORKER {
@@ -572,7 +572,7 @@ fn on_later<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, m
         // Stashed before after releases the gathered run, which head points into.
         var stash = http::Gather { .. };
         if gathered && kept.taken && !stash_kept(kept, scratch, out.common, head, stash) {
-            refuse_kept(st, out, scratch[kept.from..kept.to]);
+            refuse_kept(st, out, scratch[kept.from..kept.to], head);
         }
         k = after(ev, st, o, k, before);
         if stash.most > 0 {
@@ -636,7 +636,7 @@ fn stash_kept(k: const Kept&, scratch: const u8[:], base: const u8[:], req: cons
 // gets CLOSED (after). A response begun is cut instead, and a route whose
 // job plod::ask has sent gets 500 no_budget_after_send, with no Retry-After
 // to send the job again.
-fn refuse_kept<S>(st: Slot<S>&, out: http::Reply, common: const u8[:]) {
+fn refuse_kept<S>(st: Slot<S>&, out: http::Reply, common: const u8[:], req: const http::Request&) {
     let sent = (st.ex.mode & REPLYING) != 0;
     out.stream.waiting = false;
     drop_reply(st.ex);
@@ -650,6 +650,7 @@ fn refuse_kept<S>(st: Slot<S>&, out: http::Reply, common: const u8[:]) {
     var o = out;
     o.common = common;
     if sent {
+        log_500(req, "no_budget_after_send");
         write_error(o, st.state, 500, "no_budget_after_send", "", -1, "");
     } else {
         write_error(o, st.state, 503, "unavailable", "", -1, "", "", RETRY_AFTER);
@@ -1041,10 +1042,27 @@ fn log_500(req: const http::Request&, code: const u8[:], note: const u8[:] = "")
     let last = if logged_500s == LOGGED_500S { "; no more this second" } else { "" };
     let noted = if note.len > 0 { str(": ", note) } else { str("") };
     if req.method.len > 0 {
-        write_stderr(str("plod: 500 ", code, " at ", req.method, " ", http::path_of(req.target), noted, last, "\n"));
+        write_line(str("plod: 500 ", code, " at ", req.method, " ", http::path_of(req.target), noted, last));
     } else {
-        write_stderr(str("plod: 500 ", code, " at a later call", noted, last, "\n"));
+        write_line(str("plod: 500 ", code, " at a later call", noted, last));
     }
+}
+
+// Writes s to stderr as one line, a control byte in it as \xNN, so that a
+// program's code or note can't split the line or forge another.
+fn write_line(s: const u8[:]) {
+    var line: u8[>..] = [];
+    for c in s {
+        if c < 0x20 || c == 0x7f {
+            line.append("\\x");
+            line.push("0123456789abcdef"[c >> 4]);
+            line.push("0123456789abcdef"[c & 15]);
+        } else {
+            line.push(c);
+        }
+    }
+    line.push('\n');
+    write_stderr(line);
 }
 
 // Leaves the enclosing route, which answers status with {"error": code}.

@@ -1,1 +1,2 @@
 plod: 500 broken at GET /fail
+plod: 500 first\x0asecond at GET /split
