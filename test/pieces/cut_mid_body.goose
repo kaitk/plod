@@ -6,7 +6,7 @@
 // with no response open, read in pieces or gathered, gets a whole 413, and
 // HTTP/2 keeps the connection.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -78,12 +78,10 @@ fn cut(target: const u8[:], minor: i32) {
     var stream = http::Stream { .. };
     var st = plod::Slot<St> { state: St { .. } };
     let reply = http::Reply { buf: out, common: "", keep_alive: keep, minor: minor, head: false, stream: stream };
+    // The stream has no address, as with waiting off, so its pause finds no
+    // room in the call.
     give(http::REQUEST, req, "", 0, st, app, reply);
-    if target == "/pause" {
-        assert(stream.waiting);
-        stream.waiting = false;
-        give(http::TIMEOUT, req, "", http::NO_ROOM, st, app, reply);
-    } else if target == "/body" || unbegun {
+    if target == "/body" || unbegun {
         give(http::BODY, req, "too long", 0, st, app, reply);
     }
     expect::same(str(stream.open), "false", str(target, " open, minor ", minor));

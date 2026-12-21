@@ -4,7 +4,7 @@
 // short. Event by event, as goose-http gives them: the body's pieces come
 // once the wait has ended.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -52,7 +52,9 @@ fn answered(target: const u8[:]) -> u8[>..] {
     for i in 300 { body.push('a'); }
     var out: u8[>..] = [];
     var keep = true;
-    var stream = http::Stream { .. };
+    let box, e = http::mail_open(2, 256);
+    http::exit_on_error(e);
+    var stream = expect::stream_in(box);
     var st = plod::Slot<St> { state: St { .. } };
     var app = plod::NoState { .. };
     let reply = http::Reply { buf: out, common: "", keep_alive: keep, minor: 1, head: false, stream: stream };
@@ -62,7 +64,6 @@ fn answered(target: const u8[:]) -> u8[>..] {
     }
     send(http::REQUEST, "", false);
     stream.waiting = false;
-    stream.rearm = false;
     send(http::TIMEOUT, "", false);
     if out.len == 0 {
         send(http::BODY, body[..100], false);

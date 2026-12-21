@@ -4,7 +4,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 
 // What serve answers to text, one request's bytes, through H(cx) inside
 // plod::route: the status line, the fields, and the body, without Date or
@@ -98,16 +98,26 @@ fn play_sent<U, M, F>(lane: const Lane<U, M>&, p: SentJob&) {
 
 // What serve_one gives a route that waits, in place of the thread it asked:
 // data with tag, a reply as a lane sends it, which plod::play gives (wake),
-// or the WAKE of a wait the route owns (plod::own_waits), or with timeout,
-// the end of the wait, which plod::ask answers with 504, and plod::pause's
-// and plod::own_waits's route gets as http::TIMEOUT. early makes that timeout
-// goose-http's own, given at once with http::NO_ROOM when it has no timer:
-// plod::ask and a pause before a response begins then answer 503, and a
-// pause after has its response cut. sent is what the client of an upgraded
-// connection sends while the route waits, which comes as one http::BODY
-// before the reply or the timeout; on any other connection, goose-http holds
-// it back, and serve_one drops it.
-struct Wake { data: const u8[:] = "", tag: i32 = 0, timeout: bool = false, early: bool = false, sent: const u8[:] = "" }
+// as http::REPLY to a route that asks, or the WAKE of a pause or of a wait
+// the route owns (plod::own_waits), or with timeout, the end of the wait,
+// which plod::ask answers with 504, and plod::pause's and plod::own_waits's
+// route gets as http::TIMEOUT. doorbell makes it a message to the
+// exchange's own address, as http::wake of a paused stream's, which comes as
+// WAKE even while the route asks, and doesn't end the ask. no_room says
+// that goose-http has no room for the route's next wait, as past
+// Config.max_waiting: the call that waits finds out.stream.waiting false,
+// so plod::ask and plod::pause fail with 503, and nothing more is given.
+// sent is what the client of an upgraded connection sends while the route
+// waits, which comes as one http::BODY before the reply or the timeout; on
+// any other connection, goose-http holds it back, and serve_one drops it.
+struct Wake {
+    data:     const u8[:] = "",
+    tag:      i32         = 0,
+    timeout:  bool        = false,
+    doorbell: bool        = false,
+    no_room:  bool        = false,
+    sent:     const u8[:] = "",
+}
 
 // What a lane replied to one job under plod::play: data, the reply's bytes,
 // with tag, REPLY_REFUSED for a refusal and REPLY_VALUE for a
@@ -185,19 +195,23 @@ fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wa
     var st = Slot<S> { state: fresh };
     let reply = http::Reply { buf: out, common: "", keep_alive: keep, minor: req.minor,
                               head: req.method == "HEAD", stream: stream };
+    // The worker's timer table, with the one timer this exchange's wait
+    // takes, as Config.max_waiting gives the loop's.
+    http::timer_reset(http::wait_timers, 1);
+    var next = 0;
     deliver(http::Event { kind: http::REQUEST, req: req, data: if whole { body } else { "" }, whole: whole,
-                          trailers: "" }, st, app, reply) { cx => H(cx) };
+                          trailers: "" }, st, app, reply, roomless(wakes, next)) { cx => H(cx) };
     if !whole {
         // goose-http drops the rest of a body once the route has answered.
         var at = 0;
         while at < body.len && (out.len == 0 || stream.open) {
             let end = min(at + cfg.max_head, body.len);
             deliver(http::Event { kind: http::BODY, req: req, data: body[at..end], whole: false, trailers: "" },
-                    st, app, reply) { cx => H(cx) };
+                    st, app, reply, roomless(wakes, next)) { cx => H(cx) };
             at = end;
         }
         deliver(http::Event { kind: if short { http::CLOSED } else { http::END }, req: req, data: "",
-                              whole: false, trailers: "" }, st, app, reply) { cx => H(cx) };
+                              whole: false, trailers: "" }, st, app, reply, roomless(wakes, next)) { cx => H(cx) };
     }
     // MORE while a response is open, as the loop calls it for a client that
     // keeps up. A MORE that neither sends nor ends closes the connection, as
@@ -208,7 +222,6 @@ fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wa
     let piece = max(cfg.mail_size as i64, 1);
     let after = full[min(full.len, req.len + req.body)..];
     var sent_after = false;
-    var next = 0;
     loop {
         while stream.open && !stream.waiting {
             let before = out.len;
@@ -217,11 +230,11 @@ fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wa
             if raw && !sent_after && after.len > 0 {
                 sent_after = true;
                 deliver(http::Event { kind: http::BODY, req: gone, data: after, whole: false, trailers: "" },
-                        st, app, reply) { cx => H(cx) };
+                        st, app, reply, roomless(wakes, next)) { cx => H(cx) };
                 continue;
             }
             if !raw {
-                deliver(none, st, app, reply) { cx => H(cx) };
+                deliver(none, st, app, reply, roomless(wakes, next)) { cx => H(cx) };
             }
             if raw || (out.len == before && !stream.moved && stream.open && !stream.waiting) {
                 deliver(http::Event { kind: http::CLOSED, req: req, data: "", whole: false, trailers: "" },
@@ -230,32 +243,42 @@ fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wa
             }
         }
         guard stream.waiting else { break; }
-        var p = SentJob { to: stream.later, .. };
+        var p = SentJob { to: http::MailAddress { box: stream.later.box, key: stream.reply }, .. };
         var w = Wake { .. };
         if next < wakes.len {
             w = wakes[next];
             next++;
+            // A wait that had room anyway, as one asked again at WAKE: the
+            // wakes have ended.
+            guard !w.no_room else { break; }
         } else {
             guard (st.ex.mode & ASKED) != 0 && PLAY(p) else { break; }
             w = wake(p.played);
         }
         if w.sent.len > 0 && stream.framing == http::Framing.Raw {
             deliver(http::Event { kind: http::BODY, req: gone, data: w.sent, whole: false, trailers: "" },
-                    st, app, reply) { cx => H(cx) };
+                    st, app, reply, roomless(wakes, next)) { cx => H(cx) };
             // An end, or a failure that cut the connection, stops the wait,
             // as goose-http stops it.
             if !stream.open {
                 stream.waiting = false;
-                stream.rearm = false;
+                http::retire(stream);
                 continue;
             }
         }
         if w.timeout {
+            // The loop gives the wait back before TIMEOUT: its timer, and
+            // later_reply's address.
             stream.waiting = false;
-            stream.rearm = false;
-            deliver(http::Event { kind: http::TIMEOUT, req: gone, data: "", whole: false, trailers: "",
-                                  tag: if w.early { http::NO_ROOM } else { 0 } },
-                    st, app, reply) { cx => H(cx) };
+            http::retire(stream);
+            deliver(http::Event { kind: http::TIMEOUT, req: gone, data: "", whole: false, trailers: "" },
+                    st, app, reply, roomless(wakes, next)) { cx => H(cx) };
+            continue;
+        }
+        if w.doorbell || (st.ex.mode & REPLYING) == 0 {
+            stream.waiting = false;
+            deliver(http::Event { kind: http::WAKE, req: gone, data: w.data, whole: false, trailers: "", tag: w.tag },
+                    st, app, reply, roomless(wakes, next)) { cx => H(cx) };
             continue;
         }
         var at = 0;
@@ -266,10 +289,9 @@ fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wa
             let end = min(at + piece, data.len);
             let more = end < data.len;
             stream.waiting = false;
-            stream.rearm = false;
-            deliver(http::Event { kind: http::WAKE, req: gone, data: data[at..end], whole: false, trailers: "",
+            deliver(http::Event { kind: http::REPLY, req: gone, data: data[at..end], whole: false, trailers: "",
                                   tag: if more { tag | REPLY_MORE } else { tag } },
-                    st, app, reply) { cx => H(cx) };
+                    st, app, reply, roomless(wakes, next)) { cx => H(cx) };
             guard more else { break; }
             at = end;
             tag = REPLY_CONT | (w.tag & REPLY_VALUE);
@@ -280,7 +302,7 @@ fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wa
     // CLOSED gives it.
     if stream.waiting && (stream.open || (st.ex.mode & OWNED) != 0) {
         stream.waiting = false;
-        stream.rearm = false;
+        http::retire(stream);
         var sink: u8[>..] = [];
         deliver(http::Event { kind: http::CLOSED, req: gone, data: "", whole: false, trailers: "" }, st, app,
                 http::Reply { buf: sink, common: "", keep_alive: keep, minor: req.minor, head: req.method == "HEAD",
@@ -289,18 +311,34 @@ fn exchange<A, S, H, PLAY>(text: const u8[:], app: A&, fresh: S, wakes: const Wa
     // A wait left without an answer ends here, as serve ends it at CLOSED.
     drop_kept(st.ex);
     drop_reply(st.ex);
+    http::timer_reset(http::wait_timers, 0);
     if err.code == 0 { http::mail_close(box); }
     if out.len == 0 { http::refuse(out, 500, ""); }
     return out;
 }
 
-// ev handled as serve handles it, with H inside plod::route.
-fn deliver<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply) {
+// ev handled as serve handles it, with H inside plod::route, and the wait
+// given back as the loop gives it back after the call: a call that wrote a
+// whole response, or ended one, doesn't wait, and one that doesn't wait
+// returns its timer and addresses. With roomless, a wait asked for in the
+// call finds no room: a timer armed for the call fills the exchange's one
+// (exchange), unless the exchange holds it already, as goose-http lets a
+// wait asked again at WAKE or REPLY have its own timer.
+fn deliver<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply, roomless: bool = false) {
+    let blocker = if roomless { http::arm(http::wait_timers, 0, 1 << 62) } else { http::Handle { .. } };
+    let before = out.buf.len;
+    let was_open = out.stream.open;
     let mark = on_event(ev, st, app, out) { cx => route(cx) { H(cx); }; };
     if (st.ex.mode & (LATER | ASKED)) != 0 {
         if (st.ex.mode & LATER) != 0 { on_later(ev, st, app, out, mark) { cx => route(cx) { H(cx); }; }; } else { settle_reply(st.ex, out, mark); }
     }
+    if (out.buf.len > before || was_open) && out.stream.waiting && !out.stream.open { out.stream.waiting = false; }
+    http::retire(out.stream);
+    http::cancel(http::wait_timers, blocker);
 }
+
+// Whether the wait that wakes[next] is for finds no room (Wake.no_room).
+fn roomless(wakes: const Wake[:], next: i64) -> bool { next < wakes.len && wakes[next].no_room }
 
 // serve_one for a program that keeps no request state.
 fn serve_one<A, H>(text: const u8[:], app: A&) -> u8[>..] {

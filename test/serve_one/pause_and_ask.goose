@@ -4,7 +4,7 @@
 // asks gets bytes while the reply's pieces are being collected. Each reply's
 // run is freed, and the pause still ends.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -61,7 +61,7 @@ fn resume(u: Use.Echo, cx) {}
 
 // The reply, or on the upgraded connection, bytes that come meanwhile.
 fn resume(u: Use.Feed, cx) {
-    if cx.kind == http::WAKE {
+    if cx.kind == http::REPLY {
         resume(plod::job<Feeds>(cx), cx);
     } else if cx.kind == http::BODY {
         plod::send(cx, str("[", cx.body, "]"));
@@ -98,9 +98,9 @@ fn send(c: Conn&, out: u8[>..]&, app: App&, kind: u8, data: const u8[:], tag: i3
     let reply = http::Reply { buf: out, common: "", keep_alive: c.keep, minor: 1, head: false, stream: c.stream };
     // goose-http's wait ends before the event that ends it; an upgraded
     // connection's BODY comes during it.
-    if kind == http::WAKE || kind == http::TIMEOUT {
+    if kind == http::REPLY || kind == http::TIMEOUT {
         c.stream.waiting = false;
-        c.stream.rearm = false;
+        if kind == http::TIMEOUT { http::retire(c.stream); }
     }
     plod::deliver(http::Event { kind: kind, req: c.req, data: data, whole: true, trailers: "", tag: tag }, c.st, app,
                   reply) { cx => handle(cx); };
@@ -130,7 +130,7 @@ fn main() {
     let text = expect::request("GET", "/ticks");
     let req, status = http::parse(text);
     assert(status == 200);
-    var c = Conn { req: req };
+    var c = Conn { req: req, stream: expect::stream_in(box) };
     var out: u8[>..] = [];
     send(c, out, app, http::REQUEST, "", 0);
     send(c, out, app, http::TIMEOUT, "", 0);
@@ -138,7 +138,7 @@ fn main() {
         let at = i * size;
         let end = min(at + size, one.data.len);
         let first = if i == 0 { one.tag } else { plod::REPLY_CONT | plod::REPLY_VALUE };
-        send(c, out, app, http::WAKE, one.data[at..end], if end < one.data.len { first | plod::REPLY_MORE } else { first });
+        send(c, out, app, http::REPLY, one.data[at..end], if end < one.data.len { first | plod::REPLY_MORE } else { first });
     }
     print("after the first reply: paused ", c.stream.waiting, ", collecting ", (c.st.ex.mode & plod::ASKED) != 0,
           ", promised ", in_use());
@@ -148,14 +148,14 @@ fn main() {
     let up_text = "GET /up HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n";
     let up_req, up_status = http::parse(up_text);
     assert(up_status == 200);
-    var u = Conn { req: up_req };
+    var u = Conn { req: up_req, stream: expect::stream_in(box, 1) };
     var up_out: u8[>..] = [];
     send(u, up_out, app, http::REQUEST, "", 0);
     for i in 3 {
         let at = i * size;
         let end = min(at + size, nine.data.len);
         let first = if i == 0 { nine.tag } else { plod::REPLY_CONT | plod::REPLY_VALUE };
-        send(u, up_out, app, http::WAKE, nine.data[at..end], if end < nine.data.len { first | plod::REPLY_MORE } else { first });
+        send(u, up_out, app, http::REPLY, nine.data[at..end], if end < nine.data.len { first | plod::REPLY_MORE } else { first });
         if i == 0 { send(u, up_out, app, http::BODY, "hello", 0); }
     }
     expect::same(expect::body_of(up_out), "[hello]9 0123456789\n", "upgraded, bytes mid-reply");

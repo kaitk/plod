@@ -2,7 +2,7 @@
 // plod::cors, plod::timed, or both, that asks another thread and answers
 // its reply at WAKE, or 504 at TIMEOUT, and one that gathers its body first.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 import common;
@@ -24,7 +24,7 @@ fn answered_later(text: const u8[:], which: const u8[:], timeout: bool = false,
     let whole = what != "gathered";
     var out: u8[>..] = [];
     var keep = true;
-    var stream = http::Stream { .. };
+    var stream = expect::stream_in(box);
     var st = plod::Slot<St> { state: St { .. } };
     var app = plod::NoState { .. };
     let first = http::Reply { buf: out, common: "Server: t\r\n", keep_alive: keep, minor: 1, head: false,
@@ -46,7 +46,7 @@ fn answered_later(text: const u8[:], which: const u8[:], timeout: bool = false,
     let none = http::Request { .. };
     let later = http::Reply { buf: out, common: "Server: t2\r\n", keep_alive: keep, minor: 1, head: false,
                               stream: stream };
-    plod::deliver(http::Event { kind: if timeout { http::TIMEOUT } else { http::WAKE }, req: none,
+    plod::deliver(http::Event { kind: if timeout { http::TIMEOUT } else { http::REPLY }, req: none,
                                 data: if timeout { "" } else { reply.data }, whole: false, trailers: "" },
                   st, app, later) { cx =>
         if plod::resumed(cx) { resume(cx.state.use, cx); } else { later_route(cx, what, which, to); }

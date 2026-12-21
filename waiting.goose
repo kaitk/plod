@@ -31,7 +31,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 
 // A reply message's tag: REPLY_REFUSED for a job its lane refused, which
 // holds a Refusal; REPLY_VALUE on every piece of a reply_value, which the
@@ -93,72 +93,72 @@ fn is_waiting(cx) -> bool { cx.out.stream.waiting }
 // fit one message of a reply, which carries them at its front; and with 500
 // already_waiting when the route waits already, as at an upgraded
 // connection's BODY during a wait: goose-http's exchange has one wait,
-// which a second job's reply would share. Needs
-// Config.mail_slots and max_waiting: past max_waiting, or without them,
-// goose-http has no room for the wait, and the route gets 503 unavailable
-// with Retry-After at once, after the job is sent: the job may have run, so
-// a write a client retries is idempotent. On an upgraded connection, the
-// mark's resume gets the client's bytes as BODY while it waits, and TIMEOUT
-// in place of 504 or 503; asked again at a no_room TIMEOUT, the wait can
-// spin. The reply comes to the exchange's one address, which a wake of a
-// paused stream and a reply after an earlier ask's TIMEOUT share, and either
-// is taken for it (docs/reference.md, "Worker mail"). Under serve, the
-// reply is promised most bytes of the worker's gather budget (Config)
-// while the route waits, a reply_value's pieces collected
-// within them: a budget that can't promise them fails the route with 503
-// unavailable and Retry-After before the job is sent, and a reply_value
-// past them gets 502 reply_too_large.
+// which a second job's reply would share. Needs Config.mail_slots and
+// max_waiting: past max_waiting, or without them, goose-http has no room
+// for the wait, and the route fails with 503 unavailable and Retry-After
+// before the job is sent. On an upgraded connection, the mark's resume gets
+// the client's bytes as BODY while it waits, and TIMEOUT in place of 504.
+// The reply comes to an address of the ask's own (http::later_reply), as
+// http::REPLY: a reply to an earlier ask finds it stale, and a wake of the
+// exchange's own address meanwhile, as a paused stream's, doesn't end the
+// wait but comes after it, at the route's next plod::pause. Under serve,
+// the reply is promised most bytes of the worker's gather budget (Config)
+// while the route waits, a reply_value's pieces collected within them: a
+// budget that can't promise them fails the route with 503 unavailable and
+// Retry-After before the job is sent, and a reply_value past them gets 502
+// reply_too_large.
 fn ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 = REPLY_LIMIT) {
     let sent = try_ask(cx, lane, job, ms, most);
-    if sent == NO_BUDGET || sent == http::FULL || sent == http::STALE { unavailable(cx); }
+    if sent == NO_ROOM || sent == NO_BUDGET || sent == http::FULL || sent == http::STALE { unavailable(cx); }
     if sent != http::SENT { fail(cx, 500, "job_too_long"); }
 }
 
 // What plod::try_ask returns when the worker's gather budget can't promise
-// the reply its most bytes; its other refusals are http::lane_send's.
+// the reply its most bytes, and when goose-http has no room for the wait;
+// its other refusals are http::lane_send's.
 let NO_BUDGET: i32 = 4;
+let NO_ROOM:   i32 = 5;
 
 // plod::ask, except that a job it can't admit doesn't fail the route: it
 // returns http::SENT once the job is sent, the route waiting as ask leaves
 // it, or else why not, with nothing sent or promised and cx.state.use as it
-// was: NO_BUDGET, http::FULL when every box of the lane is full,
-// http::STALE once the lane is stopped, or http::TOO_LONG for a job longer
-// than a slot. The route then answers its own way, or pauses and asks
-// again, as a Tina handler decides what follows a send to a full mailbox.
-// goose-http's lack of a timer past max_waiting still comes after the
-// handler returns, as for ask, with the job sent, and the same address
-// rule holds. Fails as ask does with 500 job_too_large and
-// 500 already_waiting.
+// was: NO_ROOM past max_waiting or without waiting, NO_BUDGET,
+// http::FULL when every box of the lane is full, http::STALE once the lane
+// is stopped, or http::TOO_LONG for a job longer than a slot. The route
+// then answers its own way, or pauses and asks again, as a Tina handler
+// decides what follows a send to a full mailbox. Fails as ask does with
+// 500 job_too_large and 500 already_waiting.
 fn try_ask<U, M>(cx, lane: const Lane<U, M>&, job: U, ms: i64 = 5000, most: i64 = REPLY_LIMIT) -> i32 {
     if is_waiting(cx) { fail(cx, 500, "already_waiting"); }
-    let back = http::later(cx.out, ms);
+    let back = http::later_reply(cx.out, ms);
+    guard cx.out.stream.waiting else { return NO_ROOM; }
+    // A refusal below gives the wait back: goose-http retires a wait the
+    // handler returns from without waiting, its timer and reply address too.
     let piece = http::mail_slot_size(back);
-    if piece >= 0 && echo_head_len(job) > piece {
+    let need = echo_head_len(job);
+    if piece >= 0 && need > piece {
         cx.out.stream.waiting = false;
-        cx.out.stream.rearm = false;
-        fail(cx, 500, "job_too_large");
+        fail_noted(cx, "job_too_large", str("mail_size is ", piece, " bytes; this lane's jobs need ", need));
     }
     var x .= cx.ex;
     if x && !promise_reply(x, most) {
         cx.out.stream.waiting = false;
-        cx.out.stream.rearm = false;
         return NO_BUDGET;
     }
     let sent = http::lane_send_value(lane.lane, 0, Ask<U> { reply: back, piece: piece, job: job });
     guard sent == http::SENT else {
         cx.out.stream.waiting = false;
-        cx.out.stream.rearm = false;
         if x { drop_reply(x); }
         return sent;
     }
     // The ask's TIMEOUT is its own 504, after a pause a wake ended.
-    if x { x.mode &= ~PAUSED; }
+    if x { x.mode = (x.mode & ~PAUSED) | REPLYING; }
     cx.state.use = lane.mark;
     return sent;
 }
 
 // Whether the handler is called after a request's first call: for a reply
-// (http::WAKE), or for a later event of a route that reads, sends, or
+// (http::REPLY), or for a later event of a route that reads, sends, or
 // upgrades in pieces (pieces.goose), with cx.kind saying which.
 fn resumed(cx) -> bool { cx.kind != http::REQUEST }
 
@@ -388,13 +388,13 @@ inline fn on_reply<F>(cx) {
 }
 
 // The job a reply carries back, of the lane's U: what a mark's resume
-// dispatches on. Fails with 500 not_a_reply at another event than WAKE, as
+// dispatches on. Fails with 500 not_a_reply at another event than REPLY, as
 // an upgraded connection's BODY during the wait, and with 502 bad_reply for
 // a reply that doesn't start with a job of U.
 //
 //   fn resume(u: Use.Write, cx) { resume(cx.job<Writes>(), cx); }
 fn job<U>(cx) -> U {
-    guard cx.kind == http::WAKE else { fail(cx, 500, "not_a_reply"); }
+    guard cx.kind == http::REPLY else { fail(cx, 500, "not_a_reply"); }
     let u, ok = echoed<U>(cx.reply);
     guard ok else { fail(cx, 502, "bad_reply"); }
     return u;

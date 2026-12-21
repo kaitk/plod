@@ -557,7 +557,7 @@ fn ask_cache(cx, id: i64, owner: i64, job: CacheJob) {
 // An ask's outcome: its reply; its time limit, 504, which doesn't ask again,
 // since an update may have run; or CLOSED, the client gone.
 fn resume(u: Use.Cache, cx) {
-    if cx.kind == http::WAKE {
+    if cx.kind == http::REPLY {
         resume(plod::job<CacheJob>(cx), cx);
     } else if cx.kind == http::TIMEOUT {
         plod::fail(cx, 504, "timeout");

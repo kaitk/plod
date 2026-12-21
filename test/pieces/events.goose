@@ -2,7 +2,7 @@
 // between them, goose-http's TIMEOUT at once, a TIMEOUT that doesn't pause
 // again, a pause at MORE, and a pause without a response begun.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -42,12 +42,17 @@ fn event(cx) {
     plod::send(cx, str("data: ", cx.state.sent, "\n\n"));
 }
 
-fn stream(n: i64, wakes: const plod::Wake[:], at_more: bool = false, begun: bool = true) -> u8[>..], u8[>..] {
+// booked begins the stream with its pause (plod::begin's form with ms).
+fn stream(n: i64, wakes: const plod::Wake[:], at_more: bool = false, begun: bool = true,
+          booked: bool = false) -> u8[>..], u8[>..] {
     var log: u8[>..] = [];
     var app = App { log: log };
     let out = plod::serve_one("GET /events HTTP/1.1\r\n\r\n", app, St { .. }, wakes) { cx =>
         if plod::resumed(cx) {
             resume(cx.state.use, cx);
+        } else if booked {
+            plod::begin(cx, 200, "text/event-stream", -1, Use.Events { n: n, at_more: false }, 1000);
+            event(cx);
         } else if begun {
             plod::begin(cx, 200, "text/event-stream", -1, Use.Events { n: n, at_more: at_more });
             if !at_more {
@@ -72,11 +77,20 @@ fn main() {
     let gone, l2 = stream(3, [t]);
     expect::same(expect::body_of(gone), "9\r\ndata: 1\n\n\r\n9\r\ndata: 2\n\n\r\n", "gone");
     expect::same(l2, "T C ", "gone's calls");
-    // goose-http's TIMEOUT at once, with no timer for the pause: the stream
-    // is cut, with no closing chunk.
-    let early, l3 = stream(3, [plod::Wake { timeout: true, early: true }]);
+    // No timer for the pause after the head: the route fails with 503, which
+    // cuts the stream, with no closing chunk.
+    let early, l3 = stream(3, [plod::Wake { no_room: true }]);
     expect::same(expect::body_of(early), "9\r\ndata: 1\n\n\r\n", "early");
     expect::same(l3, "C ", "early's calls");
+    // Begun with its pause, the stream goes as one paused after its head,
+    // and with no timer for it, gets 503 before its head.
+    let booked, l7 = stream(3, [t, t], false, true, true);
+    expect::same(expect::body_of(booked), expect::body_of(three), "booked");
+    expect::same(l7, "T T ", "booked's calls");
+    let refused, l8 = stream(3, [plod::Wake { no_room: true }], false, true, true);
+    expect::same(expect::status_of(refused), "HTTP/1.1 503 Service Unavailable", "refused before its head");
+    assert(find(refused, "\r\nRetry-After: 1\r\n") >= 0);
+    expect::same(l8, "", "refused's calls");
     // A TIMEOUT that sends and doesn't pause: MORE next.
     let more, l4 = stream(0, [t]);
     expect::same(expect::body_of(more), "9\r\ndata: 1\n\n\r\n9\r\ndata: 2\n\n\r\n0\r\n\r\n", "no pause");

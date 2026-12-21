@@ -6,7 +6,7 @@
 // waits in turn, whole and in pieces, a timeout, and a wait with no wake
 // left.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -173,8 +173,9 @@ fn main() {
     expect::same(answer("/value", [plod::Wake { timeout: true }]),
                  "HTTP/1.1 504 Gateway Timeout\r\nContent-Type: application/json\r\nContent-Length: 19\r\n\r\n{\"error\":\"timeout\"}",
                  "timeout");
-    // No room to wait, which goose-http says at once: a refusal at admission.
-    expect::same(answer("/value", [plod::Wake { timeout: true, early: true }]),
+    // No room to wait, which goose-http says in the call: a refusal at
+    // admission, before the job is sent.
+    expect::same(answer("/value", [plod::Wake { no_room: true }]),
                  str("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Type: application/json\r\n",
                      "Content-Length: 23\r\n\r\n{\"error\":\"unavailable\"}"),
                  "no room");

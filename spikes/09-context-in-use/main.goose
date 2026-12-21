@@ -7,9 +7,9 @@
 //
 // main plays goose-http's loop, as spike 06 does, so that the output is
 // fixed: each request goes through plod::on_event, the code plod::serve
-// runs, and each reply message addressed to it comes back as a WAKE.
+// runs, and each reply message addressed to it comes back as a REPLY.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import .api_gen;
 import .app;
@@ -89,13 +89,13 @@ thread_fn database(box: http::Box, jobs: plod::Jobs<app::DbJob>) {
 }
 
 // One request through to its whole response, printed without CRs: REQUEST,
-// then a WAKE for each reply message addressed to it, as the loops do.
+// then a REPLY for each reply message addressed to it, as the loops do.
 fn exchange<H>(box: http::Box, key: u64, a: app::App&, label: const u8[:], text: const u8[:]) {
     let r, s = http::parse(text);
     assert(s == 200);
     var out: u8[>..] = [];
     var keep = r.keep_alive;
-    var stream = http::Stream { later: http::address(box, key), .. };
+    var stream = http::Stream { later: http::address(box, http::later_draw(key as i64)), .. };
     var st = plod::Slot<app::St> { state: app::St { .. } };
     let reply = http::Reply { buf: out, common: "", keep_alive: keep, minor: r.minor, head: false, stream: stream };
     plod::on_event(http::Event { kind: http::REQUEST, req: r, data: "", whole: true, trailers: "" }, st, a, reply)
@@ -104,11 +104,12 @@ fn exchange<H>(box: http::Box, key: u64, a: app::App&, label: const u8[:], text:
     while stream.waiting {
         assert(http::mail_wait(box, 5000));
         http::mail_take(box) { k, tag, bytes =>
-            if stream.waiting && k == key {
+            if stream.waiting && k == stream.reply {
                 stream.waiting = false;
                 wakes++;
-                plod::on_event(http::Event { kind: http::WAKE, req: r, data: bytes, whole: false, trailers: "",
+                plod::on_event(http::Event { kind: http::REPLY, req: r, data: bytes, whole: false, trailers: "",
                                              tag: tag }, st, a, reply) { cx => H(cx) };
+                http::retire(stream);
             }
         };
     }
@@ -126,6 +127,7 @@ fn get(target: const u8[:], token: const u8[:] = "ada", method: const u8[:] = "G
 fn main() {
     let worker, e1 = http::mail_open(16, SLOT_SIZE as i32);
     http::exit_on_error(e1);
+    http::timer_reset(http::wait_timers, 16);   // the loop's waits
     var projects: api::Project[>..] = [];
     var live:     bool[>..]         = [];
     projects.push(api::Project { id: 1, name: "goose", owner: "ada" });

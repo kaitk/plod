@@ -7,7 +7,7 @@
 // request to handle, takes the worker's box, and calls handle with WAKE for
 // the exchange a message is addressed to, as the loops' delivered does.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import app;
 
 // A request, through to its whole response, which it prints without CRs.
@@ -42,6 +42,7 @@ fn main() {
     let box, e2 = http::mail_open(16, 256);
     http::exit_on_error(e1);
     http::exit_on_error(e2);
+    http::timer_reset(http::wait_timers, 16);   // the loop's waits
     app::db = http::address(box, 0);
     let id = thread_spawn(app::database, box);
     exchange(worker, 1, "GET /report?org=3&from=1&to=10 HTTP/1.1\r\nHost: x\r\n\r\n");

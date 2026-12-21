@@ -4,7 +4,7 @@
 // a response begun whose reply passes its limit, and a refusal after a
 // piece. Each route gets CLOSED once where it should, and the run is freed.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -53,7 +53,7 @@ fn resume(u: Use.Upload, cx) { if cx.kind == http::BODY { plod::ask(cx, cx.app.t
 // The reply, or on the upgraded connection, bytes that come meanwhile:
 // "fail" fails the route, and "end" ends it.
 fn resume(u: Use.Feed, cx) {
-    if cx.kind == http::WAKE {
+    if cx.kind == http::REPLY {
         resume(plod::job<Feeds>(cx), cx);
     } else if cx.kind == http::CLOSED {
         cx.app.feed++;
@@ -85,9 +85,9 @@ fn send(c: Conn&, out: u8[>..]&, app: App&, kind: u8, data: const u8[:], tag: i3
     let reply = http::Reply { buf: out, common: "", keep_alive: c.keep, minor: 1, head: false, stream: c.stream };
     // goose-http's wait ends before the event that ends it; an upgraded
     // connection's BODY comes during it.
-    if kind == http::WAKE || kind == http::TIMEOUT {
+    if kind == http::REPLY || kind == http::TIMEOUT {
         c.stream.waiting = false;
-        c.stream.rearm = false;
+        if kind == http::TIMEOUT { http::retire(c.stream); }
     }
     plod::deliver(http::Event { kind: kind, req: c.req, data: data, whole: whole, trailers: "", tag: tag }, c.st, app,
                   reply) { cx => handle(cx); };
@@ -99,16 +99,19 @@ fn piece(c: Conn&, out: u8[>..]&, app: App&, p: const plod::Played&, size: i64, 
     let at = i * size;
     let end = min(at + size, p.data.len);
     let first = if i == 0 { p.tag } else { plod::REPLY_CONT | (p.tag & plod::REPLY_VALUE) };
-    send(c, out, app, http::WAKE, p.data[at..end], if end < p.data.len { first | plod::REPLY_MORE } else { first });
+    send(c, out, app, http::REPLY, p.data[at..end], if end < p.data.len { first | plod::REPLY_MORE } else { first });
 }
 
 fn in_use() -> i64 { http::gather_promised }
 
-// An exchange of the request text, which must outlive it.
+// An exchange of the request text, which must outlive it, with an address
+// in a box of its own.
 fn conn(text: const u8[:]) -> Conn {
     let req, status = http::parse(text);
     assert(status == 200);
-    return Conn { req: req };
+    let box, e = http::mail_open(2, 256);
+    http::exit_on_error(e);
+    return Conn { req: req, stream: expect::stream_in(box) };
 }
 
 fn closed(app: App&) -> u8[>..] {
@@ -175,7 +178,7 @@ fn main() {
     send(refused, refused_out, app, http::REQUEST, "", 0);
     piece(refused, refused_out, app, one, size, 0);
     assert(in_use() > 0);
-    send(refused, refused_out, app, http::WAKE, no.data, no.tag);
+    send(refused, refused_out, app, http::REPLY, no.data, no.tag);
     print("refused mid-reply: ", expect::status_of(refused_out), " ", expect::body_of(refused_out), ", promised ",
           in_use());
 

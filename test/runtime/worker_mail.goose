@@ -4,7 +4,7 @@
 // with the worker's state, which a later request reads.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 
 enum Use { None }

@@ -3,7 +3,7 @@
 // and given back once when the wait ends, however it ends. After each event,
 // Conn ends the wait as goose-http's call does, and the promise must agree.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -73,7 +73,7 @@ fn resume(u: Use.Count, cx) {
         else if cx.body == "fail" { plod::fail(cx, 400, "bad"); }
         return;
     }
-    guard cx.kind == http::WAKE else { return; }
+    guard cx.kind == http::REPLY else { return; }
     let r = plod::answer<Row>(cx);
     if cx.out.stream.open {
         if r.n == 1 { plod::send(cx, "again "); ask(cx); }
@@ -111,9 +111,9 @@ struct Conn {
 
 fn send(c: Conn&, app: App&, kind: u8, data: const u8[:], tag: i32 = 0, whole: bool = true) {
     // goose-http's wait ends before the event that ends it.
-    if kind == http::WAKE || kind == http::TIMEOUT || kind == http::CLOSED {
+    if kind == http::REPLY || kind == http::TIMEOUT || kind == http::CLOSED {
         c.stream.waiting = false;
-        c.stream.rearm = false;
+        if kind != http::REPLY { http::retire(c.stream); }
     }
     let before = c.out.len;
     let was_open = c.stream.open;
@@ -147,7 +147,7 @@ fn wake(c: Conn&, app: App&, n: i64, size: i64, pieces: i64 = 1 << 30) {
     for i in pieces {
         if at >= p.data.len || !c.stream.waiting { return; }
         let end = min(at + size, p.data.len);
-        send(c, app, http::WAKE, p.data[at..end], if end < p.data.len { tag | plod::REPLY_MORE } else { tag });
+        send(c, app, http::REPLY, p.data[at..end], if end < p.data.len { tag | plod::REPLY_MORE } else { tag });
         tag = plod::REPLY_CONT | (p.tag & plod::REPLY_VALUE);
         at = end;
     }
@@ -161,15 +161,19 @@ fn main() {
     var app = App { to: plod::lane_of<Counts>(box, Use.Count) };
 
     // Runs F on an exchange that has had its request: method on target, with a
-    // body of size bytes, whole with the head, or gathered.
-    fn exchange<F>(what: const u8[:], method: const u8[:], target: const u8[:], size: i64 = 0, gathered: bool = false) {
+    // body of size bytes, whole with the head, or gathered. Without room, the
+    // worker has no timer free for the request's wait.
+    fn exchange<F>(what: const u8[:], method: const u8[:], target: const u8[:], size: i64 = 0, gathered: bool = false,
+                   room: bool = true) {
         let text = str(method, " ", target, " HTTP/1.1\r\nHost: x\r\nContent-Length: ", size, "\r\n\r\n");
         let req, status = http::parse(text);
         assert(status == 200);
         var body: u8[>..] = [];
         for i in size { body.push('z'); }
-        var c = Conn { req: req };
+        var c = Conn { req: req, stream: expect::stream_in(box) };
+        if !room { http::timer_reset(http::wait_timers, 0); }
         send(c, app, http::REQUEST, if gathered { "" } else { body }, 0, !gathered);
+        if !room { http::timer_reset(http::wait_timers, 16); }
         if gathered {
             send(c, app, http::BODY, body[..size / 2], 0, false);
             send(c, app, http::BODY, body[size / 2..], 0, false);
@@ -211,7 +215,7 @@ fn main() {
 
     // The wait ends without a reply, or midway through one.
     exchange("timed out", "GET", "/ask") { c => send(c, app, http::TIMEOUT, ""); };
-    exchange("no room", "GET", "/ask") { c => send(c, app, http::TIMEOUT, "", http::NO_ROOM); };
+    exchange("no room", "GET", "/ask", 0, false, false) { c => };
     exchange("timed out midway", "GET", "/ask") { c => wake(c, app, 1, 20, 2); send(c, app, http::TIMEOUT, ""); };
     exchange("a gathered body, timed out", "POST", "/body", 100000, true) { c => send(c, app, http::TIMEOUT, ""); };
     exchange("a client that goes", "GET", "/ask") { c => send(c, app, http::CLOSED, ""); };
@@ -221,7 +225,7 @@ fn main() {
     };
     exchange("a wait the route owns", "GET", "/own") { c =>
         send(c, app, http::TIMEOUT, "");
-        send(c, app, http::TIMEOUT, "", http::NO_ROOM);
+        send(c, app, http::TIMEOUT, "");
     };
     exchange("a wait the route owns, gone", "GET", "/own") { c => send(c, app, http::CLOSED, ""); };
 

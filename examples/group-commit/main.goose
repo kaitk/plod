@@ -11,7 +11,7 @@
 //   curl -s -d 'first note' localhost:8080/notes
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 
 enum Use { None, Written }
@@ -38,6 +38,9 @@ fn handle(cx) {
         cx.post("/notes") {
             let text = plod::body(cx, 1024);
             guard text.len > 0 && find(text, "\n") < 0 else { cx.fail(422, "one_line"); }
+            // Before the write: with no room to wait, the route fails with 503
+            // and has written nothing.
+            cx.after_pass(Use.Written);
             // A note that won't fit commits the open transaction first.
             if cx.app.pending.len + text.len + 1 > cx.app.pending.cap { settle(cx.app, cx.app.gen); }
             begin(cx.app);
@@ -46,7 +49,6 @@ fn handle(cx) {
             cx.app.notes++;
             cx.state.gen = cx.app.gen;
             cx.state.id = cx.app.notes;
-            cx.after_pass(Use.Written);
         };
         cx.get("/notes") {
             var text: u8[>..] = [];

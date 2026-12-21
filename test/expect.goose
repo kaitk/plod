@@ -7,6 +7,16 @@
 namespace expect;
 
 import std;
+import http from "github.com/kaitk/goose-http@v0.8.13";
+
+// A stream as the loop gives an exchange, for a test that plays the loop:
+// its address in box, in slot, and room in the worker's timer table for 16
+// waits, as Config.max_waiting gives the loop's, unless the test made the
+// table itself (http::timer_reset).
+fn stream_in(box: http::Box, slot: i64 = 0) -> http::Stream {
+    if http::wait_timers.capacity == 0 { http::timer_reset(http::wait_timers, 16); }
+    return http::Stream { later: http::address(box, http::later_draw(slot)) };
+}
 
 // Fails the test unless got is want, and shows both.
 fn same(got: const u8[:], want: const u8[:]) {

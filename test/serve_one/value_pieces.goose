@@ -4,7 +4,7 @@
 // the value, when the route then waits again, when the client goes
 // mid-reply, when the wait times out mid-reply, and past the limit.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -52,7 +52,7 @@ fn send(c: Conn&, out: u8[>..]&, app: App&, kind: u8, data: const u8[:], tag: i3
     // goose-http's wait ends before the event that ends it.
     if kind != http::REQUEST {
         c.stream.waiting = false;
-        c.stream.rearm = false;
+        if kind != http::REPLY { http::retire(c.stream); }
     }
     plod::deliver(http::Event { kind: kind, req: c.req, data: data, whole: true, trailers: "", tag: tag }, c.st, app,
                   reply) { cx => handle(cx); };
@@ -68,7 +68,7 @@ fn wake(c: Conn&, out: u8[>..]&, app: App&, p: const plod::Played&, size: i64, f
         let end = min(at + size, p.data.len);
         let first = if i == 0 { p.tag } else { plod::REPLY_CONT | (p.tag & plod::REPLY_VALUE) };
         let tag = if end < p.data.len { first | plod::REPLY_MORE } else { first };
-        send(c, out, app, http::WAKE, p.data[at..end], tag);
+        send(c, out, app, http::REPLY, p.data[at..end], tag);
     }
 }
 
@@ -90,7 +90,7 @@ fn main() {
 
     // Three pieces, a second wait, and three more: the run holds each
     // reply until its resume has it.
-    var c = Conn { req: req };
+    var c = Conn { req: req, stream: expect::stream_in(box) };
     var out: u8[>..] = [];
     send(c, out, app, http::REQUEST, "", 0);
     wake(c, out, app, one, size, 0, 2);
@@ -103,7 +103,7 @@ fn main() {
     print("answered: ", expect::body_of(out), ", promised ", in_use());
 
     // A client that goes mid-reply: CLOSED frees the run.
-    var gone = Conn { req: req };
+    var gone = Conn { req: req, stream: expect::stream_in(box) };
     var gone_out: u8[>..] = [];
     send(gone, gone_out, app, http::REQUEST, "", 0);
     wake(gone, gone_out, app, one, size, 0, 2);
@@ -112,7 +112,7 @@ fn main() {
     print("gone mid-reply: answered ", gone_out.len > 0, ", promised ", in_use());
 
     // The wait's time runs out mid-reply: 504, and the run is freed.
-    var late = Conn { req: req };
+    var late = Conn { req: req, stream: expect::stream_in(box) };
     var late_out: u8[>..] = [];
     send(late, late_out, app, http::REQUEST, "", 0);
     wake(late, late_out, app, one, size, 0, 1);
@@ -124,7 +124,7 @@ fn main() {
     // Past a reply limit smaller than the reply: 502, the run freed, and the
     // pieces after it find the exchange no longer waiting.
     app.most = one.data.len - 1;
-    var over = Conn { req: req };
+    var over = Conn { req: req, stream: expect::stream_in(box) };
     var over_out: u8[>..] = [];
     send(over, over_out, app, http::REQUEST, "", 0);
     wake(over, over_out, app, one, size, 0, 3);

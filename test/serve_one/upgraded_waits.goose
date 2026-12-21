@@ -3,7 +3,7 @@
 // asks at the request and one that asks at a BODY, and a second ask during
 // a wait.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -41,19 +41,18 @@ fn resume(u: Use.Echo, cx) {
 // wait, which don't: of these, "again" asks a second time, and "check" asks
 // plod::is_waiting.
 fn resume(u: Use.Asked, cx) {
-    if cx.kind == http::WAKE {
+    if cx.kind == http::REPLY {
         resume(plod::job<Asks>(cx), cx);
         return;
     }
     plod::send(cx, str("[", kind_of(cx), " to asked: ", cx.body, "]"));
     if cx.kind == http::BODY && cx.body == "again" { plod::ask(cx, cx.app.to, Asks.Ask, 200); }
     if cx.kind == http::BODY && cx.body == "check" && plod::is_waiting(cx) { plod::send(cx, "[waiting]"); }
-    if plod::no_room(cx) { plod::send(cx, "[no_room]"); }
     if cx.kind == http::TIMEOUT { cx.state.use = Use.Echo; }
 }
 
 fn resume(u: Asks.Ask, cx) {
-    plod::send(cx, str("[WAKE to asked: ", plod::answer<Word>(cx), "]"));
+    plod::send(cx, str("[REPLY to asked: ", plod::answer<Word>(cx), "]"));
     cx.state.use = Use.Echo;
 }
 
@@ -97,9 +96,9 @@ fn main() {
     print(upgraded(app, "/ask", "after", [plod::Wake { sent: "again", data: data }]));
     // A route can tell it waits already before it asks.
     print(upgraded(app, "/ask", "after", [plod::Wake { sent: "check", data: data }]));
-    // goose-http's TIMEOUT at once, for want of a timer, which plod::no_room
-    // tells from the wait's own.
-    print(upgraded(app, "/ask", "after", [plod::Wake { sent: "during", timeout: true, early: true }]));
+    // No timer for the wait: the ask fails with 503 before its job is sent,
+    // which cuts the connection.
+    print(upgraded(app, "/ask", "after", [plod::Wake { no_room: true }]));
 
     let n = http::mail_take(box) { key, tag, bytes => };
     print("jobs sent: ", n);

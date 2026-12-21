@@ -4,7 +4,7 @@
 // its own pieces coded alone, as the exchanges' addresses, which goose-http
 // keeps apart, pick their encoders; and every encoder is back after.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;
@@ -33,8 +33,8 @@ fn interleaved(fd: i32) {
     var bufa: u8[>..] = [];
     var bufb: u8[>..] = [];
     // Keys as goose-http's loops give them: a slot, and a number drawn for each.
-    var sa = http::Stream { later: http::MailAddress { key: http::later_base(5) | http::later_draw() }, .. };
-    var sb = http::Stream { later: http::MailAddress { key: http::later_base(6) | http::later_draw() }, .. };
+    var sa = http::Stream { later: http::MailAddress { key: http::later_draw(5) }, .. };
+    var sb = http::Stream { later: http::MailAddress { key: http::later_draw(6) }, .. };
     var ka = true;
     var kb = true;
     let outa = http::Reply { buf: bufa, common: "", keep_alive: ka, minor: http::H2_MINOR, head: false, stream: sa, fd: fd };

@@ -1,9 +1,9 @@
 // plod::pause(cx, ms, u) before plod::begin: the handler's answer at
-// TIMEOUT, the early 503 when goose-http has no timer, a pause, ended by its
+// TIMEOUT, the 503 when goose-http has no timer, a pause, ended by its
 // time or a wake, followed by a plod::ask that times out (504), the
 // middleware's kept fields on both, and 500 already_waiting.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import expect from "../";
 
@@ -97,9 +97,9 @@ fn main() {
     expect::same(expect::body_of(ok), "25", "delayed body");
     assert(find(ok, ALLOWED) >= 0 && has_timing(ok) && app.calls == 1);
 
-    // goose-http's TIMEOUT at once, when it has no timer: 503 with
-    // Retry-After, and the handler isn't called.
-    let early = req("/delay/25", [plod::Wake { timeout: true, early: true }]);
+    // No timer for the pause: 503 with Retry-After in the call, and the
+    // handler isn't called again.
+    let early = req("/delay/25", [plod::Wake { no_room: true }]);
     expect::same(expect::status_of(early), "HTTP/1.1 503 Service Unavailable", "early 503");
     expect::same(expect::body_of(early), "{\"error\":\"unavailable\"}", "early body");
     assert(find(early, "\r\nRetry-After: 1\r\n") >= 0 && find(early, ALLOWED) >= 0 && has_timing(early) && app.calls == 0);

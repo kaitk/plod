@@ -9,9 +9,9 @@
 // main plays goose-http's loop, as spikes 06, 09, and 10 do, so that the
 // output is fixed: each request goes through plod::on_event, the code
 // plod::serve runs, and each reply message addressed to it comes back as a
-// WAKE. The lanes are real threads, each with its box.
+// REPLY. The lanes are real threads, each with its box.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod from "../../";
 import .app;
 
@@ -49,14 +49,14 @@ fn shown(u: Use.Report, bytes: const u8[:]) -> u8[>..] { str(" ", plod::echoed<R
 fn shown(u: Use.Hash, bytes: const u8[:]) -> u8[>..] { str(" ", plod::echoed<Hashes>(bytes)) }
 
 // One request through to its whole response, printed without CRs: REQUEST,
-// then a WAKE for each reply message addressed to it, as the loops do; then
+// then a REPLY for each reply message addressed to it, as the loops do; then
 // the request state once the route has answered.
 fn exchange<H>(box: http::Box, key: u64, a: App&, text: const u8[:]) {
     let r, s = http::parse(text);
     assert(s == 200);
     var out: u8[>..] = [];
     var keep = r.keep_alive;
-    var stream = http::Stream { later: http::address(box, key), .. };
+    var stream = http::Stream { later: http::address(box, http::later_draw(key as i64)), .. };
     var st = plod::Slot<St> { state: St { .. } };
     let reply = http::Reply { buf: out, common: "", keep_alive: keep, minor: r.minor, head: false, stream: stream };
     plod::on_event(http::Event { kind: http::REQUEST, req: r, data: "", whole: true, trailers: "" }, st, a, reply)
@@ -65,14 +65,15 @@ fn exchange<H>(box: http::Box, key: u64, a: App&, text: const u8[:]) {
     while stream.waiting {
         assert(http::mail_wait(box, 5000));
         http::mail_take(box) { k, tag, bytes =>
-            if stream.waiting && k == key {
+            if stream.waiting && k == stream.reply {
                 stream.waiting = false;
                 // The mark the route waits with, and the job the reply
                 // carries back, or that the job failed.
                 format(wakes, "\n  wake: ", st.state.use,
                        if (tag & plod::REPLY_REFUSED) != 0 { str(", job failed") } else { shown(st.state.use, bytes) });
-                plod::on_event(http::Event { kind: http::WAKE, req: r, data: bytes, whole: false, trailers: "",
+                plod::on_event(http::Event { kind: http::REPLY, req: r, data: bytes, whole: false, trailers: "",
                                              tag: tag }, st, a, reply) { cx => H(cx) };
+                http::retire(stream);
             }
         };
     }
@@ -88,6 +89,7 @@ fn get(target: const u8[:]) -> u8[>..] { str("GET ", target, " HTTP/1.1\r\nHost:
 fn main() {
     let worker, e = http::mail_open(16, 256);
     http::exit_on_error(e);
+    http::timer_reset(http::wait_timers, 16);   // the loop's waits
     var a = App {
         writer:  plod::lane_open<Writes>(http::LaneConfig { slots: 16, .. }, Use.Write, writer),
         reports: plod::lane_open<Reports>(http::LaneConfig { slots: 2, .. }, Use.Report, reader),

@@ -6,7 +6,7 @@ namespace plod;
 import std;
 import json;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 
 // A request's context: its head, its body, where its answer goes, the
 // application's request state, which goose-http keeps in the
@@ -14,7 +14,7 @@ import http from "github.com/kaitk/goose-http@v0.8.11";
 // state, app, which every request of the worker shares, and scratch for
 // what the extractors decode, which lasts until the handler returns. kind
 // is the event the handler is called for: http::REQUEST for a request, and
-// for each later call (plod::resumed) the event's, such as http::WAKE when
+// for each later call (plod::resumed) the event's, such as http::REPLY when
 // a route that asked another thread gets its reply, with reply, refused, and
 // more holding it (waiting.goose), or http::BODY with a piece in body
 // (pieces.goose). req is empty after REQUEST.
@@ -31,7 +31,7 @@ struct Cx<S, A, R> {
     kind:    u8          = 0,
     reply:   const u8[:] = "",
     refused: bool        = false,
-    // More follows: at a WAKE, more of the reply (plod::relay); at serve's
+    // More follows: at a REPLY, more of the reply (plod::relay); at serve's
     // REQUEST, more of the body than came with the head (plod::body).
     more: bool = false,
     // The request's exchange, under serve; null elsewhere.
@@ -177,9 +177,10 @@ let RETRY_AFTER = "1";
 // ASKED says the exchange holds a promise for the reply plod::ask waits for,
 // which collects a reply_value's pieces (collect_reply). PAUSED says the
 // route paused before beginning a response (plod::pause), and OWNED that it
-// gets its waits' TIMEOUT and CLOSED itself (plod::own_waits). ROOMLESS says
-// the last TIMEOUT was goose-http's at once, tagged http::NO_ROOM, for
-// plod::no_room to read at that TIMEOUT.
+// gets its waits' TIMEOUT and CLOSED itself (plod::own_waits). REPLYING
+// says the exchange waits for the reply to a plod::ask, from the job's send
+// to the reply's last piece, and WOKEN that a wake of the exchange's own
+// address came meanwhile, which the route's next plod::pause gives it.
 let GATHERING: u16 = 1;
 let RECEIVING: u16 = 2;
 let SENDING:   u16 = 4;
@@ -191,7 +192,8 @@ let CODED:     u16 = 64;
 let ASKED:     u16 = 128;
 let PAUSED:    u16 = 256;
 let OWNED:     u16 = 512;
-let ROOMLESS:  u16 = 1024;
+let WOKEN:     u16 = 1024;
+let REPLYING:  u16 = 2048;
 
 // What serve keeps of a request past the handler's first call. run is a run
 // of the worker's gather pool: a body gathered for plod::body, the head
@@ -397,18 +399,18 @@ fn port_of(text: const u8[:]) -> i64 {
 // What serve does with each of goose-http's events: H(cx) at REQUEST and at
 // the first message of a reply, or for a reply_value in pieces at its last,
 // once collect_reply has collected them; the later pieces of a reply relay
-// sends on itself; and 504 when a reply doesn't come in time, or 503 when
-// goose-http had no room for the wait, except on an upgraded connection,
-// whose route on_later calls with the TIMEOUT, and for a route that owns its
-// waits (plod::own_waits), which H gets the TIMEOUT for. A reply cut short
-// by its time limit leaves the response open, and goose-http closes the
-// connection. An answer after REQUEST gets the fields its middleware kept
-// (stash_kept). Returns out.buf.len from before its call to H, or after a
-// reply past its limit, or -1 for none, for on_later, which the caller then
-// calls for a route that reads, sends, or upgrades (Exchange.mode), and
-// settle_reply, for any other that waits for a reply.
+// sends on itself; and 504 when a reply doesn't come in time, except on an
+// upgraded connection, whose route on_later calls with the TIMEOUT, and for
+// a route that owns its waits (plod::own_waits), which H gets the TIMEOUT
+// for. A reply cut short by its time limit leaves the response open, and
+// goose-http closes the connection. An answer after REQUEST gets the fields
+// its middleware kept (stash_kept). Returns out.buf.len from before its
+// call to H, or after a reply past its limit, or -1 for none, for on_later,
+// which the caller then calls for a route that reads, sends, or upgrades
+// (Exchange.mode), and settle_reply, for any other that waits for a reply.
 inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::Reply) -> i64 {
-    if ev.kind == http::WAKE && (ev.tag & (REPLY_CONT | REPLY_VALUE)) != 0 {
+    if ev.kind == http::REPLY && (ev.tag & REPLY_MORE) == 0 { st.ex.mode &= ~REPLYING; }
+    if ev.kind == http::REPLY && (ev.tag & (REPLY_CONT | REPLY_VALUE)) != 0 {
         if (ev.tag & REPLY_VALUE) == 0 {
             relay_piece(out, ev.data, (ev.tag & REPLY_MORE) != 0);
             return -1;
@@ -419,23 +421,28 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
             return if (st.ex.mode & ASKED) != 0 { -1 } else { out.buf.len };
         }
     }
-    // A TIMEOUT tagged NO_ROOM is goose-http's, given at once for want of a
-    // timer: a refusal at admission, 503, where a wait that ran out gets 504.
-    // A pause's own goes to H below, as a WAKE does, so that the handler is
-    // inlined at one call here, and so does every TIMEOUT of a route that
+    // A wake of the exchange's own address while it waits for a reply, as a
+    // publisher's: the wait goes on to its limit, and the route's next pause
+    // gets the wake (plod::pause). Past the limit, before its TIMEOUT, the
+    // wait has ended and given its timer back: a wait of no time takes it,
+    // whose TIMEOUT goes as the ask's own would.
+    if ev.kind == http::WAKE && (st.ex.mode & REPLYING) != 0 {
+        st.ex.mode |= WOKEN;
+        http::wait_on(out);
+        if !out.stream.waiting { http::later(out, 0); }
+        return -1;
+    }
+    // A pause's TIMEOUT goes to H below, as a WAKE does, so that the handler
+    // is inlined at one call here, and so does every TIMEOUT of a route that
     // owns its waits, and its CLOSED where on_later doesn't give it one.
     // PAUSED can outlive a pause that a WAKE ended: plod::ask clears it, and
     // a wait of the route's own, as http::later, keeps the pause's TIMEOUT.
     if ev.kind == http::TIMEOUT {
         let paused = (st.ex.mode & PAUSED) != 0;
-        let no_room = (ev.tag & http::NO_ROOM) != 0;
-        st.ex.mode &= ~(PAUSED | ROOMLESS);
-        if no_room { st.ex.mode |= ROOMLESS; }
-        guard (paused && !no_room) || (st.ex.mode & OWNED) != 0 else {
-            let refused = paused || no_room;
+        st.ex.mode &= ~(PAUSED | REPLYING);
+        guard paused || (st.ex.mode & OWNED) != 0 else {
             drop_reply(st.ex);
-            end_wait(st, out, if refused { 503 } else { 504 }, if refused { "unavailable" } else { "timeout" }, false,
-                     if refused { RETRY_AFTER } else { "" });
+            end_wait(st, out, 504, "timeout", false);
             return -1;
         }
     }
@@ -444,7 +451,7 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
         drop_reply(st.ex);
     }
     var mark: i64 = -1;
-    if ev.kind == http::REQUEST || ev.kind == http::WAKE || ev.kind == http::TIMEOUT ||
+    if ev.kind == http::REQUEST || ev.kind == http::REPLY || ev.kind == http::WAKE || ev.kind == http::TIMEOUT ||
        (ev.kind == http::CLOSED && (st.ex.mode & (OWNED | LATER)) == OWNED) {
         var scratch: u8[>..] = [];
         var fields:  u8[>..] = [];
@@ -464,7 +471,7 @@ inline fn on_event<S, A, H>(ev: http::Event, st: Slot<S>&, app: A&, out: http::R
         var cx = Cx<S, A, NoRouter> { req: ev.req, body: if wake { "" } else { ev.data }, out: o, state: st.state,
                                       app:     app, scratch: scratch, kind: ev.kind,
                                       reply:   if wake { collected(done, ev.data, ev.tag) } else { "" },
-                                      refused: wake && (ev.tag & REPLY_REFUSED) != 0,
+                                      refused: ev.kind == http::REPLY && (ev.tag & REPLY_REFUSED) != 0,
                                       more:    if wake { (ev.tag & REPLY_MORE) != 0 } else { !ev.whole },
                                       ex: st.ex, kept: kept, router: none };
         H(cx);
@@ -618,7 +625,6 @@ fn stash_kept(k: const Kept&, scratch: const u8[:], base: const u8[:], req: cons
 // gets CLOSED (after).
 fn refuse_kept<S>(st: Slot<S>&, out: http::Reply, common: const u8[:]) {
     out.stream.waiting = false;
-    out.stream.rearm = false;
     drop_reply(st.ex);
     // No event comes once the wait is over: SENDING with no response open
     // makes after give the route the CLOSED that own_waits promises.
@@ -710,18 +716,8 @@ fn arrived<S>(ev: http::Event, st: Slot<S>&, out: http::Reply) -> u8 {
     }
     if k == http::CLOSED { return k; }
     // A response begun can't be answered with 504: the route gets its
-    // TIMEOUT, unless goose-http gave it at once, having no timer
-    // (NO_ROOM): then the response is cut, so the client doesn't take what
-    // was sent for the whole of it.
-    if k == http::TIMEOUT && (x.mode & SENDING) != 0 && out.stream.open {
-        guard (ev.tag & http::NO_ROOM) == 0 else {
-            if (x.mode & CODED) != 0 { release_coded(x, out); }
-            http::cut(out);
-            x.mode &= KEPT;
-            return http::CLOSED;
-        }
-        return k;
-    }
+    // TIMEOUT.
+    if k == http::TIMEOUT && (x.mode & SENDING) != 0 && out.stream.open { return k; }
     if k == http::BODY && (x.mode & RECEIVING) != 0 {
         x.limit -= ev.data.len;
         guard x.limit >= 0 else {
@@ -834,8 +830,10 @@ fn collected(done: i64, data: const u8[:], tag: i32) -> const u8[:] {
     return http::gathered[g.at..g.at + g.len];
 }
 
-// Frees the promise and the run of the reply x waits for, if any.
+// Frees the promise and the run of the reply x waits for, if any, and ends
+// the wait for it.
 fn drop_reply(x: Exchange&) {
+    x.mode &= ~REPLYING;
     guard (x.mode & ASKED) != 0 else { return; }
     free_reply(x.reply);
     x.mode &= ~ASKED;
@@ -957,7 +955,8 @@ inline fn once<S, A, R, F>(cx: Cx<S, A, R>&) {
 // WWW-Authenticate field, and retry asks for a Retry-After. Its text is
 // owned: a long-distance return can't carry a slice of the request
 // (docs/goose-findings.md).
-struct Failure { status: i32, at: i64, code: u8[], detail: u8[], challenge: u8[], retry: bool = false }
+// note goes to stderr only, with a 500's line (log_500), never to the client.
+struct Failure { status: i32, at: i64, code: u8[], detail: u8[], challenge: u8[], retry: bool = false, note: u8[] = "" }
 
 // An empty array when F returned, and the failure when it called fail.
 inline fn attempt<F>() -> Failure[] {
@@ -986,6 +985,7 @@ inline fn routed<F>(cx) {
     let mark = cx.out.buf.len;
     let failed = attempt(F);
     for f in failed {
+        if f.status == 500 { log_500(cx.req, f.code, f.note); }
         // Status 0 leaves as the route stands: plod::body leaving to gather
         // the body, unanswered, or a call that answered first (plod.grpc).
         if f.status == 0 {
@@ -998,10 +998,43 @@ inline fn routed<F>(cx) {
     }
 }
 
+// The most 500s each worker logs in a second, past which a fault that every
+// request meets would flood the log, and the second and count so far.
+let LOGGED_500S = 10;
+var log_second:  i64 = 0;
+var logged_500s: i64 = 0;
+
+// Says on stderr that a route failed with 500 and code, with the request's
+// method and path, its query left out, or "a later call" after the request's
+// first, whose head has gone, and note if any: at most LOGGED_500S a second
+// on each worker, the last saying so.
+fn log_500(req: const http::Request&, code: const u8[:], note: const u8[:] = "") {
+    let second = clock_ns() / 1000000000;
+    if second != log_second {
+        log_second = second;
+        logged_500s = 0;
+    }
+    guard logged_500s < LOGGED_500S else { return; }
+    logged_500s++;
+    let last = if logged_500s == LOGGED_500S { "; no more this second" } else { "" };
+    let noted = if note.len > 0 { str(": ", note) } else { str("") };
+    if req.method.len > 0 {
+        write_stderr(str("plod: 500 ", code, " at ", req.method, " ", http::path_of(req.target), noted, last, "\n"));
+    } else {
+        write_stderr(str("plod: 500 ", code, " at a later call", noted, last, "\n"));
+    }
+}
+
 // Leaves the enclosing route, which answers status with {"error": code}.
 // Every caller runs inside plod::route, or the program doesn't compile.
 fn fail(cx, status: i32, code: const u8[:]) {
     return [Failure { status: status, at: -1, code: str(code), detail: "", challenge: "" }] from attempt;
+}
+
+// As fail with 500, and note for the stderr line only, for the operator: a
+// setting to change, say.
+fn fail_noted(cx, code: const u8[:], note: const u8[:]) {
+    return [Failure { status: 500, at: -1, code: str(code), detail: "", challenge: "", note: str(note) }] from attempt;
 }
 
 // Leaves the enclosing route with 503 unavailable and Retry-After, for load:

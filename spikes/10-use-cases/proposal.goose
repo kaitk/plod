@@ -6,7 +6,7 @@
 namespace spike10;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.11";
+import http from "github.com/kaitk/goose-http@v0.8.13";
 import plod;
 
 // The tag of a reply that says the job failed, and holds a Refusal: the
@@ -24,10 +24,10 @@ struct Refusal { status: i32 = 0, code: u8[..64] = "" }
 fn ask(cx, lane: const http::Lane&, u, ms: i64 = 5000) {
     if plod::is_waiting(cx) { plod::fail(cx, 500, "already_waiting"); }
     cx.state.use = u;
-    let back = http::later(cx.out, ms);
-    guard http::lane_send_value(lane, 0, asking(back, http::mail_slot_size(back), cx.state.use)) == http::SENT else {
+    let back = http::later_reply(cx.out, ms);
+    guard cx.out.stream.waiting && http::lane_send_value(lane, 0, asking(back, http::mail_slot_size(back),
+                                                                         cx.state.use)) == http::SENT else {
         cx.out.stream.waiting = false;
-        cx.out.stream.rearm = false;
         plod::fail(cx, 503, "unavailable");
     }
 }
@@ -69,7 +69,7 @@ fn reply_value(a, v, tag: i32 = 0) -> bool {
 //   spike10::on_reply(cx) { resume(cx.state.use, cx); };
 inline fn on_reply<F>(cx) {
     plod::route(cx) {
-        if cx.kind == http::WAKE && cx.refused {
+        if cx.kind == http::REPLY && cx.refused {
             let r = answer<Refusal>(cx);
             plod::fail(cx, r.status, r.code);
         }
