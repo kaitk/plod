@@ -777,6 +777,14 @@ A route that waits on another thread, reads its body in pieces, sends its respon
 pieces, or takes an upgraded connection says what it waits on in `cx.state.use`, a
 field of the program's `Use` enum, `None` for a route that waits on nothing: `plod::ask`
 ([Lanes](#41-lanes)) and the other calls put there the variant they're given.
+A `resume` function passed to `plod::serve` needs a case for every variant of
+`Use`, including `Use.None`, which marks a route that waits on nothing. Goose
+checks this dispatch exhaustively, and a tag-dispatched call can't use a case's
+default parameters, so Plod can't supply that case for the program. Write it
+explicitly, conventionally as
+`fn resume(u: Use.None, cx) { cx.fail(500, "not_waiting"); }`. A catch-all
+`resume(u, cx)` isn't a default: it takes every variant before tag dispatch
+([Goose findings](goose-findings.md#an-overload-that-takes-the-whole-enum-hides-its-case-functions-without-a-word)).
 `plod::serve` then calls the handler again for each event of that exchange, and the
 handler sends each later call to a `resume` case function per variant, inside
 `plod::on_reply`:

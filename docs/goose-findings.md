@@ -482,6 +482,32 @@ calls the handler is generic in `cx` too, and gets the same chain.
 Workaround: read the first lines. The error's line in `api_gen.goose` names the call,
 and the first frames name the operation ([tutorial](tutorial/05-schema.md#when-the-schema-and-the-handlers-disagree)).
 
+### A tag-dispatched call can't declare a default case
+
+Found on `052dc6f` (v2026.6), 2026-12-21. Status: open, not reported.
+
+Section 8.2 requires every variant to have a case, and says a dispatched call
+writes every argument, passing no case's defaults. Goose has no syntax for a
+fallback case for the variants without an overload. A library that dispatches a
+program's enum therefore can't supply its `None` case itself.
+
+    enum Use { None, Slow }
+    fn resume(u: Use.None, cx: i64 = 7) { print("none ", cx); }
+    fn resume(u: Use.Slow, cx: i64 = 8) { print("slow ", cx); }
+    fn dispatch<F>(u: Use) { F(u); }
+    fn main() {
+        let u: Use = Use.Slow;
+        dispatch(u, resume);
+    }
+
+    error: call to resume dispatches on a variant only with every argument written:
+    a dispatched call passes no case's defaults (§8.2)
+
+Expected: a fallback case, or a dispatch form that can leave one. Workaround:
+write every variant's case, as Plod's programs do for `Use.None`. A catch-all
+overload isn't a fallback: §7.1 takes it before tag dispatch, so it hides all
+the cases.
+
 ### An overload that takes the whole enum hides its case functions without a word
 
 Found on `dcc2747`, spike 10; checked with one enum per lane in spike 11. Status: open;
