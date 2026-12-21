@@ -1284,7 +1284,9 @@ A route that fails with 500 also writes one line to stderr, with the code and th
 request's method and path, its query left out, or `at a later call` past the request's:
 `plod: 500 job_too_large at POST /notes: mail_size is 256 bytes; this lane's jobs need 300`.
 Each worker writes at most 10 a second, the tenth saying so, so a fault every request
-meets can't flood the log. The client gets the bare code.
+meets can't flood the log. The client gets the bare code. The path is logged as it is,
+as `plod::timed` logs it, so a route that takes a secret, as a reset token, takes it in
+the query or the body.
 
 | Status | Code | From |
 |---|---|---|

@@ -595,9 +595,14 @@ Decided (2026-12-21): a route that fails with 500 writes one line to stderr, `pl
 for the operator where Plod has one, as `job_too_large`'s message size and what the
 job needs. A 500 had logged nothing, so a server's own faults were seen only by its
 clients. Each worker writes at most 10 a second, the tenth saying so, so a fault every
-request meets can't flood the log. The client still gets the bare code. Rejected:
-logging every status, which a server under a scan would fill its log with, and a
-logging hook, which no program has asked for.
+request meets can't flood the log. The client still gets the bare code. The path is
+logged as it is, as `plod::timed`'s log and the access logs of Express and uvicorn
+write it: goose-http admits only visible ASCII in it, and a program that takes a
+secret in a path segment, as a reset link's token, logs it here. The code is the
+program's, as in its JSON. Rejected: logging every status, which a server under a scan
+would fill its log with; a logging hook, which no program has asked for; logging the
+route's pattern, which goose-http's router doesn't keep; and naming the route at a
+later call, which would keep its path in every connection's slot.
 
 ## Waiting on another thread
 
