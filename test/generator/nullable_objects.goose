@@ -2,7 +2,7 @@
 // is refused at its pointer, whether it holds itself or not. A nullable
 // property that refers to an ordinary object, or declares one, isn't.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import plod from "../../";
 import plod.gen.gen;
 import common;

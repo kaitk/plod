@@ -2,7 +2,7 @@
 // its request to its answer, with the job it sent run on the data, how many
 // times each job ran, and the data after it.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import plod from "../../";
 import plod.response;
 

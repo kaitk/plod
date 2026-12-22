@@ -2,7 +2,7 @@
 // path, its query left out (test/expected/logged_500.stderr); other
 // statuses say nothing. A control byte in a code is logged as \xNN.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import plod from "../../";
 import expect from "../";
 

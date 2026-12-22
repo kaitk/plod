@@ -4,7 +4,7 @@
 // plod::play gives whole and serve_one cuts to fit, as the lane does on the
 // real path.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import plod from "../../";
 import expect from "../";
 

@@ -2,7 +2,7 @@
 // inside it plod::file's does. Writes test_compression.tmp in the working
 // directory.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import plod from "../../";
 import plod.compression;

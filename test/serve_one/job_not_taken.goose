@@ -1,7 +1,7 @@
 // plod::serve_one ends the program when the route sent its job to a lane
 // that the block doesn't play: a mistake in the test, which a 500 would hide.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import plod from "../../";
 
 enum Writes { Write }

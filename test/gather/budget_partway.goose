@@ -4,7 +4,7 @@
 // outgrows the budget partway gets 503 unavailable with Retry-After, and the
 // connection closes. Through plod::serve_one too.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import plod from "../../";
 import expect from "../";
 import common;

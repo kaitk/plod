@@ -4,7 +4,7 @@
 // body read and dropped. plod::serve_one doesn't decode chunked bodies, so a
 // chunked echo is left to HttpArena's validate.sh.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.14";
+import http from "github.com/kaitk/goose-http@v0.8.20";
 import compress from "github.com/kaitk/goose-compress@v0.1.7";
 import hash from "github.com/kaitk/goose-hash@v0.0.8";
 import pg from "github.com/kaitk/goose-postgres@v0.0.16";
