@@ -253,6 +253,13 @@ fn serve_epoll<A, S, H>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
     };
 }
 
+// R(cx.state.use, cx) in its route, for every serve form with an R. A
+// function of its own, as Goose compiles what can fail once for each route
+// it returns to: with the route opened at each place goose-http's loops call
+// serve's block, a program's every resume, and all they call, would be
+// compiled again there.
+fn later_turn<R>(cx) { on_reply(cx) { R(cx.state.use, cx); }; }
+
 // serve for a program whose routes wait (waiting.goose): H(cx) handles a
 // request, and R(cx.state.use, cx) a later call of one that asked another
 // thread, as plod::on_reply gives it. The state's use field is the variant
@@ -262,7 +269,7 @@ fn serve_epoll<A, S, H>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
 fn serve<A, S, H, R>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
     return serve(cfg, app, fresh) { cx =>
         if resumed(cx) {
-            on_reply(cx) { R(cx.state.use, cx); };
+            later_turn(cx, R);
         } else {
             H(cx);
         }
@@ -272,7 +279,7 @@ fn serve<A, S, H, R>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
 fn serve_epoll<A, S, H, R>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
     return serve_epoll(cfg, app, fresh) { cx =>
         if resumed(cx) {
-            on_reply(cx) { R(cx.state.use, cx); };
+            later_turn(cx, R);
         } else {
             H(cx);
         }
@@ -302,12 +309,12 @@ fn serve<A, S, H, R, M>(cfg: http::Config, app: A&, fresh: S) -> http::Error {
             M(app, ev.tag, ev.data);
         } else {
             let mark = on_event(ev, st, app, out) { cx =>
-                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                if resumed(cx) { later_turn(cx, R); } else { H(cx); }
             };
             if (st.ex.mode & (LATER | ASKED)) != 0 {
                 if (st.ex.mode & LATER) != 0 {
                     on_later(ev, st, app, out, mark) { cx =>
-                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                        if resumed(cx) { later_turn(cx, R); } else { H(cx); }
                     };
                 } else {
                     settle_reply(st.ex, out, mark);
@@ -323,12 +330,12 @@ fn serve_epoll<A, S, H, R, M>(cfg: http::Config, app: A&, fresh: S) -> http::Err
             M(app, ev.tag, ev.data);
         } else {
             let mark = on_event(ev, st, app, out) { cx =>
-                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                if resumed(cx) { later_turn(cx, R); } else { H(cx); }
             };
             if (st.ex.mode & (LATER | ASKED)) != 0 {
                 if (st.ex.mode & LATER) != 0 {
                     on_later(ev, st, app, out, mark) { cx =>
-                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                        if resumed(cx) { later_turn(cx, R); } else { H(cx); }
                     };
                 } else {
                     settle_reply(st.ex, out, mark);

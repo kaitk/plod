@@ -37,7 +37,7 @@ fn serve_one<A, S, H, R>(text: const u8[:], app: A&, fresh: S, wakes: const Wake
                          cfg: http::Config = http::Config { .. }) -> u8[>..] {
     return serve_one(text, app, fresh, wakes, cfg) { cx =>
         if resumed(cx) {
-            on_reply(cx) { R(cx.state.use, cx); };
+            later_turn(cx, R);
         } else {
             H(cx);
         }
@@ -60,7 +60,7 @@ fn serve_one<A, S, H, R, PLAY>(text: const u8[:], app: A&, fresh: S,
                                cfg: http::Config = http::Config { .. }) -> u8[>..] {
     fn either(cx) {
         if resumed(cx) {
-            on_reply(cx) { R(cx.state.use, cx); };
+            later_turn(cx, R);
         } else {
             H(cx);
         }

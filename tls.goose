@@ -54,12 +54,12 @@ fn serve<A, S, C, H, R, M>(cfg: http::Config, app: A&, fresh: S, server: http::T
             M(app, ev.tag, ev.data);
         } else {
             let mark = on_event(ev, st, app, out) { cx =>
-                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                if resumed(cx) { later_turn(cx, R); } else { H(cx); }
             };
             if (st.ex.mode & (LATER | ASKED)) != 0 {
                 if (st.ex.mode & LATER) != 0 {
                     on_later(ev, st, app, out, mark) { cx =>
-                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                        if resumed(cx) { later_turn(cx, R); } else { H(cx); }
                     };
                 } else {
                     settle_reply(st.ex, out, mark);
@@ -75,12 +75,12 @@ fn serve_epoll<A, S, C, H, R, M>(cfg: http::Config, app: A&, fresh: S, server: h
             M(app, ev.tag, ev.data);
         } else {
             let mark = on_event(ev, st, app, out) { cx =>
-                if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                if resumed(cx) { later_turn(cx, R); } else { H(cx); }
             };
             if (st.ex.mode & (LATER | ASKED)) != 0 {
                 if (st.ex.mode & LATER) != 0 {
                     on_later(ev, st, app, out, mark) { cx =>
-                        if resumed(cx) { on_reply(cx) { R(cx.state.use, cx); }; } else { H(cx); }
+                        if resumed(cx) { later_turn(cx, R); } else { H(cx); }
                     };
                 } else {
                     settle_reply(st.ex, out, mark);
