@@ -3,6 +3,61 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.6.4 (2026-12-22)
+
+A program whose routes wait compiles faster, and goose-http `v0.8.20`, from `v0.8.14`,
+which fixes three ways a client that hasn't signed in could take a server down or tie
+it up. No program changes its code, except one that calls goose-http's `http::answer`
+itself. Built with Goose `v2026.6`; goose-compress `v0.1.7`, goose-hash `v0.0.8`, and
+goose-tls `v0.0.10` as before.
+
+Changed:
+
+- `plod::serve`, `plod::serve_epoll`, and `plod::serve_one` compile a program's
+  `resume`s once, rather than once at each place that calls them. On an Apple laptop,
+  one application's type check went from 27.5 s to 3.2 s, and its build from 54 s to
+  28 s. Requests cost the same, within about 1% in requests per second.
+
+goose-http `v0.8.15` to `v0.8.20`
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.8.20/CHANGELOG.md)), fixed:
+
+- HTTP/2: a client that lowered its window during a response could stop the whole
+  process, and one that sent a header block in many tiny CONTINUATION frames could keep
+  a worker busy. A header block now takes at most 64 CONTINUATION frames; more end the
+  connection with `ENHANCE_YOUR_CALM`. A server that takes HTTP/2 should upgrade.
+- HTTP/3: packets that fail authentication no longer leave connections behind that hold
+  memory for good. A server that uses `plod.h3` should upgrade.
+- HTTP/2: DATA or trailers still on their way when the server resets their stream, as
+  after an answer before the body's end, no longer end the connection and every other
+  stream on it. Neither do streams a client opens after the server's GOAWAY. The server
+  answers a client's GOAWAY with its own, and frames on a stream never opened end the
+  connection.
+- HTTP/2: streams that wait for the connection's window take it in turn, so one can't
+  starve another.
+- HTTP/1.1 on Linux: `Config.write_ms` no longer closes a client that reads a large
+  response slowly but steadily, as at 64 KiB/s. One that takes less than about 16 KiB
+  per `write_ms` is still closed.
+- `http::hold_input` after `http::take_input` pauses the request's body, where it did
+  nothing.
+
+goose-http, changed:
+
+- A chunk's size line, extensions included, holds at most 128 bytes, in a request and in
+  a response that goose-http's client reads. A request with a longer one gets 400, or
+  its connection closes once a response has begun.
+- An HTTP/2 stream whose client leaves no window for its response for `Config.write_ms`,
+  10 s by default, is reset with `CANCEL`, and a route owed a call gets `http::CLOSED`.
+  The connection's other streams go on.
+- `http::answer` takes one more function, after the handler. Plod doesn't call it.
+
+goose-http, added, and not wrapped by Plod:
+
+- `http::raise_open_files(need)` raises the process's soft limit on open files. Call it
+  in `main` before the workers start, for a server that holds more connections than the
+  limit, often 1,024 on Linux and 256 on macOS, allows.
+- `http::drop_input(out)` gives up the rest of a request's body, so that a response can
+  go out while the upload still comes.
+
 ## v0.6.3 (2026-12-21)
 
 Route-level body limits for `post`, `put`, and `patch`, and a body limit on
