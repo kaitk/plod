@@ -3,6 +3,43 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.6.5 (2026-12-24)
+
+goose-http `v0.8.24`, from `v0.8.20`, with the goose-hash and goose-tls tags it names.
+No program changes its code but its pins, and Plod's own code is as in v0.6.4. Built
+with Goose `v2026.6`; goose-compress `v0.1.7` as before, goose-hash `v0.0.10`, and
+goose-tls `v0.0.11`.
+
+Changed:
+
+- goose-hash `v0.0.10`, from `v0.0.8`, which `plod.jwt` and `plod.websocket` declare, and
+  goose-tls `v0.0.11`, from `v0.0.10`, which `plod.tls` and `plod.h3` do: a program that
+  imports one of these declares the same tag. goose-hash's scrypt gives its memory back
+  to the OS when it returns, 64 MB at the usual cost, so a lane that checks passwords
+  no longer keeps it, and goose-hash checks bcrypt hashes. goose-tls adds `tls::covers`
+  and `tls::not_after`, a certificate's names and expiry.
+
+goose-http `v0.8.21` to `v0.8.24`
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.8.24/CHANGELOG.md)), fixed:
+
+- `http::forwarded_client` with `Forwarded`: an element it couldn't read hid the hops
+  after it, so a client behind a trusted proxy could pass for the proxy. It now hides
+  only the hops before it.
+- TLS: a response cut short ends its connection without close_notify, so a client that
+  checks for it can tell that the body isn't whole.
+
+goose-http, changed:
+
+- `http::peer`, and `http::client` through it, make one system call a connection on
+  Linux, rather than one a call.
+
+goose-http, added, and not wrapped by Plod:
+
+- `http::write_fd`, `http::open_connections`, and the refusal's status at `CLOSED`, for
+  access logs and metrics.
+- `http::STARTED`, which the loop calls the handler with once as a worker starts. Plod
+  drops it: no route or mail function is called.
+
 ## v0.6.4 (2026-12-22)
 
 A program whose routes wait compiles faster, and goose-http `v0.8.20`, from `v0.8.14`,
