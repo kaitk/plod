@@ -3,7 +3,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.20";
+import http from "github.com/kaitk/goose-http@v0.8.24";
 
 struct Cx<S, A> {
     req:    const http::Request&,

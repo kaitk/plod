@@ -1,7 +1,7 @@
 // The entries' route, whole: the request, the job it sends, which the test
 // runs in place of the writer's thread, the entries after it, and the answer.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.20";
+import http from "github.com/kaitk/goose-http@v0.8.24";
 import plod from "../../../../../";
 import plod.response;
 import app from "../../";

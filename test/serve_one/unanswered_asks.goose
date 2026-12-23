@@ -3,7 +3,7 @@
 // the fields its middleware kept. Each overload that can leave a wait
 // unanswered runs more of them than the budget has room for.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.20";
+import http from "github.com/kaitk/goose-http@v0.8.24";
 import plod from "../../";
 import expect from "../";
 

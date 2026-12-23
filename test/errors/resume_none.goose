@@ -2,7 +2,7 @@
 // Every Use variant needs a resume case, including None: serve's dispatch is
 // exhaustive even when no route asks with None.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.20";
+import http from "github.com/kaitk/goose-http@v0.8.24";
 import plod from "../../";
 
 enum Use { None, Slow }

@@ -2,7 +2,7 @@
 // Host and with its own, HEAD, goose-http's refusal, a failure, no answer,
 // and a failure that cuts a response short.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.20";
+import http from "github.com/kaitk/goose-http@v0.8.24";
 import plod from "../../";
 import expect from "../";
 

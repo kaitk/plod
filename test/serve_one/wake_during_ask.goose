@@ -3,7 +3,7 @@
 // route's next pause gets the wake at once. Past the ask's limit, the wake
 // ends the ask as its TIMEOUT does.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.20";
+import http from "github.com/kaitk/goose-http@v0.8.24";
 import plod from "../../";
 import expect from "../";
 

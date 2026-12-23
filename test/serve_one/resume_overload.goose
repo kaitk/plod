@@ -3,7 +3,7 @@
 // asks a lane resumed at the reply's WAKE, and a route that doesn't wait
 // answered whole.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.20";
+import http from "github.com/kaitk/goose-http@v0.8.24";
 import plod from "../../";
 import expect from "../";
 
