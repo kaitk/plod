@@ -52,26 +52,54 @@ fn is_grpc(req: const http::Request&) -> bool {
 // A request that isn't a gRPC call (is_grpc) fails with
 // 415 unsupported_media_type, in the program's error shape: gRPC answers a
 // client that isn't one with an HTTP status. TE isn't checked: the answer
-// carries its trailers either way. A compressed
-// message, in an encoding nothing here decodes, gets grpc-status 12
-// UNIMPLEMENTED and grpc-accept-encoding: identity, and a body that isn't one
-// message, a flag byte, a 4-byte length, and that many bytes, gets 13
-// INTERNAL; both leave the route answered.
-fn grpc_message(cx, body: const u8[:]) -> const u8[:] {
+// carries its trailers either way. A body that isn't one message, a flag
+// byte, a 4-byte length, and that many bytes, gets grpc-status 13 INTERNAL.
+//
+// A message compressed with gzip is decoded onto cx.scratch, which the result
+// then points into, where the program imports plod.grpc_gzip. One longer than
+// limit, compressed or decoded, gets 8 RESOURCE_EXHAUSTED, and one that isn't
+// whole, undamaged gzip 13. A message in another encoding, or in gzip without
+// that module, gets 12 UNIMPLEMENTED, with the encodings taken in
+// grpc-accept-encoding. limit isn't checked for a message that isn't
+// compressed, which plod::body has bounded. Every refusal leaves the route
+// answered.
+fn grpc_message(cx, body: const u8[:], limit: i64 = BODY_LIMIT) -> const u8[:] {
     guard is_grpc(cx.req) else { fail(cx, 415, "unsupported_media_type"); }
-    guard body.len >= 5 && body[0] == 0 &&
-          (body[1] as i64 << 24 | body[2] as i64 << 16 | body[3] as i64 << 8 | body[4] as i64) == body.len - 5 else {
-        if body.len >= 5 && body[0] == 1 {
-            grpc_status(cx, GRPC_UNIMPLEMENTED, "message compression not supported") {
-                field(cx, "grpc-accept-encoding", "identity");
-            };
+    let whole = body.len >= 5 && body[0] <= 1 &&
+        (body[1] as i64 << 24 | body[2] as i64 << 16 | body[3] as i64 << 8 | body[4] as i64) == body.len - 5;
+    if whole && body[0] == 0 { return body[5..]; }
+    let at = cx.scratch.len;
+    if !whole {
+        grpc_status(cx, GRPC_INTERNAL, "not one message");
+    } else {
+        let coding, _ = http::field_of(cx.req, "grpc-encoding");
+        let code = if http::same_name(coding, "gzip") {
+            grpc_gunzip(body[5..], cx.scratch, limit)
         } else {
-            grpc_status(cx, GRPC_INTERNAL, "not one message");
+            GRPC_UNIMPLEMENTED
+        };
+        if code == GRPC_OK { return cx.scratch[at..]; }
+        if code == GRPC_UNIMPLEMENTED {
+            grpc_status(cx, code, "message compression not supported") {
+                field(cx, "grpc-accept-encoding", grpc_codings(cx.req));
+            };
+        } else if code == GRPC_RESOURCE_EXHAUSTED {
+            grpc_status(cx, code, str("message larger than ", limit, " bytes"));
+        } else {
+            grpc_status(cx, code, "message is not whole gzip");
         }
-        return [Failure { status: 0, at: -1, code: "", detail: "", challenge: "" }] from attempt;
     }
-    return body[5..];
+    return [Failure { status: 0, at: -1, code: "", detail: "", challenge: "" }] from attempt;
 }
+
+// The encodings grpc_message takes, and what decodes gzip: data's content
+// onto out, at most limit bytes, and GRPC_OK, or the status to answer.
+// plod.grpc_gzip overloads both with typed parameters, and where a program
+// imports it, its overloads win, as begin_coded's do (pieces.goose), so that a
+// program without it builds without goose-compress.
+fn grpc_codings(req) -> const u8[:] { return "identity"; }
+
+fn grpc_gunzip(data, out: u8[>..]&, limit: i64) -> i32 { return GRPC_UNIMPLEMENTED; }
 
 // Answers the call with its one message, which F(out) appends to out, and
 // grpc-status 0 in the trailers.

@@ -1692,12 +1692,37 @@ cx.routes() { cx =>
 
 | Call | Does |
 |---|---|
-| `cx.grpc_message(body)` | The request's one message, unframed. 415 `unsupported_media_type`, in the program's error shape, for a request that isn't a gRPC call; one without `TE: trailers` is served. A compressed message gets `grpc-status` 12 and `grpc-accept-encoding: identity`, and a body that isn't one message 13; both leave the route answered |
+| `cx.grpc_message(body[, limit])` | The request's one message, unframed. 415 `unsupported_media_type`, in the program's error shape, for a request that isn't a gRPC call; one without `TE: trailers` is served. A body that isn't one message gets `grpc-status` 13, and a [compressed message](#compressed-messages) 12 unless the program imports `plod.grpc_gzip`; both leave the route answered. `limit`, 1 MB by default, is for compressed messages |
 | `cx.grpc_reply() { out => ... }` | Answers with the message the block appends to `out`, framed, and `grpc-status: 0` in the trailers |
 | `cx.grpc_status(code[, message])` | Answers with `grpc-status` and `grpc-message`, percent-encoded, as Trailers-Only: a head and no body. A block writes fields of the route's own with `plod::field` |
 | `cx.grpc_unimplemented()` | Last in `plod::routes`' block: answers a gRPC call no route took with `grpc-status` 12, `unknown method <path>`; any other request goes on to the 404 or 405 |
 | `plod::is_grpc(req)` | Whether the request is a POST whose `Content-Type` is `application/grpc`, alone, with a suffix such as `+proto`, or with parameters |
 | `plod::GRPC_OK` ... `plod::GRPC_UNAUTHENTICATED` | gRPC's status codes, 0 to 16 |
 
-Not supported: streaming calls, message compression, and `grpc-timeout`: a call isn't
+Not supported: streaming calls, compressed answers, and `grpc-timeout`: a call isn't
 cut short at its deadline. A body past `plod::body`'s limit gets its 413.
+
+#### Compressed messages
+
+Some clients compress what they send, as the OpenTelemetry Collector does by default. The
+module `plod.grpc_gzip` has `cx.grpc_message` decode gzip. It needs goose-compress, which
+the root file declares, so a program without the module builds without that package:
+
+```rust
+import compress from "github.com/kaitk/goose-compress@v0.1.8";
+import plod.grpc;
+import plod.grpc_gzip;
+
+let MAX = 4 * 1024 * 1024;
+let m = cx.grpc_message(plod::body(cx, MAX), MAX);
+```
+
+A route that gives `plod::body` a limit gives `grpc_message` the same one, or compressed
+messages stop at 1 MB. The message is decoded onto `cx.scratch`, which lasts until the
+handler returns. What is refused leaves the route answered:
+
+| `grpc-status` | For |
+|---|---|
+| 8 | A compressed message longer than `limit`, as it came or decoded |
+| 12 | A compressed message in an encoding other than gzip, or that `grpc-encoding` doesn't name, with `grpc-accept-encoding: identity,gzip`; without the module, any compressed message, with `identity` |
+| 13 | A message that isn't whole, undamaged gzip |

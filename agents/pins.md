@@ -58,7 +58,7 @@ point at a local goose-http checkout instead.
 
 ## The goose-compress pin
 
-`compression.goose`, the programs that import it, and `docs/reference.md` declare
+`compression.goose`, `grpc_gzip.goose`, the programs that import them, and `docs/reference.md` declare
 goose-compress at the tag the pinned goose-http's `compression.goose` names. When the
 new goose-http names another, change it in the same commit (2026-10-15).
 

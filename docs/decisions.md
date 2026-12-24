@@ -1502,8 +1502,8 @@ percent-encoded `grpc-message`, `grpc_unimplemented` answers 12 for a call no ro
 took, and `GRPC_*` name the status codes
 ([reference](reference.md#71-grpc)). It checks what gRPC's HTTP/2 protocol asks of a
 server: `Content-Type` (415 otherwise, as the protocol suggests) and the frame,
-refusing a compressed message with 12 and `grpc-accept-encoding: identity`, and a
-body that isn't one message with 13 INTERNAL, as a frame gRPC can't read is its
+refusing a compressed message with 12 and `grpc-accept-encoding: identity` (but see
+gzip, below), and a body that isn't one message with 13 INTERNAL, as a frame gRPC can't read is its
 transport's failure, not the call's argument. It keeps no state and adds nothing to
 `Cx` or to a route that doesn't call it.
 
@@ -1522,8 +1522,24 @@ moves every one of Plod's goose-http imports for that alone.
 
 Rejected: goose-wing's model, a dispatcher that owns every method behind one handler
 and an integer per route, with fixed metadata slots in each call's context; and
-`grpc-timeout`, message compression, and streaming calls, which need timers, an
+`grpc-timeout`, compressed answers, and streaming calls, which need timers, an
 encoder, and messages in pieces, until a program asks for them.
+
+Decided (2026-12-24): a message compressed with gzip is decoded where the program
+imports `plod.grpc_gzip`, which replaces refusing every compressed one
+([reference](reference.md#compressed-messages)). The OpenTelemetry Collector compresses
+unless told otherwise. The module overloads two hooks in `plod.grpc`, as
+`plod.compression` does `plod::begin`'s, so `grpc_message` keeps its name, and a program
+without the module neither declares goose-compress nor builds it. The decoded message has
+a limit of its own, since gzip grows to as much as 1,032 times its size, and one past it gets 8
+RESOURCE_EXHAUSTED, gRPC's status for a message larger than the server takes. The
+compressed length is held to the same limit. The default is `plod::body`'s, not the
+limit the route gave `plod::body`, which only `serve` keeps. A message that isn't
+compressed isn't held to it, so no route that worked changes. A compressed message whose
+`grpc-encoding` is missing gets 12 with the encodings taken, as an unknown one does.
+Rejected: a second function, `grpc_message_gzip`, which every route would have to
+remember to call; and decoding in `plod.grpc` itself, which would give goose-compress to
+every gRPC program.
 
 ### A route that reads its body first
 

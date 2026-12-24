@@ -28,6 +28,8 @@ websocket.goose   plod::ws_upgrade and ws_read, a module plod doesn't import (go
 jwt.goose         plod::jwt_bearer, jwt_verify, and jwt_sign, a module plod doesn't import (goose-hash)
 tls.goose         plod::serve over HTTPS, a module plod doesn't import (goose-tls)
 protobuf.goose    Protocol Buffers' wire format, pb_fields and pb_put_*, a module plod doesn't import
+grpc.goose        gRPC's unary calls, a module plod doesn't import
+grpc_gzip.goose   gzip for plod.grpc's messages, a module plod doesn't import (goose-compress)
 check.goose       what generated code calls: code points, string formats, numbers
 gen/              plod gen, the generator (gen/main.goose)
 ts/               the TypeScript helper: types for the generator's subset, api.mts
