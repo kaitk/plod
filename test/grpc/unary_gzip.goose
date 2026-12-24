@@ -2,7 +2,7 @@
 // that isn't compressed taken as it is, the limit on both of its lengths,
 // damaged gzip, and another encoding.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import plod from "../../";
 import plod.grpc;

@@ -4,7 +4,7 @@
 // doesn't cut the stream.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import plod from "../../";
 
 enum Feeds { Next }

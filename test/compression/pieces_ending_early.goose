@@ -2,8 +2,8 @@
 // cut short by a failure or by a pause with no timer free: what was sent,
 // then CLOSED, and the encoder back.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
-import compress from "github.com/kaitk/goose-compress@v0.1.7";
+import http from "github.com/kaitk/goose-http@v0.8.26";
+import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import plod from "../../";
 import plod.compression;
 import expect from "../";

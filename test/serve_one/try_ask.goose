@@ -6,7 +6,7 @@
 // slot of the lane's box, which no retry admits: http::TOO_LONG, and
 // plod::ask's 500 job_too_long.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import plod from "../../";
 import expect from "../";
 

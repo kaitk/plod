@@ -2,7 +2,7 @@
 // A program that imports plod.websocket must declare goose-hash, for the
 // handshake's SHA-1, in its root file.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import plod from "../../";
 import plod.websocket;
 

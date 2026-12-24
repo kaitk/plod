@@ -1,8 +1,8 @@
 // plod::timed outside fills its field in the head compressed copies, and
 // plod::cors inside adds its fields to the answer compressed.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
-import compress from "github.com/kaitk/goose-compress@v0.1.7";
+import http from "github.com/kaitk/goose-http@v0.8.26";
+import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import plod from "../../";
 import plod.compression;
 import expect from "../";

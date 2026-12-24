@@ -3,7 +3,7 @@
 // time or a wake, followed by a plod::ask that times out (504), the
 // middleware's kept fields on both, and 500 already_waiting.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import plod from "../../";
 import expect from "../";
 

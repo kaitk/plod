@@ -2,7 +2,7 @@
 // A block can't return out of plod::serve: it would end the worker and leave
 // its clients waiting. goose-http's loop refuses it.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import plod from "../../";
 
 struct App { open: bool }

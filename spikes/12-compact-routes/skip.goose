@@ -3,9 +3,9 @@
 // Each case prints its answer, or what the program's own middleware saw.
 // Run it from this folder with goose.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import plod from "../../";
-import compress from "github.com/kaitk/goose-compress@v0.1.7";
+import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import plod.compression;
 import .compact;
 

@@ -1,6 +1,6 @@
 // A response begun while the body is read: each piece's first bytes back.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.24";
+import http from "github.com/kaitk/goose-http@v0.8.26";
 import plod from "../../";
 import expect from "../";
 import common;
