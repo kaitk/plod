@@ -3,13 +3,18 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.6.6 (2026-12-24)
+
+gRPC messages compressed with gzip, and goose-http `v0.8.26`, from `v0.8.24`, with the
+goose-compress tag it names. No program changes its code but its pins. Built with Goose
+`v2026.6`; goose-compress `v0.1.8`, from `v0.1.7`, and goose-hash `v0.0.10` and goose-tls
+`v0.0.11` as before.
 
 Added:
 
 - `plod.grpc_gzip`, a module that has `plod::grpc_message` decode messages the client
-  compressed with gzip, as the OpenTelemetry Collector does by default. Only a program
-  that imports it declares goose-compress, `v0.1.8`.
+  compressed with gzip, as the OpenTelemetry Collector does by default. A program that
+  imports it declares goose-compress, as one that imports `plod.compression` does.
 - `plod::grpc_message` takes a `limit`, 1 MB by default, for a compressed message, as it
   came and decoded. A longer one gets `grpc-status` 8.
 
@@ -17,6 +22,16 @@ Changed:
 
 - A compressed gRPC body whose length isn't its message's gets `grpc-status` 13, as one
   that isn't compressed did, where it got 12.
+- goose-compress `v0.1.8`: a program that imports `plod.compression` declares it. Its
+  encoders give the same bytes.
+
+goose-http `v0.8.25` and `v0.8.26`
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.8.26/CHANGELOG.md)), added,
+and not wrapped by Plod:
+
+- `http::decoded_body`, in `http.compression`, which decodes a whole request body sent
+  with gzip, such as `plod::body`'s, within a limit.
+- `http::mail_wait` can sleep without its spin, for a thread nobody waits on.
 
 ## v0.6.5 (2026-12-24)
 
