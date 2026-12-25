@@ -3,7 +3,12 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.6.9 (2026-12-25)
+
+A function called for each request that has ended, for logs and metrics, and a faster router
+for routes that share a prefix. No program changes its code but its pin. goose-http `v0.8.28`,
+Goose `v2026.6`, goose-compress `v0.1.8`, goose-hash `v0.0.10`, and goose-tls `v0.0.11`, as in
+`v0.6.8`.
 
 Added:
 
@@ -19,6 +24,10 @@ Changed:
 
 - A generated router tells Plod which operation it matched, by its path in the schema.
   Generate it again for `ended` to have the route; one generated before still compiles.
+- A route that doesn't match is passed over by comparing 8 bytes of the path, not one, so
+  routes written out with the same prefix cost less. The last of 60 under `/api/` takes
+  17,200 instructions a request over HTTP, from 23,400, and the first about 50 more, of
+  12,200 (M1 Pro, macOS, clang). Routes in scopes cost about the same as before.
 
 ## v0.6.8 (2026-12-25)
 
