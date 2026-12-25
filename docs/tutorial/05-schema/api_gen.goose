@@ -261,6 +261,7 @@ fn dispatch(cx) {
 
 // GET /health
 fn route_health(cx) {
+    plod::note_operation(cx, "/health");
     plod::route(cx) {
         app::health(cx);
     };
@@ -268,6 +269,7 @@ fn route_health(cx) {
 
 // GET /v1/projects
 fn route_list_projects(cx) {
+    plod::note_operation(cx, "/v1/projects");
     plod::route(cx) {
         let q_ = plod::take<ListProjectsParams>(cx);
         app::list_projects(cx, q_);
@@ -276,6 +278,7 @@ fn route_list_projects(cx) {
 
 // POST /v1/projects
 fn route_create_project(cx) {
+    plod::note_operation(cx, "/v1/projects");
     plod::route(cx) {
         let s_ = app::security_token(cx);
         let body_ = plod::json_body(cx, 16 * 1024) { r, scratch => api::read_project_create(r, scratch) };
@@ -285,6 +288,7 @@ fn route_create_project(cx) {
 
 // GET /v1/projects/{id}
 fn route_get_project(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}");
     plod::route(cx) {
         let id = plod::path_int(cx, s3, "id");
         if id < 1 { plod::fail_param(cx, "id: minimum"); }

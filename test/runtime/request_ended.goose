@@ -12,19 +12,45 @@ import os;
 import http from "github.com/kaitk/goose-http@v0.8.28";
 import http.hpack;
 import http.h2frame;
+import http.shared;
+import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "../../";
 import plod.websocket;
 
 enum Jobs { Quick, Slow }
 
-enum Use { None, Asked, Ticking, Socket }
+enum Use { None, Asked, Ticking, Socket, File, Shared }
 
-struct St { use: Use = Use.None, user: i64 = 0, ws: http::WebSocket = http::WebSocket { .. } }
+struct St {
+    use:  Use             = Use.None,
+    user: i64             = 0,
+    ws:   http::WebSocket = http::WebSocket { .. },
+    file: http::FileBody  = http::FileBody { .. },
+}
 
 // ids holds the route that each number came with, a line each.
-struct App { lane: plod::Lane<Jobs>, log: u8[>..]&, ids: u8[>..]& }
+struct App { lane: plod::Lane<Jobs>, log: u8[>..]&, ids: u8[>..]&, blob: http::Shared }
+
+// A file longer than one call sends, a blob's bytes, and patterns past the
+// index's first 32.
+const FILE = "request_ended.txt";
+const FILE_BYTES: i64 = 300000;
+const BLOB:       i64 = 40000;
+const MANY:       i64 = 150;
 
 struct Answer { n: i64 }
+
+let MANY_ROUTES = many_routes();
+
+fn many_routes() -> u8[..8][..MANY] {
+    var all: u8[..8][..MANY] = [];
+    for i in MANY {
+        var p: u8[..8] = "";
+        format(p, "/r", i);
+        all.push(p);
+    }
+    return all;
+}
 
 fn run(u: Jobs.Quick, a) { a.reply_value(Answer { n: 1 }); }
 
@@ -63,6 +89,11 @@ fn handle(cx) {
         if plod::on(cx, "GET", "/left/:what") { cx.state.user = 7; }
         plod::get(cx, "/left/taken") { plod::text(cx, 200, "taken"); };
         plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Socket); };
+        plod::get(cx, "/file") { plod::file(cx, FILE, cx.state.file, Use.File); };
+        plod::get(cx, "/shared") { plod::upgrade(cx, "raw", Use.Shared); };
+        plod::scope(cx, "/many") {
+            for &p in MANY_ROUTES { plod::get(cx, p[..]) { plod::text(cx, 200, "one of many"); }; }
+        };
         plod::get(cx, "/fails") { plod::fail(cx, 409, "conflict"); };
         plod::get(cx, "/cut") {
             plod::begin(cx, 200, "text/plain", -1, Use.None);
@@ -91,10 +122,20 @@ fn resume(u: Use.Socket, cx) {
     plod::ws_read(cx, cx.state.ws) { op, data => http::ws_send(cx.out, op, data); };
 }
 
+fn resume(u: Use.File, cx) { plod::send_file(cx, cx.state.file); }
+
+fn resume(u: Use.Shared, cx) {
+    guard cx.kind == http::BODY else { return; }
+    assert(http::send_shared(cx.out, cx.app.blob, 0, BLOB));
+    plod::end(cx);
+}
+
 fn mail(app: App&, tag: i32, data: const u8[:]) {}
 
 fn ended(app: App&, st: const St&, e: const plod::Ended&) {
-    assert(st.user == 7 && e.ns > 0);
+    assert(st.user == 7);
+    // 0 where the clock is coarser than the route, as macOS's.
+    assert(e.ns >= 0);
     // A route has one number, and a number one route.
     assert((e.route_id == 0) == (e.route.len == 0));
     if e.route_id != 0 {
@@ -110,10 +151,19 @@ fn ended(app: App&, st: const St&, e: const plod::Ended&) {
            if e.streamed { " streamed" } else { "" }, if e.cut { " cut" } else { "" }, " ", e.sent, "\n");
 }
 
+// A worker's blob, which lasts as long as the process.
+fn blob() -> http::Shared {
+    var bytes: u8[>..] = [];
+    bytes.resize(BLOB, 'b');
+    let b, err = http::shared_put(bytes, 1);
+    assert(err == 0);
+    return b;
+}
+
 thread_fn ring_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
     var log: u8[>..] = [];
     var ids: u8[>..] = [];
-    var app = App { lane: to, log: log, ids: ids };
+    var app = App { lane: to, log: log, ids: ids, blob: blob() };
     let e = plod::serve(cfg, app, St { .. }, handle, resume, mail, ended);
     if e.code != 0 { http::report(e); }
 }
@@ -121,7 +171,7 @@ thread_fn ring_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
 thread_fn epoll_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
     var log: u8[>..] = [];
     var ids: u8[>..] = [];
-    var app = App { lane: to, log: log, ids: ids };
+    var app = App { lane: to, log: log, ids: ids, blob: blob() };
     let e = plod::serve_epoll(cfg, app, St { .. }, handle, resume, mail, ended);
     if e.code != 0 { http::report(e); }
 }
@@ -229,18 +279,33 @@ fn lines(port: i32) -> u8[>..] {
         all.append("\n");
     }
 
+    // Sends text, whose client gets all of its answer.
+    fn whole(text: const u8[:]) {
+        let got = fetch(port, text);
+        ended_with(got.len);
+    }
+
+    // Sends text, and leaves.
+    fn left(text: const u8[:]) {
+        var s = dial(port);
+        assert(http::send_all(s, text, 5000).code == 0);
+        sleep_ms(100);
+        http::hangup(s);
+        ended_with(-1);
+    }
+
     // The body comes in pieces, and is gathered.
     var body: u8[>..] = [];
     body.resize(50000, 'x');
-    let long = str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body);
-    for text in [request("GET", "/v1/items/42?q=1"), request("HEAD", "/v1/items/42"), long,
-                 request("GET", "/v1/orgs/3/quick"), request("GET", "/v1/orgs/3/slow"), request("GET", "/fails"),
-                 request("GET", "/v1/none"), request("DELETE", "/v1/items/42"), request("BREW", "/v1/items/42"),
-                 request("GET", "/v2/items/42"), request("GET", "/v2/v1/items/42"), request("GET", "/v2/v1/none"),
-                 request("GET", "/tested"), request("GET", "/left/none"), request("GET", "/left/taken"),
-                 request("GET", "/ticks"), request("GET", "/cut")] {
-        let got = fetch(port, text);
-        ended_with(got.len);
+    whole(request("GET", "/v1/items/42?q=1"));
+    whole(request("HEAD", "/v1/items/42"));
+    whole(str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body));
+    for path in ["/v1/orgs/3/quick", "/v1/orgs/3/slow", "/fails", "/v1/none"] { whole(request("GET", path)); }
+    whole(request("DELETE", "/v1/items/42"));
+    whole(request("BREW", "/v1/items/42"));
+    for path in ["/v2/items/42", "/v2/v1/items/42", "/v2/v1/none", "/tested", "/left/none", "/left/taken", "/ticks",
+                 "/cut", "/file"] {
+        whole(request("GET", path));
     }
 
     // goose-http refuses a chunk past max_body in the route's place, whose
@@ -254,8 +319,8 @@ fn lines(port: i32) -> u8[>..] {
                       "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
     // "hi", masked with zeros.
     assert(http::send_all(ws, str(upgrade, "\x81\x82\x00\x00\x00\x00hi"), 5000).code == 0);
-    var head: u8[4096] = [0; 4096];
-    var bytes: i64 = 0;
+    var head:  u8[4096] = [0; 4096];
+    var bytes: i64      = 0;
     while bytes < 2 || head[bytes - 2] != 'h' || head[bytes - 1] != 'i' {
         let n = http::recv(ws, head[bytes..], 5000);
         assert(n > 0);
@@ -264,15 +329,14 @@ fn lines(port: i32) -> u8[>..] {
     http::hangup(ws);
     ended_with(bytes);
 
+    // An upgraded connection, sent a blob that the loop sends in its place.
+    let blob = fetch(port, "GET /shared HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: raw\r\n\r\ngo");
+    assert(blob.len > BLOB);
+    ended_with(blob.len);
+
     // A client that leaves a stream, and one that leaves its body.
-    let part = str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body[..20000]);
-    for text in [request("GET", "/waits"), part] {
-        var s = dial(port);
-        assert(http::send_all(s, text, 5000).code == 0);
-        sleep_ms(100);
-        http::hangup(s);
-        ended_with(-1);
-    }
+    left(request("GET", "/waits"));
+    left(str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body[..20000]));
 
     for path in ["/v1/items/42", "/v1/orgs/3/slow", "/cut"] {
         var s = dial(port + 1);
@@ -280,10 +344,23 @@ fn lines(port: i32) -> u8[>..] {
         ended_with(-1);
         http::hangup(s);
     }
+
+    // More patterns than the index first has room for, each asked for as it is
+    // added and again once all are.
+    for i in 2 * MANY {
+        fetch(port, request("GET", str("/many/r", i % MANY)));
+        let line = line_after(port, seen);
+        seen += line.len + 1;
+        assert(starts_with(line, str("GET /many/r", i % MANY, " 200 ")));
+    }
+    whole(request("GET", "/v1/items/42"));
     return all;
 }
 
 fn main() {
+    var bytes: u8[>..] = [];
+    bytes.resize(FILE_BYTES, 'f');
+    assert(write_file(FILE, bytes));
     let to = plod::lane_open<Jobs>(http::LaneConfig { slots: 8, .. }, lane);
     let ring = thread_spawn(ring_worker, config(RING_PORT), to);
     let got = lines(RING_PORT);

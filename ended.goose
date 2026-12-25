@@ -208,7 +208,7 @@ fn enter_scope(prefix: const u8[:]) { scope_now = pattern_in(scope_now, prefix);
 // when it's new. It compares text, not addresses, as a program may build a
 // pattern in storage that it uses again.
 fn pattern_in(under: i32, pattern: const u8[:]) -> i32 {
-    if pattern_slots.len == 0 { pattern_slots.resize(64, 0); }
+    if pattern_slots.len == 0 { grow_slots(); }
     let h = ::hash_combine(::hash(under), ::hash(pattern));
     let slot = pattern_slot(h, under, pattern);
     let found = pattern_slots[slot];
@@ -243,9 +243,12 @@ fn pattern_slot(h: u64, under: i32, pattern: const u8[:]) -> i64 {
     return i;
 }
 
+// Twice the slots, 64 at first. It pushes them: a resize might shrink, which
+// Goose refuses while a request's slices are in use (spec §5.1).
 fn grow_slots() {
-    pattern_slots.resize(pattern_slots.len * 2, 0);
-    for i in pattern_slots.len { pattern_slots[i] = 0; }
+    let had = pattern_slots.len;
+    for i in had { pattern_slots[i] = 0; }
+    for i in max(had, 64) { pattern_slots.push(0); }
     let mask = pattern_slots.len - 1;
     for p, k in patterns {
         var i = (p.hash & (mask as u64)) as i64;

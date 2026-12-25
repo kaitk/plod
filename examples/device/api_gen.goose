@@ -472,6 +472,7 @@ fn dispatch(cx) {
 
 // GET /
 fn route_page(cx) {
+    plod::note_operation(cx, "/");
     plod::route(cx) {
         app::page(cx);
     };
@@ -479,6 +480,7 @@ fn route_page(cx) {
 
 // GET /health
 fn route_health(cx) {
+    plod::note_operation(cx, "/health");
     plod::route(cx) {
         app::health(cx);
     };
@@ -486,6 +488,7 @@ fn route_health(cx) {
 
 // GET /v1/status
 fn route_get_status(cx) {
+    plod::note_operation(cx, "/v1/status");
     plod::route(cx) {
         app::get_status(cx);
     };
@@ -493,6 +496,7 @@ fn route_get_status(cx) {
 
 // GET /v1/settings
 fn route_get_settings(cx) {
+    plod::note_operation(cx, "/v1/settings");
     plod::route(cx) {
         app::get_settings(cx);
     };
@@ -500,6 +504,7 @@ fn route_get_settings(cx) {
 
 // PUT /v1/settings
 fn route_put_settings(cx) {
+    plod::note_operation(cx, "/v1/settings");
     plod::route(cx) {
         let s_ = app::security_token(cx);
         let body_ = plod::json_body(cx, 1 * 1024) { r, scratch => api::read_settings(r, scratch) };
@@ -509,6 +514,7 @@ fn route_put_settings(cx) {
 
 // PUT /v1/firmware
 fn route_put_firmware(cx) {
+    plod::note_operation(cx, "/v1/firmware");
     plod::route(cx) {
         let s_ = app::security_token(cx);
         let body_ = plod::json_body(cx, 256 * 1024) { r, scratch => api::read_firmware_upload(r, scratch) };

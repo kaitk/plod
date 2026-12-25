@@ -145,6 +145,7 @@ fn dispatch(cx) {
 
 // GET /get
 fn route_get_alone(cx) {
+    plod::note_operation(cx, "/get");
     plod::route(cx) {
         let s_ = app::security_admin_auth(cx);
         app::get_alone(cx, s_);
@@ -153,6 +154,7 @@ fn route_get_alone(cx) {
 
 // HEAD /head-get
 fn route_head_first(cx) {
+    plod::note_operation(cx, "/head-get");
     plod::route(cx) {
         app::head_first(cx);
     };
@@ -160,6 +162,7 @@ fn route_head_first(cx) {
 
 // GET /head-get
 fn route_get_second(cx) {
+    plod::note_operation(cx, "/head-get");
     plod::route(cx) {
         app::get_second(cx);
     };
@@ -167,6 +170,7 @@ fn route_get_second(cx) {
 
 // GET /get-head/{id}
 fn route_get_first(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/get-head/{id}");
     plod::route(cx) {
         let id = plod::path_int(cx, s2, "id");
         if id < 1 { plod::fail_param(cx, "id: minimum"); }
@@ -178,6 +182,7 @@ fn route_get_first(cx, s2: const u8[:]) {
 
 // HEAD /get-head/{id}
 fn route_head_second(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/get-head/{id}");
     plod::route(cx) {
         let s_ = app::security_admin_auth(cx);
         let id = plod::path_int(cx, s2, "id");
@@ -189,6 +194,7 @@ fn route_head_second(cx, s2: const u8[:]) {
 
 // GET /header/{id}
 fn route_get_header(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/header/{id}");
     plod::route(cx) {
         let id = plod::path_int(cx, s2, "id");
         if id > 9 { plod::fail_param(cx, "id: maximum"); }

@@ -2282,6 +2282,7 @@ fn dispatch(cx) {
 
 // GET /meta
 fn route_r90(cx) {
+    plod::note_operation(cx, "/meta");
     plod::route(cx) {
         app::r90(cx);
     };
@@ -2289,6 +2290,7 @@ fn route_r90(cx) {
 
 // GET /user
 fn route_r186(cx) {
+    plod::note_operation(cx, "/user");
     plod::route(cx) {
         app::r186(cx);
     };
@@ -2296,6 +2298,7 @@ fn route_r186(cx) {
 
 // GET /feeds
 fn route_r17(cx) {
+    plod::note_operation(cx, "/feeds");
     plod::route(cx) {
         app::r17(cx);
     };
@@ -2303,6 +2306,7 @@ fn route_r17(cx) {
 
 // GET /gists
 fn route_r42(cx) {
+    plod::note_operation(cx, "/gists");
     plod::route(cx) {
         app::r42(cx);
     };
@@ -2310,6 +2314,7 @@ fn route_r42(cx) {
 
 // POST /gists
 fn route_r44(cx) {
+    plod::note_operation(cx, "/gists");
     plod::route(cx) {
         app::r44(cx);
     };
@@ -2317,6 +2322,7 @@ fn route_r44(cx) {
 
 // GET /users
 fn route_r187(cx) {
+    plod::note_operation(cx, "/users");
     plod::route(cx) {
         app::r187(cx);
     };
@@ -2324,6 +2330,7 @@ fn route_r187(cx) {
 
 // GET /events
 fn route_r8(cx) {
+    plod::note_operation(cx, "/events");
     plod::route(cx) {
         app::r8(cx);
     };
@@ -2331,6 +2338,7 @@ fn route_r8(cx) {
 
 // GET /issues
 fn route_r60(cx) {
+    plod::note_operation(cx, "/issues");
     plod::route(cx) {
         app::r60(cx);
     };
@@ -2338,6 +2346,7 @@ fn route_r60(cx) {
 
 // GET /emojis
 fn route_r85(cx) {
+    plod::note_operation(cx, "/emojis");
     plod::route(cx) {
         app::r85(cx);
     };
@@ -2345,6 +2354,7 @@ fn route_r85(cx) {
 
 // POST /markdown
 fn route_r88(cx) {
+    plod::note_operation(cx, "/markdown");
     plod::route(cx) {
         app::r88(cx);
     };
@@ -2352,6 +2362,7 @@ fn route_r88(cx) {
 
 // GET /user/orgs
 fn route_r93(cx) {
+    plod::note_operation(cx, "/user/orgs");
     plod::route(cx) {
         app::r93(cx);
     };
@@ -2359,6 +2370,7 @@ fn route_r93(cx) {
 
 // GET /user/keys
 fn route_r200(cx) {
+    plod::note_operation(cx, "/user/keys");
     plod::route(cx) {
         app::r200(cx);
     };
@@ -2366,6 +2378,7 @@ fn route_r200(cx) {
 
 // POST /user/keys
 fn route_r202(cx) {
+    plod::note_operation(cx, "/user/keys");
     plod::route(cx) {
         app::r202(cx);
     };
@@ -2373,6 +2386,7 @@ fn route_r202(cx) {
 
 // GET /rate_limit
 fn route_r91(cx) {
+    plod::note_operation(cx, "/rate_limit");
     plod::route(cx) {
         app::r91(cx);
     };
@@ -2380,6 +2394,7 @@ fn route_r91(cx) {
 
 // GET /user/teams
 fn route_r114(cx) {
+    plod::note_operation(cx, "/user/teams");
     plod::route(cx) {
         app::r114(cx);
     };
@@ -2387,6 +2402,7 @@ fn route_r114(cx) {
 
 // GET /user/repos
 fn route_r124(cx) {
+    plod::note_operation(cx, "/user/repos");
     plod::route(cx) {
         app::r124(cx);
     };
@@ -2394,6 +2410,7 @@ fn route_r124(cx) {
 
 // POST /user/repos
 fn route_r128(cx) {
+    plod::note_operation(cx, "/user/repos");
     plod::route(cx) {
         app::r128(cx);
     };
@@ -2401,6 +2418,7 @@ fn route_r128(cx) {
 
 // GET /user/issues
 fn route_r61(cx) {
+    plod::note_operation(cx, "/user/issues");
     plod::route(cx) {
         app::r61(cx);
     };
@@ -2408,6 +2426,7 @@ fn route_r61(cx) {
 
 // GET /search/code
 fn route_r178(cx) {
+    plod::note_operation(cx, "/search/code");
     plod::route(cx) {
         app::r178(cx);
     };
@@ -2415,6 +2434,7 @@ fn route_r178(cx) {
 
 // GET /user/emails
 fn route_r188(cx) {
+    plod::note_operation(cx, "/user/emails");
     plod::route(cx) {
         app::r188(cx);
     };
@@ -2422,6 +2442,7 @@ fn route_r188(cx) {
 
 // POST /user/emails
 fn route_r189(cx) {
+    plod::note_operation(cx, "/user/emails");
     plod::route(cx) {
         app::r189(cx);
     };
@@ -2429,6 +2450,7 @@ fn route_r189(cx) {
 
 // DELETE /user/emails
 fn route_r190(cx) {
+    plod::note_operation(cx, "/user/emails");
     plod::route(cx) {
         app::r190(cx);
     };
@@ -2436,6 +2458,7 @@ fn route_r190(cx) {
 
 // GET /user/starred
 fn route_r28(cx) {
+    plod::note_operation(cx, "/user/starred");
     plod::route(cx) {
         app::r28(cx);
     };
@@ -2443,6 +2466,7 @@ fn route_r28(cx) {
 
 // POST /markdown/raw
 fn route_r89(cx) {
+    plod::note_operation(cx, "/markdown/raw");
     plod::route(cx) {
         app::r89(cx);
     };
@@ -2450,6 +2474,7 @@ fn route_r89(cx) {
 
 // GET /repositories
 fn route_r127(cx) {
+    plod::note_operation(cx, "/repositories");
     plod::route(cx) {
         app::r127(cx);
     };
@@ -2457,6 +2482,7 @@ fn route_r127(cx) {
 
 // GET /search/users
 fn route_r180(cx) {
+    plod::note_operation(cx, "/search/users");
     plod::route(cx) {
         app::r180(cx);
     };
@@ -2464,6 +2490,7 @@ fn route_r180(cx) {
 
 // GET /notifications
 fn route_r18(cx) {
+    plod::note_operation(cx, "/notifications");
     plod::route(cx) {
         app::r18(cx);
     };
@@ -2471,6 +2498,7 @@ fn route_r18(cx) {
 
 // PUT /notifications
 fn route_r20(cx) {
+    plod::note_operation(cx, "/notifications");
     plod::route(cx) {
         app::r20(cx);
     };
@@ -2478,6 +2506,7 @@ fn route_r20(cx) {
 
 // GET /search/issues
 fn route_r179(cx) {
+    plod::note_operation(cx, "/search/issues");
     plod::route(cx) {
         app::r179(cx);
     };
@@ -2485,6 +2514,7 @@ fn route_r179(cx) {
 
 // GET /authorizations
 fn route_r1(cx) {
+    plod::note_operation(cx, "/authorizations");
     plod::route(cx) {
         app::r1(cx);
     };
@@ -2492,6 +2522,7 @@ fn route_r1(cx) {
 
 // POST /authorizations
 fn route_r3(cx) {
+    plod::note_operation(cx, "/authorizations");
     plod::route(cx) {
         app::r3(cx);
     };
@@ -2499,6 +2530,7 @@ fn route_r3(cx) {
 
 // GET /user/followers
 fn route_r192(cx) {
+    plod::note_operation(cx, "/user/followers");
     plod::route(cx) {
         app::r192(cx);
     };
@@ -2506,6 +2538,7 @@ fn route_r192(cx) {
 
 // GET /user/following
 fn route_r194(cx) {
+    plod::note_operation(cx, "/user/following");
     plod::route(cx) {
         app::r194(cx);
     };
@@ -2513,6 +2546,7 @@ fn route_r194(cx) {
 
 // GET /user/subscriptions
 fn route_r34(cx) {
+    plod::note_operation(cx, "/user/subscriptions");
     plod::route(cx) {
         app::r34(cx);
     };
@@ -2520,6 +2554,7 @@ fn route_r34(cx) {
 
 // GET /gitignore/templates
 fn route_r86(cx) {
+    plod::note_operation(cx, "/gitignore/templates");
     plod::route(cx) {
         app::r86(cx);
     };
@@ -2527,6 +2562,7 @@ fn route_r86(cx) {
 
 // GET /search/repositories
 fn route_r177(cx) {
+    plod::note_operation(cx, "/search/repositories");
     plod::route(cx) {
         app::r177(cx);
     };
@@ -2534,6 +2570,7 @@ fn route_r177(cx) {
 
 // GET /authorizations/{id}
 fn route_r2(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/authorizations/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r2(cx, id);
@@ -2542,6 +2579,7 @@ fn route_r2(cx, s2: const u8[:]) {
 
 // DELETE /authorizations/{id}
 fn route_r4(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/authorizations/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r4(cx, id);
@@ -2550,6 +2588,7 @@ fn route_r4(cx, s2: const u8[:]) {
 
 // DELETE /applications/{client_id}/tokens
 fn route_r6(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/applications/{client_id}/tokens");
     plod::route(cx) {
         let client_id = plod::path_str(cx, s2, "client_id");
         app::r6(cx, client_id);
@@ -2558,6 +2597,7 @@ fn route_r6(cx, s2: const u8[:]) {
 
 // GET /applications/{client_id}/tokens/{access_token}
 fn route_r5(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/applications/{client_id}/tokens/{access_token}");
     plod::route(cx) {
         let client_id = plod::path_str(cx, s2, "client_id");
         let access_token = plod::path_str(cx, s4, "access_token");
@@ -2567,6 +2607,7 @@ fn route_r5(cx, s2: const u8[:], s4: const u8[:]) {
 
 // DELETE /applications/{client_id}/tokens/{access_token}
 fn route_r7(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/applications/{client_id}/tokens/{access_token}");
     plod::route(cx) {
         let client_id = plod::path_str(cx, s2, "client_id");
         let access_token = plod::path_str(cx, s4, "access_token");
@@ -2576,6 +2617,7 @@ fn route_r7(cx, s2: const u8[:], s4: const u8[:]) {
 
 // GET /repos/{owner}/{repo}
 fn route_r130(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2585,6 +2627,7 @@ fn route_r130(cx, s2: const u8[:], s3: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}
 fn route_r137(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2594,6 +2637,7 @@ fn route_r137(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/events
 fn route_r9(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/events");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2603,6 +2647,7 @@ fn route_r9(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/notifications
 fn route_r19(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/notifications");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2612,6 +2657,7 @@ fn route_r19(cx, s2: const u8[:], s3: const u8[:]) {
 
 // PUT /repos/{owner}/{repo}/notifications
 fn route_r21(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/notifications");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2621,6 +2667,7 @@ fn route_r21(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/stargazers
 fn route_r26(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/stargazers");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2630,6 +2677,7 @@ fn route_r26(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/subscribers
 fn route_r32(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/subscribers");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2639,6 +2687,7 @@ fn route_r32(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/subscription
 fn route_r35(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/subscription");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2648,6 +2697,7 @@ fn route_r35(cx, s2: const u8[:], s3: const u8[:]) {
 
 // PUT /repos/{owner}/{repo}/subscription
 fn route_r36(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/subscription");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2657,6 +2707,7 @@ fn route_r36(cx, s2: const u8[:], s3: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/subscription
 fn route_r37(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/subscription");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2666,6 +2717,7 @@ fn route_r37(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/git/blobs
 fn route_r51(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/blobs");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2675,6 +2727,7 @@ fn route_r51(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/git/blobs/{sha}
 fn route_r50(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/blobs/{sha}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2685,6 +2738,7 @@ fn route_r50(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/git/commits
 fn route_r53(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/commits");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2694,6 +2748,7 @@ fn route_r53(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/git/commits/{sha}
 fn route_r52(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/commits/{sha}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2704,6 +2759,7 @@ fn route_r52(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/git/refs
 fn route_r54(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/refs");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2713,6 +2769,7 @@ fn route_r54(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/git/refs
 fn route_r55(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/refs");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2722,6 +2779,7 @@ fn route_r55(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/git/tags
 fn route_r57(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/tags");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2731,6 +2789,7 @@ fn route_r57(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/git/tags/{sha}
 fn route_r56(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/tags/{sha}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2741,6 +2800,7 @@ fn route_r56(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/git/trees
 fn route_r59(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/trees");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2750,6 +2810,7 @@ fn route_r59(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/git/trees/{sha}
 fn route_r58(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/git/trees/{sha}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2760,6 +2821,7 @@ fn route_r58(cx, s2: const u8[:], s3: const u8[:], s6: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/issues
 fn route_r63(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2769,6 +2831,7 @@ fn route_r63(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/issues
 fn route_r65(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2778,6 +2841,7 @@ fn route_r65(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/issues/{number}
 fn route_r64(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2788,6 +2852,7 @@ fn route_r64(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/issues/{number}/comments
 fn route_r68(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/comments");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2798,6 +2863,7 @@ fn route_r68(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/issues/{number}/comments
 fn route_r69(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/comments");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2808,6 +2874,7 @@ fn route_r69(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/issues/{number}/events
 fn route_r70(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/events");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2818,6 +2885,7 @@ fn route_r70(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/issues/{number}/labels
 fn route_r75(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/labels");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2828,6 +2896,7 @@ fn route_r75(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/issues/{number}/labels
 fn route_r76(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/labels");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2838,6 +2907,7 @@ fn route_r76(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // PUT /repos/{owner}/{repo}/issues/{number}/labels
 fn route_r78(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/labels");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2848,6 +2918,7 @@ fn route_r78(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/issues/{number}/labels
 fn route_r79(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/labels");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2858,6 +2929,7 @@ fn route_r79(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/issues/{number}/labels/{name}
 fn route_r77(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:], s7: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/issues/{number}/labels/{name}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2869,6 +2941,7 @@ fn route_r77(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:], s7: const u8
 
 // GET /repos/{owner}/{repo}/assignees
 fn route_r66(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/assignees");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2878,6 +2951,7 @@ fn route_r66(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/assignees/{assignee}
 fn route_r67(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/assignees/{assignee}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2888,6 +2962,7 @@ fn route_r67(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/labels
 fn route_r71(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/labels");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2897,6 +2972,7 @@ fn route_r71(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/labels
 fn route_r73(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/labels");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2906,6 +2982,7 @@ fn route_r73(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/labels/{name}
 fn route_r72(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/labels/{name}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2916,6 +2993,7 @@ fn route_r72(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/labels/{name}
 fn route_r74(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/labels/{name}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2926,6 +3004,7 @@ fn route_r74(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/milestones
 fn route_r81(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/milestones");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2935,6 +3014,7 @@ fn route_r81(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/milestones
 fn route_r83(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/milestones");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2944,6 +3024,7 @@ fn route_r83(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/milestones/{number}
 fn route_r82(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/milestones/{number}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2954,6 +3035,7 @@ fn route_r82(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/milestones/{number}
 fn route_r84(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/milestones/{number}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2964,6 +3046,7 @@ fn route_r84(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/milestones/{number}/labels
 fn route_r80(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/milestones/{number}/labels");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2974,6 +3057,7 @@ fn route_r80(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/pulls
 fn route_r115(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2983,6 +3067,7 @@ fn route_r115(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/pulls
 fn route_r117(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -2992,6 +3077,7 @@ fn route_r117(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/pulls/{number}
 fn route_r116(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls/{number}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3002,6 +3088,7 @@ fn route_r116(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/pulls/{number}/commits
 fn route_r118(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls/{number}/commits");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3012,6 +3099,7 @@ fn route_r118(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/pulls/{number}/files
 fn route_r119(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls/{number}/files");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3022,6 +3110,7 @@ fn route_r119(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/pulls/{number}/merge
 fn route_r120(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls/{number}/merge");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3032,6 +3121,7 @@ fn route_r120(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // PUT /repos/{owner}/{repo}/pulls/{number}/merge
 fn route_r121(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls/{number}/merge");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3042,6 +3132,7 @@ fn route_r121(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/pulls/{number}/comments
 fn route_r122(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls/{number}/comments");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3052,6 +3143,7 @@ fn route_r122(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // PUT /repos/{owner}/{repo}/pulls/{number}/comments
 fn route_r123(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/pulls/{number}/comments");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3062,6 +3154,7 @@ fn route_r123(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/contributors
 fn route_r131(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/contributors");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3071,6 +3164,7 @@ fn route_r131(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/languages
 fn route_r132(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/languages");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3080,6 +3174,7 @@ fn route_r132(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/teams
 fn route_r133(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/teams");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3089,6 +3184,7 @@ fn route_r133(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/tags
 fn route_r134(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/tags");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3098,6 +3194,7 @@ fn route_r134(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/branches
 fn route_r135(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/branches");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3107,6 +3204,7 @@ fn route_r135(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/branches/{branch}
 fn route_r136(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/branches/{branch}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3117,6 +3215,7 @@ fn route_r136(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/collaborators
 fn route_r138(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/collaborators");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3126,6 +3225,7 @@ fn route_r138(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/collaborators/{user}
 fn route_r139(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/collaborators/{user}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3136,6 +3236,7 @@ fn route_r139(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // PUT /repos/{owner}/{repo}/collaborators/{user}
 fn route_r140(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/collaborators/{user}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3146,6 +3247,7 @@ fn route_r140(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/collaborators/{user}
 fn route_r141(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/collaborators/{user}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3156,6 +3258,7 @@ fn route_r141(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/comments
 fn route_r142(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/comments");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3165,6 +3268,7 @@ fn route_r142(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/comments/{id}
 fn route_r145(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/comments/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3175,6 +3279,7 @@ fn route_r145(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/comments/{id}
 fn route_r146(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/comments/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3185,6 +3290,7 @@ fn route_r146(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/commits
 fn route_r147(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/commits");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3194,6 +3300,7 @@ fn route_r147(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/commits/{sha}
 fn route_r148(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/commits/{sha}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3204,6 +3311,7 @@ fn route_r148(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/commits/{sha}/comments
 fn route_r143(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/commits/{sha}/comments");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3214,6 +3322,7 @@ fn route_r143(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/commits/{sha}/comments
 fn route_r144(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/commits/{sha}/comments");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3224,6 +3333,7 @@ fn route_r144(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/readme
 fn route_r149(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/readme");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3233,6 +3343,7 @@ fn route_r149(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/keys
 fn route_r150(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/keys");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3242,6 +3353,7 @@ fn route_r150(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/keys
 fn route_r152(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/keys");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3251,6 +3363,7 @@ fn route_r152(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/keys/{id}
 fn route_r151(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/keys/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3261,6 +3374,7 @@ fn route_r151(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/keys/{id}
 fn route_r153(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/keys/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3271,6 +3385,7 @@ fn route_r153(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/downloads
 fn route_r154(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/downloads");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3280,6 +3395,7 @@ fn route_r154(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/downloads/{id}
 fn route_r155(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/downloads/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3290,6 +3406,7 @@ fn route_r155(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/downloads/{id}
 fn route_r156(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/downloads/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3300,6 +3417,7 @@ fn route_r156(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/forks
 fn route_r157(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/forks");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3309,6 +3427,7 @@ fn route_r157(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/forks
 fn route_r158(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/forks");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3318,6 +3437,7 @@ fn route_r158(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/hooks
 fn route_r159(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/hooks");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3327,6 +3447,7 @@ fn route_r159(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/hooks
 fn route_r161(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/hooks");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3336,6 +3457,7 @@ fn route_r161(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/hooks/{id}
 fn route_r160(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/hooks/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3346,6 +3468,7 @@ fn route_r160(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/hooks/{id}
 fn route_r163(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/hooks/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3356,6 +3479,7 @@ fn route_r163(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/hooks/{id}/tests
 fn route_r162(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/hooks/{id}/tests");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3366,6 +3490,7 @@ fn route_r162(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/merges
 fn route_r164(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/merges");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3375,6 +3500,7 @@ fn route_r164(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/releases
 fn route_r165(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/releases");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3384,6 +3510,7 @@ fn route_r165(cx, s2: const u8[:], s3: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/releases
 fn route_r167(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/releases");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3393,6 +3520,7 @@ fn route_r167(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/releases/{id}
 fn route_r166(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/releases/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3403,6 +3531,7 @@ fn route_r166(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // DELETE /repos/{owner}/{repo}/releases/{id}
 fn route_r168(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/releases/{id}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3413,6 +3542,7 @@ fn route_r168(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/releases/{id}/assets
 fn route_r169(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/releases/{id}/assets");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3423,6 +3553,7 @@ fn route_r169(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/stats/contributors
 fn route_r170(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/stats/contributors");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3432,6 +3563,7 @@ fn route_r170(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/stats/commit_activity
 fn route_r171(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/stats/commit_activity");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3441,6 +3573,7 @@ fn route_r171(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/stats/code_frequency
 fn route_r172(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/stats/code_frequency");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3450,6 +3583,7 @@ fn route_r172(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/stats/participation
 fn route_r173(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/stats/participation");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3459,6 +3593,7 @@ fn route_r173(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/stats/punch_card
 fn route_r174(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/stats/punch_card");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3468,6 +3603,7 @@ fn route_r174(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /repos/{owner}/{repo}/statuses/{ref}
 fn route_r175(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/statuses/{ref}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3478,6 +3614,7 @@ fn route_r175(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // POST /repos/{owner}/{repo}/statuses/{ref}
 fn route_r176(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/repos/{owner}/{repo}/statuses/{ref}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3488,6 +3625,7 @@ fn route_r176(cx, s2: const u8[:], s3: const u8[:], s5: const u8[:]) {
 
 // GET /networks/{owner}/{repo}/events
 fn route_r10(cx, s2: const u8[:], s3: const u8[:]) {
+    plod::note_operation(cx, "/networks/{owner}/{repo}/events");
     plod::route(cx) {
         let owner = plod::path_str(cx, s2, "owner");
         let repo = plod::path_str(cx, s3, "repo");
@@ -3497,6 +3635,7 @@ fn route_r10(cx, s2: const u8[:], s3: const u8[:]) {
 
 // GET /orgs/{org}
 fn route_r94(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r94(cx, org);
@@ -3505,6 +3644,7 @@ fn route_r94(cx, s2: const u8[:]) {
 
 // GET /orgs/{org}/events
 fn route_r11(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/events");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r11(cx, org);
@@ -3513,6 +3653,7 @@ fn route_r11(cx, s2: const u8[:]) {
 
 // GET /orgs/{org}/issues
 fn route_r62(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/issues");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r62(cx, org);
@@ -3521,6 +3662,7 @@ fn route_r62(cx, s2: const u8[:]) {
 
 // GET /orgs/{org}/members
 fn route_r95(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/members");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r95(cx, org);
@@ -3529,6 +3671,7 @@ fn route_r95(cx, s2: const u8[:]) {
 
 // GET /orgs/{org}/members/{user}
 fn route_r96(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/members/{user}");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         let user = plod::path_str(cx, s4, "user");
@@ -3538,6 +3681,7 @@ fn route_r96(cx, s2: const u8[:], s4: const u8[:]) {
 
 // DELETE /orgs/{org}/members/{user}
 fn route_r97(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/members/{user}");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         let user = plod::path_str(cx, s4, "user");
@@ -3547,6 +3691,7 @@ fn route_r97(cx, s2: const u8[:], s4: const u8[:]) {
 
 // GET /orgs/{org}/public_members
 fn route_r98(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/public_members");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r98(cx, org);
@@ -3555,6 +3700,7 @@ fn route_r98(cx, s2: const u8[:]) {
 
 // GET /orgs/{org}/public_members/{user}
 fn route_r99(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/public_members/{user}");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         let user = plod::path_str(cx, s4, "user");
@@ -3564,6 +3710,7 @@ fn route_r99(cx, s2: const u8[:], s4: const u8[:]) {
 
 // PUT /orgs/{org}/public_members/{user}
 fn route_r100(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/public_members/{user}");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         let user = plod::path_str(cx, s4, "user");
@@ -3573,6 +3720,7 @@ fn route_r100(cx, s2: const u8[:], s4: const u8[:]) {
 
 // DELETE /orgs/{org}/public_members/{user}
 fn route_r101(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/public_members/{user}");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         let user = plod::path_str(cx, s4, "user");
@@ -3582,6 +3730,7 @@ fn route_r101(cx, s2: const u8[:], s4: const u8[:]) {
 
 // GET /orgs/{org}/teams
 fn route_r102(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/teams");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r102(cx, org);
@@ -3590,6 +3739,7 @@ fn route_r102(cx, s2: const u8[:]) {
 
 // POST /orgs/{org}/teams
 fn route_r104(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/teams");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r104(cx, org);
@@ -3598,6 +3748,7 @@ fn route_r104(cx, s2: const u8[:]) {
 
 // GET /orgs/{org}/repos
 fn route_r126(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/repos");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r126(cx, org);
@@ -3606,6 +3757,7 @@ fn route_r126(cx, s2: const u8[:]) {
 
 // POST /orgs/{org}/repos
 fn route_r129(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/orgs/{org}/repos");
     plod::route(cx) {
         let org = plod::path_str(cx, s2, "org");
         app::r129(cx, org);
@@ -3614,6 +3766,7 @@ fn route_r129(cx, s2: const u8[:]) {
 
 // GET /users/{user}
 fn route_r185(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r185(cx, user);
@@ -3622,6 +3775,7 @@ fn route_r185(cx, s2: const u8[:]) {
 
 // GET /users/{user}/received_events
 fn route_r12(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/received_events");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r12(cx, user);
@@ -3630,6 +3784,7 @@ fn route_r12(cx, s2: const u8[:]) {
 
 // GET /users/{user}/received_events/public
 fn route_r13(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/received_events/public");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r13(cx, user);
@@ -3638,6 +3793,7 @@ fn route_r13(cx, s2: const u8[:]) {
 
 // GET /users/{user}/events
 fn route_r14(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/events");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r14(cx, user);
@@ -3646,6 +3802,7 @@ fn route_r14(cx, s2: const u8[:]) {
 
 // GET /users/{user}/events/public
 fn route_r15(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/events/public");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r15(cx, user);
@@ -3654,6 +3811,7 @@ fn route_r15(cx, s2: const u8[:]) {
 
 // GET /users/{user}/events/orgs/{org}
 fn route_r16(cx, s2: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/events/orgs/{org}");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         let org = plod::path_str(cx, s5, "org");
@@ -3663,6 +3821,7 @@ fn route_r16(cx, s2: const u8[:], s5: const u8[:]) {
 
 // GET /users/{user}/starred
 fn route_r27(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/starred");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r27(cx, user);
@@ -3671,6 +3830,7 @@ fn route_r27(cx, s2: const u8[:]) {
 
 // GET /users/{user}/subscriptions
 fn route_r33(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/subscriptions");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r33(cx, user);
@@ -3679,6 +3839,7 @@ fn route_r33(cx, s2: const u8[:]) {
 
 // GET /users/{user}/gists
 fn route_r41(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/gists");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r41(cx, user);
@@ -3687,6 +3848,7 @@ fn route_r41(cx, s2: const u8[:]) {
 
 // GET /users/{user}/orgs
 fn route_r92(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/orgs");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r92(cx, user);
@@ -3695,6 +3857,7 @@ fn route_r92(cx, s2: const u8[:]) {
 
 // GET /users/{user}/repos
 fn route_r125(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/repos");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r125(cx, user);
@@ -3703,6 +3866,7 @@ fn route_r125(cx, s2: const u8[:]) {
 
 // GET /users/{user}/followers
 fn route_r191(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/followers");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r191(cx, user);
@@ -3711,6 +3875,7 @@ fn route_r191(cx, s2: const u8[:]) {
 
 // GET /users/{user}/following
 fn route_r193(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/following");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r193(cx, user);
@@ -3719,6 +3884,7 @@ fn route_r193(cx, s2: const u8[:]) {
 
 // GET /users/{user}/following/{target_user}
 fn route_r196(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/following/{target_user}");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         let target_user = plod::path_str(cx, s4, "target_user");
@@ -3728,6 +3894,7 @@ fn route_r196(cx, s2: const u8[:], s4: const u8[:]) {
 
 // GET /users/{user}/keys
 fn route_r199(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/users/{user}/keys");
     plod::route(cx) {
         let user = plod::path_str(cx, s2, "user");
         app::r199(cx, user);
@@ -3736,6 +3903,7 @@ fn route_r199(cx, s2: const u8[:]) {
 
 // GET /notifications/threads/{id}
 fn route_r22(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/notifications/threads/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s3, "id");
         app::r22(cx, id);
@@ -3744,6 +3912,7 @@ fn route_r22(cx, s3: const u8[:]) {
 
 // GET /notifications/threads/{id}/subscription
 fn route_r23(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/notifications/threads/{id}/subscription");
     plod::route(cx) {
         let id = plod::path_str(cx, s3, "id");
         app::r23(cx, id);
@@ -3752,6 +3921,7 @@ fn route_r23(cx, s3: const u8[:]) {
 
 // PUT /notifications/threads/{id}/subscription
 fn route_r24(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/notifications/threads/{id}/subscription");
     plod::route(cx) {
         let id = plod::path_str(cx, s3, "id");
         app::r24(cx, id);
@@ -3760,6 +3930,7 @@ fn route_r24(cx, s3: const u8[:]) {
 
 // DELETE /notifications/threads/{id}/subscription
 fn route_r25(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/notifications/threads/{id}/subscription");
     plod::route(cx) {
         let id = plod::path_str(cx, s3, "id");
         app::r25(cx, id);
@@ -3768,6 +3939,7 @@ fn route_r25(cx, s3: const u8[:]) {
 
 // GET /user/starred/{owner}/{repo}
 fn route_r29(cx, s3: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/user/starred/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s3, "owner");
         let repo = plod::path_str(cx, s4, "repo");
@@ -3777,6 +3949,7 @@ fn route_r29(cx, s3: const u8[:], s4: const u8[:]) {
 
 // PUT /user/starred/{owner}/{repo}
 fn route_r30(cx, s3: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/user/starred/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s3, "owner");
         let repo = plod::path_str(cx, s4, "repo");
@@ -3786,6 +3959,7 @@ fn route_r30(cx, s3: const u8[:], s4: const u8[:]) {
 
 // DELETE /user/starred/{owner}/{repo}
 fn route_r31(cx, s3: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/user/starred/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s3, "owner");
         let repo = plod::path_str(cx, s4, "repo");
@@ -3795,6 +3969,7 @@ fn route_r31(cx, s3: const u8[:], s4: const u8[:]) {
 
 // GET /user/subscriptions/{owner}/{repo}
 fn route_r38(cx, s3: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/user/subscriptions/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s3, "owner");
         let repo = plod::path_str(cx, s4, "repo");
@@ -3804,6 +3979,7 @@ fn route_r38(cx, s3: const u8[:], s4: const u8[:]) {
 
 // PUT /user/subscriptions/{owner}/{repo}
 fn route_r39(cx, s3: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/user/subscriptions/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s3, "owner");
         let repo = plod::path_str(cx, s4, "repo");
@@ -3813,6 +3989,7 @@ fn route_r39(cx, s3: const u8[:], s4: const u8[:]) {
 
 // DELETE /user/subscriptions/{owner}/{repo}
 fn route_r40(cx, s3: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/user/subscriptions/{owner}/{repo}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s3, "owner");
         let repo = plod::path_str(cx, s4, "repo");
@@ -3822,6 +3999,7 @@ fn route_r40(cx, s3: const u8[:], s4: const u8[:]) {
 
 // GET /user/following/{user}
 fn route_r195(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/user/following/{user}");
     plod::route(cx) {
         let user = plod::path_str(cx, s3, "user");
         app::r195(cx, user);
@@ -3830,6 +4008,7 @@ fn route_r195(cx, s3: const u8[:]) {
 
 // PUT /user/following/{user}
 fn route_r197(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/user/following/{user}");
     plod::route(cx) {
         let user = plod::path_str(cx, s3, "user");
         app::r197(cx, user);
@@ -3838,6 +4017,7 @@ fn route_r197(cx, s3: const u8[:]) {
 
 // DELETE /user/following/{user}
 fn route_r198(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/user/following/{user}");
     plod::route(cx) {
         let user = plod::path_str(cx, s3, "user");
         app::r198(cx, user);
@@ -3846,6 +4026,7 @@ fn route_r198(cx, s3: const u8[:]) {
 
 // GET /user/keys/{id}
 fn route_r201(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/user/keys/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s3, "id");
         app::r201(cx, id);
@@ -3854,6 +4035,7 @@ fn route_r201(cx, s3: const u8[:]) {
 
 // DELETE /user/keys/{id}
 fn route_r203(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/user/keys/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s3, "id");
         app::r203(cx, id);
@@ -3862,6 +4044,7 @@ fn route_r203(cx, s3: const u8[:]) {
 
 // GET /gists/{id}
 fn route_r43(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/gists/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r43(cx, id);
@@ -3870,6 +4053,7 @@ fn route_r43(cx, s2: const u8[:]) {
 
 // DELETE /gists/{id}
 fn route_r49(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/gists/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r49(cx, id);
@@ -3878,6 +4062,7 @@ fn route_r49(cx, s2: const u8[:]) {
 
 // PUT /gists/{id}/star
 fn route_r45(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/gists/{id}/star");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r45(cx, id);
@@ -3886,6 +4071,7 @@ fn route_r45(cx, s2: const u8[:]) {
 
 // DELETE /gists/{id}/star
 fn route_r46(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/gists/{id}/star");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r46(cx, id);
@@ -3894,6 +4080,7 @@ fn route_r46(cx, s2: const u8[:]) {
 
 // GET /gists/{id}/star
 fn route_r47(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/gists/{id}/star");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r47(cx, id);
@@ -3902,6 +4089,7 @@ fn route_r47(cx, s2: const u8[:]) {
 
 // POST /gists/{id}/forks
 fn route_r48(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/gists/{id}/forks");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r48(cx, id);
@@ -3910,6 +4098,7 @@ fn route_r48(cx, s2: const u8[:]) {
 
 // GET /gitignore/templates/{name}
 fn route_r87(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/gitignore/templates/{name}");
     plod::route(cx) {
         let name = plod::path_str(cx, s3, "name");
         app::r87(cx, name);
@@ -3918,6 +4107,7 @@ fn route_r87(cx, s3: const u8[:]) {
 
 // GET /teams/{id}
 fn route_r103(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r103(cx, id);
@@ -3926,6 +4116,7 @@ fn route_r103(cx, s2: const u8[:]) {
 
 // DELETE /teams/{id}
 fn route_r105(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r105(cx, id);
@@ -3934,6 +4125,7 @@ fn route_r105(cx, s2: const u8[:]) {
 
 // GET /teams/{id}/members
 fn route_r106(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/members");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r106(cx, id);
@@ -3942,6 +4134,7 @@ fn route_r106(cx, s2: const u8[:]) {
 
 // GET /teams/{id}/members/{user}
 fn route_r107(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/members/{user}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         let user = plod::path_str(cx, s4, "user");
@@ -3951,6 +4144,7 @@ fn route_r107(cx, s2: const u8[:], s4: const u8[:]) {
 
 // PUT /teams/{id}/members/{user}
 fn route_r108(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/members/{user}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         let user = plod::path_str(cx, s4, "user");
@@ -3960,6 +4154,7 @@ fn route_r108(cx, s2: const u8[:], s4: const u8[:]) {
 
 // DELETE /teams/{id}/members/{user}
 fn route_r109(cx, s2: const u8[:], s4: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/members/{user}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         let user = plod::path_str(cx, s4, "user");
@@ -3969,6 +4164,7 @@ fn route_r109(cx, s2: const u8[:], s4: const u8[:]) {
 
 // GET /teams/{id}/repos
 fn route_r110(cx, s2: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/repos");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         app::r110(cx, id);
@@ -3977,6 +4173,7 @@ fn route_r110(cx, s2: const u8[:]) {
 
 // GET /teams/{id}/repos/{owner}/{repo}
 fn route_r111(cx, s2: const u8[:], s4: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/repos/{owner}/{repo}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         let owner = plod::path_str(cx, s4, "owner");
@@ -3987,6 +4184,7 @@ fn route_r111(cx, s2: const u8[:], s4: const u8[:], s5: const u8[:]) {
 
 // PUT /teams/{id}/repos/{owner}/{repo}
 fn route_r112(cx, s2: const u8[:], s4: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/repos/{owner}/{repo}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         let owner = plod::path_str(cx, s4, "owner");
@@ -3997,6 +4195,7 @@ fn route_r112(cx, s2: const u8[:], s4: const u8[:], s5: const u8[:]) {
 
 // DELETE /teams/{id}/repos/{owner}/{repo}
 fn route_r113(cx, s2: const u8[:], s4: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/teams/{id}/repos/{owner}/{repo}");
     plod::route(cx) {
         let id = plod::path_str(cx, s2, "id");
         let owner = plod::path_str(cx, s4, "owner");
@@ -4007,6 +4206,7 @@ fn route_r113(cx, s2: const u8[:], s4: const u8[:], s5: const u8[:]) {
 
 // GET /legacy/issues/search/{owner}/{repository}/{state_}/{keyword}
 fn route_r181(cx, s4: const u8[:], s5: const u8[:], s6: const u8[:], s7: const u8[:]) {
+    plod::note_operation(cx, "/legacy/issues/search/{owner}/{repository}/{state_}/{keyword}");
     plod::route(cx) {
         let owner = plod::path_str(cx, s4, "owner");
         let repository = plod::path_str(cx, s5, "repository");
@@ -4018,6 +4218,7 @@ fn route_r181(cx, s4: const u8[:], s5: const u8[:], s6: const u8[:], s7: const u
 
 // GET /legacy/repos/search/{keyword}
 fn route_r182(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/legacy/repos/search/{keyword}");
     plod::route(cx) {
         let keyword = plod::path_str(cx, s4, "keyword");
         app::r182(cx, keyword);
@@ -4026,6 +4227,7 @@ fn route_r182(cx, s4: const u8[:]) {
 
 // GET /legacy/user/search/{keyword}
 fn route_r183(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/legacy/user/search/{keyword}");
     plod::route(cx) {
         let keyword = plod::path_str(cx, s4, "keyword");
         app::r183(cx, keyword);
@@ -4034,6 +4236,7 @@ fn route_r183(cx, s4: const u8[:]) {
 
 // GET /legacy/user/email/{email}
 fn route_r184(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/legacy/user/email/{email}");
     plod::route(cx) {
         let email = plod::path_str(cx, s4, "email");
         app::r184(cx, email);

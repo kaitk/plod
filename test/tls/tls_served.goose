@@ -1,14 +1,16 @@
 // plod::serve and plod::serve_epoll with a TlsServer, the second in its form
-// with resume and mail, each on a Unix socket in
-// TMPDIR whose listener serves TLS, with a certificate goose-tls makes here: a
-// route's answer, an error, and a WebSocket's echo over wss, each read by a
-// client of goose-tls's that trusts the certificate.
+// with resume and mail, and plod::serve again in its form with ended, each on a
+// Unix socket in TMPDIR whose listener serves TLS, with a certificate goose-tls
+// makes here: a route's answer, an error, and a WebSocket's echo over wss, each
+// read by a client of goose-tls's that trusts the certificate, and what ended
+// got of them.
 import std;
 import os;
 import http from "github.com/kaitk/goose-http@v0.8.28";
 import tls from "github.com/kaitk/goose-tls@v0.0.11";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "../../";
+import expect from "../";
 import plod.tls;
 import plod.h3;
 import plod.websocket;
@@ -70,6 +72,32 @@ fn mail_forms(cfg: http::Config, ctx: tls::Context) {
     plod::serve_epoll(cfg, app, St { .. }, server, h3, route, resume, mail);
     http::release(h3);
     http::release(server);
+}
+
+// The form with ended, whose lines /ended answers with.
+struct Log { lines: u8[>..]& }
+
+thread_fn ended_worker(cfg: http::Config, ctx: tls::Context) {
+    var server = http::tls_server(ctx);
+    var lines: u8[>..] = [];
+    var app = Log { lines: lines };
+    let e = plod::serve(cfg, app, St { .. }, server, logged, resume, no_mail, ended);
+    http::release(server);
+    if e.code != 0 { http::report(e); }
+}
+
+fn logged(cx) {
+    plod::routes(cx) { cx =>
+        plod::get(cx, "/hello") { plod::text(cx, 200, "hello over TLS"); };
+        plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Echo); };
+        plod::get(cx, "/ended") { plod::text(cx, 200, cx.app.lines); };
+    };
+}
+
+fn no_mail(app: Log&, tag: i32, data: const u8[:]) {}
+
+fn ended(app: Log&, st: const St&, e: const plod::Ended&) {
+    format(app.lines, e.method, " ", e.route, " ", e.status, if e.streamed { " streamed" } else { "" }, "\n");
 }
 
 fn unix_address(name: const u8[:]) -> u8[>..] {
@@ -188,14 +216,19 @@ fn main() {
     assert(trusted);
     let ring = unix_address("rest-tls-ring.sock");
     let epoll = unix_address("rest-tls-epoll.sock");
+    let ended_at = unix_address("rest-tls-ended.sock");
     let w = [
         thread_spawn(ring_worker, http::Config { address: ring, workers: 1, tls: true, .. }, ctx),
         thread_spawn(epoll_worker, http::Config { address: epoll, workers: 1, tls: true, .. }, ctx),
+        thread_spawn(ended_worker, http::Config { address: ended_at, workers: 1, tls: true, .. }, ctx),
     ];
     print("== serve");
     requests(ring, client);
     print("== serve_epoll");
     requests(epoll, client);
+    print("== serve with ended");
+    requests(ended_at, client);
+    print(expect::body_of(talk(ended_at, client, "GET /ended HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")));
     http::stop();
     for t in w { thread_wait(t); }
     // Called where it never runs, so that its forms are built.

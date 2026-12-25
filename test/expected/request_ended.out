@@ -15,10 +15,13 @@ GET - 404
 GET /left/taken 200
 GET /ticks 200 streamed
 GET /cut 200 cut
+GET /file 200 streamed
 POST /v1/items 413
 GET /ws 101 streamed
+GET /shared 101 streamed
 GET /waits 200 streamed cut
 POST /v1/items 0 cut
 GET /v1/items/:id 200
 GET /v1/orgs/:org/slow 504
 GET /cut 200 cut
+GET /v1/items/:id 200

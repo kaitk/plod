@@ -867,6 +867,7 @@ fn dispatch(cx) {
 
 // GET /health
 fn route_health(cx) {
+    plod::note_operation(cx, "/health");
     plod::route(cx) {
         app::health(cx);
     };
@@ -874,6 +875,7 @@ fn route_health(cx) {
 
 // GET /v1/orgs
 fn route_list_orgs(cx) {
+    plod::note_operation(cx, "/v1/orgs");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::list_orgs(cx, s_);
@@ -882,6 +884,7 @@ fn route_list_orgs(cx) {
 
 // POST /v1/orgs
 fn route_create_org(cx) {
+    plod::note_operation(cx, "/v1/orgs");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::create_org(cx, s_);
@@ -890,6 +893,7 @@ fn route_create_org(cx) {
 
 // GET /v1/tasks
 fn route_list_tasks(cx) {
+    plod::note_operation(cx, "/v1/tasks");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::list_tasks(cx, s_);
@@ -898,6 +902,7 @@ fn route_list_tasks(cx) {
 
 // POST /v1/tasks
 fn route_create_task(cx) {
+    plod::note_operation(cx, "/v1/tasks");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::create_task(cx, s_);
@@ -906,6 +911,7 @@ fn route_create_task(cx) {
 
 // GET /v1/files
 fn route_list_files(cx) {
+    plod::note_operation(cx, "/v1/files");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::list_files(cx, s_);
@@ -914,6 +920,7 @@ fn route_list_files(cx) {
 
 // POST /v1/files
 fn route_upload_file(cx) {
+    plod::note_operation(cx, "/v1/files");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::upload_file(cx, s_);
@@ -922,6 +929,7 @@ fn route_upload_file(cx) {
 
 // GET /v1/users/me
 fn route_get_me(cx) {
+    plod::note_operation(cx, "/v1/users/me");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::get_me(cx, s_);
@@ -930,6 +938,7 @@ fn route_get_me(cx) {
 
 // PATCH /v1/users/me
 fn route_update_me(cx) {
+    plod::note_operation(cx, "/v1/users/me");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::update_me(cx, s_);
@@ -938,6 +947,7 @@ fn route_update_me(cx) {
 
 // GET /v1/projects
 fn route_list_projects(cx) {
+    plod::note_operation(cx, "/v1/projects");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let q_ = plod::take<ListProjectsParams>(cx);
@@ -947,6 +957,7 @@ fn route_list_projects(cx) {
 
 // POST /v1/projects
 fn route_create_project(cx) {
+    plod::note_operation(cx, "/v1/projects");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let body_ = plod::json_body(cx, 4 * 1024 * 1024) { r, scratch => api::read_project_create(r, scratch) };
@@ -956,6 +967,7 @@ fn route_create_project(cx) {
 
 // GET /v1/webhooks
 fn route_list_webhooks(cx) {
+    plod::note_operation(cx, "/v1/webhooks");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::list_webhooks(cx, s_);
@@ -964,6 +976,7 @@ fn route_list_webhooks(cx) {
 
 // POST /v1/webhooks
 fn route_create_webhook(cx) {
+    plod::note_operation(cx, "/v1/webhooks");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::create_webhook(cx, s_);
@@ -972,6 +985,7 @@ fn route_create_webhook(cx) {
 
 // POST /v1/auth/login
 fn route_login(cx) {
+    plod::note_operation(cx, "/v1/auth/login");
     plod::route(cx) {
         app::login(cx);
     };
@@ -979,6 +993,7 @@ fn route_login(cx) {
 
 // POST /v1/auth/logout
 fn route_logout(cx) {
+    plod::note_operation(cx, "/v1/auth/logout");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::logout(cx, s_);
@@ -987,6 +1002,7 @@ fn route_logout(cx) {
 
 // POST /v1/auth/refresh
 fn route_refresh(cx) {
+    plod::note_operation(cx, "/v1/auth/refresh");
     plod::route(cx) {
         app::refresh(cx);
     };
@@ -994,6 +1010,7 @@ fn route_refresh(cx) {
 
 // GET /v1/auth/session
 fn route_get_session(cx) {
+    plod::note_operation(cx, "/v1/auth/session");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::get_session(cx, s_);
@@ -1002,6 +1019,7 @@ fn route_get_session(cx) {
 
 // GET /v1/reports/time
 fn route_time_report(cx) {
+    plod::note_operation(cx, "/v1/reports/time");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::time_report(cx, s_);
@@ -1010,6 +1028,7 @@ fn route_time_report(cx) {
 
 // GET /v1/reports/budget
 fn route_budget_report(cx) {
+    plod::note_operation(cx, "/v1/reports/budget");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::budget_report(cx, s_);
@@ -1018,6 +1037,7 @@ fn route_budget_report(cx) {
 
 // GET /v1/reports/exports
 fn route_list_exports(cx) {
+    plod::note_operation(cx, "/v1/reports/exports");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let q_ = plod::take<ListExportsParams>(cx);
@@ -1027,6 +1047,7 @@ fn route_list_exports(cx) {
 
 // POST /v1/reports/exports
 fn route_create_export(cx) {
+    plod::note_operation(cx, "/v1/reports/exports");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let q_ = plod::take<CreateExportParams>(cx);
@@ -1036,6 +1057,7 @@ fn route_create_export(cx) {
 
 // GET /v1/users/me/settings
 fn route_get_settings(cx) {
+    plod::note_operation(cx, "/v1/users/me/settings");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::get_settings(cx, s_);
@@ -1044,6 +1066,7 @@ fn route_get_settings(cx) {
 
 // PUT /v1/users/me/settings
 fn route_put_settings(cx) {
+    plod::note_operation(cx, "/v1/users/me/settings");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         app::put_settings(cx, s_);
@@ -1052,6 +1075,7 @@ fn route_put_settings(cx) {
 
 // GET /v1/users/{id}
 fn route_get_user(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/users/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1062,6 +1086,7 @@ fn route_get_user(cx, s3: const u8[:]) {
 
 // GET /v1/users/{id}/avatar
 fn route_get_avatar(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/users/{id}/avatar");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1072,6 +1097,7 @@ fn route_get_avatar(cx, s3: const u8[:]) {
 
 // PUT /v1/users/{id}/avatar
 fn route_put_avatar(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/users/{id}/avatar");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1082,6 +1108,7 @@ fn route_put_avatar(cx, s3: const u8[:]) {
 
 // GET /v1/orgs/{org}
 fn route_get_org(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/orgs/{org}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let org = plod::path_str(cx, s3, "org");
@@ -1091,6 +1118,7 @@ fn route_get_org(cx, s3: const u8[:]) {
 
 // PATCH /v1/orgs/{org}
 fn route_update_org(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/orgs/{org}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let org = plod::path_str(cx, s3, "org");
@@ -1100,6 +1128,7 @@ fn route_update_org(cx, s3: const u8[:]) {
 
 // DELETE /v1/orgs/{org}
 fn route_delete_org(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/orgs/{org}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let org = plod::path_str(cx, s3, "org");
@@ -1109,6 +1138,7 @@ fn route_delete_org(cx, s3: const u8[:]) {
 
 // GET /v1/orgs/{org}/members
 fn route_list_org_members(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/orgs/{org}/members");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let org = plod::path_str(cx, s3, "org");
@@ -1118,6 +1148,7 @@ fn route_list_org_members(cx, s3: const u8[:]) {
 
 // POST /v1/orgs/{org}/members
 fn route_add_org_member(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/orgs/{org}/members");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let org = plod::path_str(cx, s3, "org");
@@ -1127,6 +1158,7 @@ fn route_add_org_member(cx, s3: const u8[:]) {
 
 // DELETE /v1/orgs/{org}/members/{user}
 fn route_remove_org_member(cx, s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/v1/orgs/{org}/members/{user}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let org = plod::path_str(cx, s3, "org");
@@ -1137,6 +1169,7 @@ fn route_remove_org_member(cx, s3: const u8[:], s5: const u8[:]) {
 
 // GET /v1/projects/{id}
 fn route_get_project(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1147,6 +1180,7 @@ fn route_get_project(cx, s3: const u8[:]) {
 
 // PATCH /v1/projects/{id}
 fn route_update_project(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1157,6 +1191,7 @@ fn route_update_project(cx, s3: const u8[:]) {
 
 // DELETE /v1/projects/{id}
 fn route_delete_project(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1167,6 +1202,7 @@ fn route_delete_project(cx, s3: const u8[:]) {
 
 // POST /v1/projects/{id}/archive
 fn route_archive_project(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}/archive");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1177,6 +1213,7 @@ fn route_archive_project(cx, s3: const u8[:]) {
 
 // POST /v1/projects/{id}/restore
 fn route_restore_project(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}/restore");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1187,6 +1224,7 @@ fn route_restore_project(cx, s3: const u8[:]) {
 
 // GET /v1/projects/{id}/members
 fn route_list_project_members(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}/members");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1197,6 +1235,7 @@ fn route_list_project_members(cx, s3: const u8[:]) {
 
 // POST /v1/projects/{id}/members
 fn route_add_project_member(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}/members");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1207,6 +1246,7 @@ fn route_add_project_member(cx, s3: const u8[:]) {
 
 // DELETE /v1/projects/{id}/members/{user}
 fn route_remove_project_member(cx, s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/v1/projects/{id}/members/{user}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1218,6 +1258,7 @@ fn route_remove_project_member(cx, s3: const u8[:], s5: const u8[:]) {
 
 // GET /v1/tasks/{id}
 fn route_get_task(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/tasks/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1228,6 +1269,7 @@ fn route_get_task(cx, s3: const u8[:]) {
 
 // PATCH /v1/tasks/{id}
 fn route_update_task(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/tasks/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1238,6 +1280,7 @@ fn route_update_task(cx, s3: const u8[:]) {
 
 // DELETE /v1/tasks/{id}
 fn route_delete_task(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/tasks/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1248,6 +1291,7 @@ fn route_delete_task(cx, s3: const u8[:]) {
 
 // POST /v1/tasks/{id}/assign
 fn route_assign_task(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/tasks/{id}/assign");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1258,6 +1302,7 @@ fn route_assign_task(cx, s3: const u8[:]) {
 
 // GET /v1/tasks/{id}/comments
 fn route_list_comments(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/tasks/{id}/comments");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1268,6 +1313,7 @@ fn route_list_comments(cx, s3: const u8[:]) {
 
 // POST /v1/tasks/{id}/comments
 fn route_add_comment(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/tasks/{id}/comments");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1278,6 +1324,7 @@ fn route_add_comment(cx, s3: const u8[:]) {
 
 // PATCH /v1/tasks/{id}/comments/{comment}
 fn route_update_comment(cx, s3: const u8[:], s5: const u8[:]) {
+    plod::note_operation(cx, "/v1/tasks/{id}/comments/{comment}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1289,6 +1336,7 @@ fn route_update_comment(cx, s3: const u8[:], s5: const u8[:]) {
 
 // GET /v1/files/{id}
 fn route_get_file(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/files/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1299,6 +1347,7 @@ fn route_get_file(cx, s3: const u8[:]) {
 
 // DELETE /v1/files/{id}
 fn route_delete_file(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/files/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1309,6 +1358,7 @@ fn route_delete_file(cx, s3: const u8[:]) {
 
 // GET /v1/files/{id}/content
 fn route_get_file_content(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/files/{id}/content");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1319,6 +1369,7 @@ fn route_get_file_content(cx, s3: const u8[:]) {
 
 // PUT /v1/files/{id}/content
 fn route_put_file_content(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/files/{id}/content");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1329,6 +1380,7 @@ fn route_put_file_content(cx, s3: const u8[:]) {
 
 // GET /v1/webhooks/{id}
 fn route_get_webhook(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/webhooks/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1339,6 +1391,7 @@ fn route_get_webhook(cx, s3: const u8[:]) {
 
 // PATCH /v1/webhooks/{id}
 fn route_update_webhook(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/webhooks/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1349,6 +1402,7 @@ fn route_update_webhook(cx, s3: const u8[:]) {
 
 // DELETE /v1/webhooks/{id}
 fn route_delete_webhook(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/webhooks/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1359,6 +1413,7 @@ fn route_delete_webhook(cx, s3: const u8[:]) {
 
 // GET /v1/webhooks/{id}/deliveries
 fn route_list_deliveries(cx, s3: const u8[:]) {
+    plod::note_operation(cx, "/v1/webhooks/{id}/deliveries");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s3, "id");
@@ -1369,6 +1424,7 @@ fn route_list_deliveries(cx, s3: const u8[:]) {
 
 // GET /v1/reports/time/{user}
 fn route_user_time_report(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/v1/reports/time/{user}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let user = plod::path_int(cx, s4, "user");
@@ -1379,6 +1435,7 @@ fn route_user_time_report(cx, s4: const u8[:]) {
 
 // GET /v1/reports/exports/{id}
 fn route_get_export(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/v1/reports/exports/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s4, "id");
@@ -1389,6 +1446,7 @@ fn route_get_export(cx, s4: const u8[:]) {
 
 // DELETE /v1/reports/exports/{id}
 fn route_delete_export(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/v1/reports/exports/{id}");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s4, "id");
@@ -1399,6 +1457,7 @@ fn route_delete_export(cx, s4: const u8[:]) {
 
 // POST /v1/reports/exports/{id}/cancel
 fn route_cancel_export(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/v1/reports/exports/{id}/cancel");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s4, "id");
@@ -1409,6 +1468,7 @@ fn route_cancel_export(cx, s4: const u8[:]) {
 
 // GET /v1/reports/exports/{id}/download
 fn route_download_export(cx, s4: const u8[:]) {
+    plod::note_operation(cx, "/v1/reports/exports/{id}/download");
     plod::route(cx) {
         let s_ = app::security_session(cx);
         let id = plod::path_int(cx, s4, "id");
