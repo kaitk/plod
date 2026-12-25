@@ -2,7 +2,7 @@
 // reads what plod::serve_one returns, in a program with a request, a
 // response, and a header of its own.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.27";
+import http from "github.com/kaitk/goose-http@v0.8.28";
 import plod from "../../";
 import plod.response;
 import expect from "../";

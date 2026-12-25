@@ -40,7 +40,7 @@ it imports ([Layout by domain](layout.md#27-the-programs-types-are-in-appgoose))
 
 ```rust
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.27";
+import http from "github.com/kaitk/goose-http@v0.8.28";
 import plod from "../../../../../";
 import plod.response;
 import app from "../../";

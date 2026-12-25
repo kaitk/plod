@@ -3,7 +3,7 @@
 // asks a lane keeps the variant it resumes with in the state's use, so the
 // program doesn't compile.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.27";
+import http from "github.com/kaitk/goose-http@v0.8.28";
 import plod from "../../../../../";
 import app from "../../";
 

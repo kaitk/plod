@@ -4,7 +4,7 @@
 // dates and their leeway, the issuer, and the audience.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.27";
+import http from "github.com/kaitk/goose-http@v0.8.28";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "../../";
 import plod.jwt;

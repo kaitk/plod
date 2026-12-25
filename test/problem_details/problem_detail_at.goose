@@ -1,6 +1,6 @@
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.27";
+import http from "github.com/kaitk/goose-http@v0.8.28";
 import plod from "../../";
 import expect from "../";
 import expect.gen.api_gen;

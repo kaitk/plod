@@ -2,7 +2,7 @@
 // plod::serve_one: decoded, the first of a repeated field, each failure's
 // answer, the media type, and a body past the read buffer, gathered.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.27";
+import http from "github.com/kaitk/goose-http@v0.8.28";
 import plod from "../../";
 import expect from "../";
 import common;
