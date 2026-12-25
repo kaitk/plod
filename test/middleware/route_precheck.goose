@@ -26,11 +26,6 @@ let ALPHABET = "/:*%a61";
 // The pairs that a full match took, by its kind.
 struct Taken { routes: i64 = 0, scopes: i64 = 0, params: i64 = 0 }
 
-fn router_for(path: const u8[:]) -> http::Router {
-    var req = http::Request { method: "GET", target: path, .. };
-    return http::router(req);
-}
-
 // Whether plod::scope_param may be given pattern: it stops the program at a
 // pattern without a parameter, or with an empty name.
 fn has_param_scope(pattern: const u8[:]) -> bool {
@@ -40,18 +35,19 @@ fn has_param_scope(pattern: const u8[:]) -> bool {
 
 fn check(path: const u8[:], pattern: const u8[:], taken: Taken&) {
     let may = plod::may_match(path, pattern);
-    var r = router_for(path);
+    var req = http::Request { method: "GET", target: path, .. };
+    var r = http::router(req);
     if http::on(r, "GET", pattern) {
         taken.routes++;
         if !may || !plod::may_end(path, pattern) { print("refused ", path, " for ", pattern); }
     }
-    var s = router_for(path);
+    var s = http::router(req);
     if plod::narrowed(s, pattern) {
         taken.scopes++;
         if !may { print("refused ", path, " for the scope ", pattern); }
     }
     if has_param_scope(pattern) {
-        var p = router_for(path);
+        var p = http::router(req);
         let seg, found = plod::narrowed_param(p, pattern);
         if found {
             taken.params++;
