@@ -3,6 +3,18 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.6.7 (2026-12-25)
+
+goose-http `v0.8.27`, from `v0.8.26`. No program changes its code but its pins. Built with
+Goose `v2026.6`, and goose-compress `v0.1.8`, goose-hash `v0.0.10`, and goose-tls `v0.0.11`,
+as before.
+
+Changed, by goose-http
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.8.27/CHANGELOG.md)):
+
+- At `Config.max_conns`, a new client takes the place of the connection that has been idle
+  longest, where it waited for one to close. With none idle, it waits as before.
+
 ## v0.6.6 (2026-12-24)
 
 gRPC messages compressed with gzip, and goose-http `v0.8.26`, from `v0.8.24`, with the
