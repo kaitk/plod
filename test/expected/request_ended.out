@@ -36,6 +36,3 @@ GET /shared 101 streamed
 GET /waits 200 streamed cut
 POST /v1/items in /v1 0 cut
 GET /v1/items/:id in /v1 200
-GET /v1/orgs/:org/slow in /v1/orgs/:org 504
-GET /cut 200 cut
-GET /v1/items/:id in /v1 200

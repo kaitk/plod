@@ -54,6 +54,8 @@ Traps met while writing the generator and its tests (2026-10-13):
   on `unix:` fails there with "Address family not supported by protocol", though it
   passes on Linux and macOS, as `runtime/worker_mail` and `runtime/reply_after_reply`
   did from 2026-12-20 to 2026-12-25. Listen on a loopback port of the test's own.
+- `plod::serve` takes one listener there. With another in `Config.listeners` it fails with
+  "listeners: Function not implemented", as `runtime/request_ended` did on 2026-12-25.
 
 ## Git Bash on Windows
 

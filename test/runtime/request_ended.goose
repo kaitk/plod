@@ -4,9 +4,9 @@
 // client left, over HTTP/1.1 and over h2. Each line is the method, the
 // route's pattern, its scope's, the status, and whether the answer was streamed or cut; its
 // bytes are checked against those the client got, and its route's number
-// against the pattern's. Windows lacks serve_epoll, so its
-// lines are asserted to be serve's rather than printed, and the golden file
-// is the same everywhere.
+// against the pattern's. Windows lacks serve_epoll and a second listener, so
+// serve_epoll's lines are asserted to be serve's and h2's to be HTTP/1.1's
+// rather than printed, and the golden file is the same everywhere.
 import std;
 import os;
 import http from "github.com/kaitk/goose-http@v0.8.28";
@@ -218,14 +218,20 @@ thread_fn epoll_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
     if e.code != 0 { http::report(e); }
 }
 
-// Each port's h2c listener is on the next.
+// Each port's h2c listener is on the next, except on Windows, where a ring
+// takes one listener.
 const RING_PORT:  i32 = 18075;
 const EPOLL_PORT: i32 = 18077;
+
+fn on_windows() -> bool {
+    var os: u8[>..] = [];
+    return env("OS", os) && os == "Windows_NT";
+}
 
 fn config(port: i32) -> http::Config {
     var cfg = http::Config { address: "127.0.0.1", port: port, workers: 1, mail_slots: 8, max_waiting: 8,
                              max_body: 100000, .. };
-    cfg.listeners.push(http::Listener { port: port + 1, h2c: true });
+    if !on_windows() { cfg.listeners.push(http::Listener { port: port + 1, h2c: true }); }
     return cfg;
 }
 
@@ -390,11 +396,19 @@ fn lines(port: i32) -> u8[>..] {
     left(request("GET", "/waits"));
     left(str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body[..20000]));
 
-    for path in ["/v1/items/42", "/v1/orgs/3/slow", "/cut"] {
-        var s = dial(port + 1);
-        assert(http::send_all(s, h2_get(path), 5000).code == 0);
-        ended_with(-1);
-        http::hangup(s);
+    // Over h2, what the same requests gave above.
+    if !on_windows() {
+        let paths = ["/v1/items/42", "/v1/orgs/3/slow", "/cut"];
+        let wants = ["GET /v1/items/:id in /v1 200", "GET /v1/orgs/:org/slow in /v1/orgs/:org 504", "GET /cut 200 cut"];
+        for i in paths.len {
+            var s = dial(port + 1);
+            assert(http::send_all(s, h2_get(paths[i]), 5000).code == 0);
+            let line = line_after(port, seen);
+            seen += line.len + 1;
+            let what, sent = split_sent(line);
+            assert(what == wants[i]);
+            http::hangup(s);
+        }
     }
 
     // More patterns than the index first has room for, each asked for as it is
@@ -417,8 +431,7 @@ fn main() {
     let ring = thread_spawn(ring_worker, config(RING_PORT), to);
     let got = lines(RING_PORT);
     print(got);
-    var os: u8[>..] = [];
-    if env("OS", os) && os == "Windows_NT" {
+    if on_windows() {
         http::stop();
     } else {
         let epoll = thread_spawn(epoll_worker, config(EPOLL_PORT), to);
