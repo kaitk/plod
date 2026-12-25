@@ -330,18 +330,68 @@ fn on<S, A>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[
 // bytes after their first '/' differ: a router tries every route before the
 // one that matches, and most differ there, so that a route costs a compare
 // inline rather than a call. An escape, a parameter, and a path or pattern
-// of one byte are left to the full match.
+// of one byte are left to the full match. A parameter's value may begin with
+// ':' or '*' too, so the pattern's first byte is checked for one before it's
+// compared with the path's.
 inline fn may_match(path: const u8[:], pattern: const u8[:]) -> bool {
-    return pattern.len < 2 || path.len < 2 || path[1] == pattern[1] || path[1] == '%' ||
-        pattern[1] == ':' || pattern[1] == '*';
+    guard pattern.len >= 2 && path.len >= 2 else { return true; }
+    guard pattern[1] != ':' && pattern[1] != '*' else { return true; }
+    guard path[1] == pattern[1] else { return path[1] == '%'; }
+    return pattern.len < 10 || path.len < 10 || same_word(path, pattern, 2);
+}
+
+// False when a route of pattern can't take path because path goes on after
+// it: "/users" and a scope's "" for "/users/42/settings". It takes a path
+// that may_match takes, and leaves a pattern of 10 bytes or more, one with a
+// parameter, and an escape to the full match.
+inline fn may_end(path: const u8[:], pattern: const u8[:]) -> bool {
+    if pattern.len < 2 { return path.len == pattern.len; }
+    return pattern.len >= 10 || path.len < 10 || has_param(pattern) || bytes_of(word_at(path, 1), '%') != 0;
+}
+
+// Whether pattern, of 2 to 9 bytes, has a ':' or a '*' in it. Without a loop,
+// which C compilers don't fold over a literal.
+inline fn has_param(pattern: const u8[:]) -> bool {
+    return param_at(pattern, 1) || param_at(pattern, 2) || param_at(pattern, 3) || param_at(pattern, 4) ||
+        param_at(pattern, 5) || param_at(pattern, 6) || param_at(pattern, 7) || param_at(pattern, 8);
+}
+
+inline fn param_at(pattern: const u8[:], i: i64) -> bool {
+    return i < pattern.len && (pattern[i] == ':' || pattern[i] == '*');
+}
+
+// Whether the 8 bytes from at of path and of pattern may match: they are the
+// same up to the pattern's first ':' or '*', where a parameter may begin, or
+// path's hold a '%', which may begin an escape.
+inline fn same_word(path: const u8[:], pattern: const u8[:], at: i64) -> bool {
+    let have = word_at(path, at);
+    let want = word_at(pattern, at);
+    // The lowest bit of the first such byte, and so the bits of those before it.
+    let params = (bytes_of(want, ':') | bytes_of(want, '*')) >> 7;
+    let literal = (params - 1) & ~params;
+    return ((have ^ want) & literal) == 0 || bytes_of(have, '%') != 0;
+}
+
+// The 8 bytes of s from at, little-endian, which C compilers load at once.
+inline fn word_at(s: const u8[:], at: i64) -> u64 {
+    let c = s[at..at + 8];
+    return c[0] | (c[1] as u64) << 8 | (c[2] as u64) << 16 | (c[3] as u64) << 24 |
+        (c[4] as u64) << 32 | (c[5] as u64) << 40 | (c[6] as u64) << 48 | (c[7] as u64) << 56;
+}
+
+// The high bit of each byte of w that is c. One after the first may be set
+// for a byte that isn't.
+inline fn bytes_of(w: u64, c: u8) -> u64 {
+    let x = w ^ (c as u64) * 0x0101010101010101;
+    return (x - 0x0101010101010101) & ~x & 0x8080808080808080;
 }
 
 // Runs F when the request is method on pattern, and marks the request
 // taken first, so that the routes and scopes after it don't match. F returns
-// as any block does, so middleware around it works after it. The mark and
-// may_match are checked here before http::on, so that a route after the one
-// that took the request, or one whose path differs at its first byte, costs
-// a branch rather than a call. F runs before the body is read, so it's the
+// as any block does, so middleware around it works after it. The mark,
+// may_match, and may_end are checked here before http::on, so that a route
+// after the one that took the request, or one they rule out, costs a few
+// branches rather than a call. F runs before the body is read, so it's the
 // route for one that reads its body in pieces (plod::body_in_pieces) or
 // answers before its body, such as with a 401, and for any method the forms
 // below don't name; a body left to gather by its plod::body runs F again
@@ -350,7 +400,8 @@ inline fn may_match(path: const u8[:], pattern: const u8[:]) -> bool {
 //   cx.route_before_body("POST", "/uploads") { upload(cx); };
 inline fn route_before_body<S, A, F>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[:]) {
     // Not plod::on, whose note would need a stack frame at each route tried.
-    if !cx.router.bad && may_match(cx.router.path, pattern) && http::on(cx.router, method, pattern) {
+    if !cx.router.bad && may_match(cx.router.path, pattern) && may_end(cx.router.path, pattern) &&
+        http::on(cx.router, method, pattern) {
         note_route(cx, pattern);
         taken(cx);
         F();
