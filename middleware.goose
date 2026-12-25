@@ -349,7 +349,9 @@ inline fn may_match(path: const u8[:], pattern: const u8[:]) -> bool {
 //
 //   cx.route_before_body("POST", "/uploads") { upload(cx); };
 inline fn route_before_body<S, A, F>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[:]) {
-    if !cx.router.bad && may_match(cx.router.path, pattern) && on(cx, method, pattern) {
+    // Not plod::on, whose note would need a stack frame at each route tried.
+    if !cx.router.bad && may_match(cx.router.path, pattern) && http::on(cx.router, method, pattern) {
+        note_route(cx, pattern);
         taken(cx);
         F();
         finish(cx);

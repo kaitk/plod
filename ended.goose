@@ -26,7 +26,8 @@ struct Ended {
     // The bytes of the answer, its head included, as the handler wrote them,
     // before HTTP/2's or HTTP/3's framing and TLS.
     sent: i64,
-    // From the handler's first call to its answer's end, in nanoseconds.
+    // From the handler's first call to its answer's end, in nanoseconds: 0 for
+    // one shorter than a step of the clock, a microsecond on macOS.
     ns: i64,
     // The client got no whole answer: the route failed with its response
     // begun, or the connection closed first. An upgraded connection's end is

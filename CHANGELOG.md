@@ -9,9 +9,10 @@ Added:
 
 - `plod::serve(cfg, app, fresh, handle, resume, mail, ended)`, and its `serve_epoll`,
   `plod.tls`, and `plod.h3` forms, call `ended(app, state, e)` once for each request that
-  has ended, with a `plod::Ended`: the method, the matched route's pattern, the status, the
-  bytes, the time, and whether the answer was cut short or streamed. Plod's own answers count, such as
-  the 504 of a `plod::ask` whose time ran out ([reference](docs/reference.md#45-ended-requests)).
+  has ended, with a `plod::Ended`: the method, the matched route's pattern and its number,
+  the status, the bytes, the time, and whether the answer was cut short or streamed. Plod's
+  own answers count, such as the 504 of a `plod::ask` whose time ran out
+  ([reference](docs/reference.md#45-ended-requests)).
 
 Changed:
 

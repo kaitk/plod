@@ -1676,7 +1676,10 @@ name its route.
   does. goose-http's `Config.log` calls the handler with `DONE` for HTTP/1.1 alone, not for
   h2 or HTTP/3, nor for an answer cut short.
 - **The function comes with a `serve` form of its own**, so the forms without it keep
-  their code. What they pay is a test of the exchange at a route or a scope that matched.
+  their code. What they pay is a test of the exchange at a route or a scope that matched,
+  and one where Plod answers that none did: 1 to 6 instructions for each match, and about
+  15 for a 404 (macOS arm64, `hand60` and `gen60`). With `ended` counting every field, a
+  request costs 730 to 1,200 more, of the 11,000 to 14,000 it takes over HTTP.
   The exchange's `note`, 4 bytes, shares the 8 that `reply` alone took, so the exchange is
   as long as before, and what is kept of a request is in a table of the worker's that stays
   empty without `ended`.
