@@ -44,7 +44,16 @@ Traps met while writing the generator and its tests (2026-10-13):
   hosted even after multiple attempts". GitHub tries for a runner at 0, 5, and 10
   minutes, then gives up. Between 2026-12-10 and 2026-12-18 this happened to one
   macOS job in ten, every time between 09:00 and 21:00 UTC, and to goose-http's as
-  often. Rerun it with `gh run rerun <run id> --failed`.
+  often. From 2026-12-21 to 2026-12-25 it was 9 of 13, at any hour, with a second
+  annotation naming "capacity constraints" on macOS arm64 runners. Rerun it with
+  `gh run rerun <run id> --failed`.
+
+## Windows
+
+- goose-http has neither Unix sockets nor `serve_epoll` on Windows. A test that listens
+  on `unix:` fails there with "Address family not supported by protocol", though it
+  passes on Linux and macOS, as `runtime/worker_mail` and `runtime/reply_after_reply`
+  did from 2026-12-20 to 2026-12-25. Listen on a loopback port of the test's own.
 
 ## Git Bash on Windows
 

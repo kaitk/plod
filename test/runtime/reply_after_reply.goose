@@ -1,5 +1,5 @@
-// A lane that replies and then fails, on plod::serve's loop, on a Unix
-// socket in TMPDIR: the stream gets the reply, pauses, and ends at the
+// A lane that replies and then fails, on plod::serve's loop, on a
+// loopback port: the stream gets the reply, pauses, and ends at the
 // pause's TIMEOUT. The lane's refusal after its reply reaches no ask, so it
 // doesn't cut the stream.
 import std;
@@ -54,17 +54,15 @@ thread_fn worker(cfg: http::Config, feeds: plod::Lane<Feeds>) {
     if e.code != 0 { http::report(e); }
 }
 
+const PORT: i32 = 18073;
+
 fn main() {
-    var dir:     u8[>..] = [];
-    var address: u8[>..] = [];
-    if env("TMPDIR", dir) && dir.len > 0 { format(address, "unix:", dir, "/plod-reply-after-reply.sock"); }
-    else { format(address, "unix:plod-reply-after-reply.sock"); }
     let feeds = plod::lane_open<Feeds>(http::LaneConfig { .. }, feeder);
-    let w = thread_spawn(worker, http::Config { address: address, workers: 1, mail_slots: 8, max_waiting: 8, .. },
+    let w = thread_spawn(worker, http::Config { address: "127.0.0.1", port: PORT, workers: 1, mail_slots: 8, max_waiting: 8, .. },
                          feeds);
     var s = http::Socket { .. };
     for i in 500 {
-        let t, e = http::connect(address, 0, 1000);
+        let t, e = http::connect("127.0.0.1", PORT, 1000);
         if e.code == 0 {
             s = t;
             break;
