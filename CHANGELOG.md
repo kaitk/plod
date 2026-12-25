@@ -3,6 +3,21 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.6.8 (2026-12-25)
+
+goose-http `v0.8.28`, from `v0.8.27`. No program changes its code but its pins. Built with
+Goose `v2026.6`, and goose-compress `v0.1.8`, goose-hash `v0.0.10`, and goose-tls `v0.0.11`,
+as before.
+
+Changed, by goose-http
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.8.28/CHANGELOG.md)):
+
+- With a memory limit, such as a container's, what a client doesn't read of a response
+  waits in the program, where `Config.memory_budget` bounds it, and no longer in the
+  kernel. Over h2, a program with little memory sets `Config.h2_pass` lower too.
+- A lane's thread and a waiting route take memory for the longest message they find, where
+  they took a whole slot's.
+
 ## v0.6.7 (2026-12-25)
 
 goose-http `v0.8.27`, from `v0.8.26`. No program changes its code but its pins. Built with
