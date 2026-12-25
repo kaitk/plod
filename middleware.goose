@@ -328,10 +328,13 @@ fn on<S, A>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[
 // bytes after their first '/' differ: a router tries every route before the
 // one that matches, and most differ there, so that a route costs a compare
 // inline rather than a call. An escape, a parameter, and a path or pattern
-// of one byte are left to the full match.
+// of one byte are left to the full match. A parameter's value may begin with
+// ':' or '*' too, so the pattern's first byte is checked for one before it's
+// compared with the path's.
 inline fn may_match(path: const u8[:], pattern: const u8[:]) -> bool {
     guard pattern.len >= 2 && path.len >= 2 else { return true; }
-    guard path[1] == pattern[1] else { return path[1] == '%' || pattern[1] == ':' || pattern[1] == '*'; }
+    guard pattern[1] != ':' && pattern[1] != '*' else { return true; }
+    guard path[1] == pattern[1] else { return path[1] == '%'; }
     return pattern.len < 10 || path.len < 10 || same_word(path, pattern, 2);
 }
 
