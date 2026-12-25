@@ -202,9 +202,12 @@ let REPLYING:  u16 = 2048;
 // it only once its body is gathered. A body received in pieces counts its
 // bytes down from limit, which a route reading pieces keeps fields beside.
 // With ASKED, reply is the entry of replies that holds the reply's promise
-// and its run.
+// and its run. note is one more than the place in notes of what a serve form
+// with ended keeps of the request (ended.goose), or 0, in room that mode's
+// alignment leaves.
 struct Exchange {
     mode:  u16          = 0,
+    note:  i32          = 0,
     limit: i64          = 0, // the first plod::body's or plod::body_in_pieces's limit, 0 before it
     run:   http::Gather = http::Gather { .. },
     reply: i64          = 0,

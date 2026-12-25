@@ -1,0 +1,252 @@
+// plod::serve and plod::serve_epoll in their forms with ended, on loopback
+// ports: what ended gets of each request, whether its route answered,
+// waited, streamed, failed, or wasn't there, Plod answered for it, or its
+// client left, over HTTP/1.1 and over h2. Each line is the method, the
+// route's pattern, the status, and whether the answer was cut; its bytes are
+// checked against those the client got. Windows lacks serve_epoll, so its
+// lines are asserted to be serve's rather than printed, and the golden file
+// is the same everywhere.
+import std;
+import os;
+import http from "github.com/kaitk/goose-http@v0.8.28";
+import http.hpack;
+import http.h2frame;
+import plod from "../../";
+
+enum Jobs { Quick, Slow }
+
+enum Use { None, Asked, Ticking }
+
+struct St { use: Use = Use.None, user: i64 = 0 }
+
+struct App { lane: plod::Lane<Jobs>, log: u8[>..]& }
+
+struct Answer { n: i64 }
+
+fn run(u: Jobs.Quick, a) { a.reply_value(Answer { n: 1 }); }
+
+// Slower than its route waits.
+fn run(u: Jobs.Slow, a) {
+    sleep_ms(300);
+    a.reply_value(Answer { n: 2 });
+}
+
+thread_fn lane(box: http::Box, jobs: plod::Jobs<Jobs>) {
+    plod::lane(box, jobs) { u, a => run(u, a); };
+}
+
+fn handle(cx) {
+    cx.state.user = 7;
+    plod::routes(cx) { cx =>
+        plod::get(cx, "/log") { plod::text(cx, 200, cx.app.log); };
+        plod::scope(cx, "/v1") {
+            plod::get(cx, "/items/:id") { plod::text(cx, 200, plod::param(cx, "id")); };
+            plod::post(cx, "/items") { plod::text(cx, 201, plod::body(cx, 100000)); };
+            plod::scope_param(cx, "/orgs/:org") { org =>
+                plod::get(cx, "/quick") { plod::ask(cx, cx.app.lane, Jobs.Quick {}, Use.Asked); };
+                plod::get(cx, "/slow") { plod::ask(cx, cx.app.lane, Jobs.Slow {}, Use.Asked, 50); };
+            };
+        };
+        plod::get(cx, "/fails") { plod::fail(cx, 409, "conflict"); };
+        plod::get(cx, "/cut") {
+            plod::begin(cx, 200, "text/plain", -1, Use.None);
+            plod::send(cx, "some");
+            plod::fail(cx, 500, "midway");
+        };
+        plod::get(cx, "/ticks") { plod::begin(cx, 200, "text/plain", -1, Use.Ticking, 100); };
+        plod::get(cx, "/waits") { plod::begin(cx, 200, "text/plain", -1, Use.Ticking, 60000); };
+    };
+}
+
+fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
+
+fn resume(u: Use.Asked, cx) {
+    let a = plod::answer<Answer>(cx);
+    plod::text(cx, 200, str("n ", a.n));
+}
+
+fn resume(u: Use.Ticking, cx) {
+    guard cx.kind != http::CLOSED else { return; }
+    plod::send(cx, "tick");
+    plod::end(cx);
+}
+
+fn mail(app: App&, tag: i32, data: const u8[:]) {}
+
+fn ended(app: App&, st: const St&, e: const plod::Ended&) {
+    assert(st.user == 7 && e.ns > 0);
+    guard e.route != "/log" else { return; }
+    format(app.log, e.method, " ", if e.route.len > 0 { e.route } else { "-" }, " ", e.status,
+           if e.cut { " cut" } else { "" }, " ", e.sent, "\n");
+}
+
+thread_fn ring_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
+    var log: u8[>..] = [];
+    var app = App { lane: to, log: log };
+    let e = plod::serve(cfg, app, St { .. }, handle, resume, mail, ended);
+    if e.code != 0 { http::report(e); }
+}
+
+thread_fn epoll_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
+    var log: u8[>..] = [];
+    var app = App { lane: to, log: log };
+    let e = plod::serve_epoll(cfg, app, St { .. }, handle, resume, mail, ended);
+    if e.code != 0 { http::report(e); }
+}
+
+// Each port's h2c listener is on the next.
+const RING_PORT:  i32 = 18075;
+const EPOLL_PORT: i32 = 18077;
+
+fn config(port: i32) -> http::Config {
+    var cfg = http::Config { address: "127.0.0.1", port: port, workers: 1, mail_slots: 8, max_waiting: 8,
+                             max_body: 100000, .. };
+    cfg.listeners.push(http::Listener { port: port + 1, h2c: true });
+    return cfg;
+}
+
+fn dial(port: i32) -> http::Socket {
+    for i in 500 {
+        let s, e = http::connect("127.0.0.1", port, 1000);
+        if e.code == 0 { return s; }
+        sleep_ms(10);
+    }
+    assert(false);
+    return http::Socket { .. };
+}
+
+// What the server sends for text on a connection of its own, until it closes.
+fn fetch(port: i32, text: const u8[:]) -> u8[>..] {
+    var s = dial(port);
+    assert(http::send_all(s, text, 5000).code == 0);
+    var got: u8[>..]  = [];
+    var buf: u8[4096] = [0; 4096];
+    loop {
+        let n = http::recv(s, buf, 5000);
+        if n <= 0 { break; }
+        got.append(buf[..n]);
+    }
+    http::hangup(s);
+    return got;
+}
+
+fn request(method: const u8[:], path: const u8[:], fields: const u8[:] = "Content-Length: 0\r\n") -> u8[>..] {
+    return str(method, " ", path, " HTTP/1.1\r\nHost: x\r\nConnection: close\r\n", fields, "\r\n");
+}
+
+// The line that ended wrote after the first seen bytes of its log, once it
+// has, without its end.
+fn line_after(port: i32, seen: i64) -> u8[>..] {
+    for i in 300 {
+        let got = fetch(port, request("GET", "/log"));
+        let at = find(got, "\r\n\r\n");
+        assert(at >= 0);
+        let log = got[at + 4..];
+        if log.len > seen {
+            let line = log[seen..];
+            // One line for the request, and no more.
+            assert(find(line, "\n") == line.len - 1);
+            return str(line[..line.len - 1]);
+        }
+        sleep_ms(10);
+    }
+    assert(false);
+    return "";
+}
+
+// line without its last field, the bytes sent, and that.
+fn split_sent(line: const u8[:]) -> const u8[:], i64 {
+    var at = line.len;
+    while line[at - 1] != ' ' { at--; }
+    let n, ok = parse_int(line[at..]);
+    assert(ok);
+    return line[..at - 1], n;
+}
+
+// The h2 frames of a GET of path on stream 1.
+fn h2_get(path: const u8[:]) -> u8[>..] {
+    var out: u8[>..] = [];
+    out.append(http::H2_PREFACE);
+    http::h2_write_settings(out, http::H2Settings { .. });
+    var enc = http::hpack_table();
+    var fb: u8[>..] = [];
+    http::hpack_encode(enc, fb, ":method", "GET");
+    http::hpack_encode(enc, fb, ":scheme", "http");
+    http::hpack_encode(enc, fb, ":path", path);
+    http::hpack_encode(enc, fb, ":authority", "localhost");
+    http::h2_write_headers(out, 1, fb, true);
+    return out;
+}
+
+// Every line that the server at port gives for the requests here.
+fn lines(port: i32) -> u8[>..] {
+    var all:  u8[>..] = [];
+    var seen: i64     = 0;
+
+    // Adds the line of the request just sent, whose client got bytes of its
+    // answer, or -1 where it didn't count them.
+    fn ended_with(bytes: i64) {
+        let line = line_after(port, seen);
+        seen += line.len + 1;
+        let what, sent = split_sent(line);
+        if bytes >= 0 && sent != bytes {
+            print(line, ", and the client got ", bytes);
+            assert(false);
+        }
+        all.append(what);
+        all.append("\n");
+    }
+
+    // The body comes in pieces, and is gathered.
+    var body: u8[>..] = [];
+    body.resize(50000, 'x');
+    let long = str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body);
+    for text in [request("GET", "/v1/items/42?q=1"), request("HEAD", "/v1/items/42"), long,
+                 request("GET", "/v1/orgs/3/quick"), request("GET", "/v1/orgs/3/slow"), request("GET", "/fails"),
+                 request("GET", "/v1/none"), request("DELETE", "/v1/items/42"), request("BREW", "/v1/items/42"),
+                 request("GET", "/ticks"), request("GET", "/cut")] {
+        let got = fetch(port, text);
+        ended_with(got.len);
+    }
+
+    // goose-http refuses a chunk past max_body in the route's place, whose
+    // answer isn't among the bytes sent.
+    fetch(port, str(request("POST", "/v1/items", "Transfer-Encoding: chunked\r\n"), "40000\r\n", body[..20000]));
+    ended_with(0);
+
+    // A client that leaves a stream, and one that leaves its body.
+    let part = str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body[..20000]);
+    for text in [request("GET", "/waits"), part] {
+        var s = dial(port);
+        assert(http::send_all(s, text, 5000).code == 0);
+        sleep_ms(100);
+        http::hangup(s);
+        ended_with(-1);
+    }
+
+    for path in ["/v1/items/42", "/v1/orgs/3/slow", "/cut"] {
+        var s = dial(port + 1);
+        assert(http::send_all(s, h2_get(path), 5000).code == 0);
+        ended_with(-1);
+        http::hangup(s);
+    }
+    return all;
+}
+
+fn main() {
+    let to = plod::lane_open<Jobs>(http::LaneConfig { slots: 8, .. }, lane);
+    let ring = thread_spawn(ring_worker, config(RING_PORT), to);
+    let got = lines(RING_PORT);
+    print(got);
+    var os: u8[>..] = [];
+    if env("OS", os) && os == "Windows_NT" {
+        http::stop();
+    } else {
+        let epoll = thread_spawn(epoll_worker, config(EPOLL_PORT), to);
+        assert(lines(EPOLL_PORT) == got);
+        http::stop();
+        thread_wait(epoll);
+    }
+    thread_wait(ring);
+    plod::lane_stop(to);
+}

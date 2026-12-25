@@ -1664,6 +1664,31 @@ Nothing blocks the design; three checks need a workaround, which the design take
 | Resuming a waiting route (06) | Works, under `http::serve` too. The job crosses as a `to_bytes` image, `Waiting` lives in the request state, and a `WAKE` event dispatches to one case function per variant. A missing case fails to compile, with an error that doesn't name it ([findings](goose-findings.md#a-case-function-call-missing-a-variant-doesnt-name-it)). | Replies larger than a slot come in pieces ([Architecture](architecture.md#waiting-on-a-lane)). |
 | The `format` hook from `rest::json` (07) | Works with no workaround, for nested types and types in a third namespace, beside `rest`'s own `format`. A type with no overload renders as `app::Session { 1, 2 }`, not JSON, and compiles. | `rest::json` calls `format`. The generator writes an overload per schema type, strings through `http::json_string`. |
 
+## Ended requests
+
+Decided (2026-12-25): `plod::serve` takes a function, `ended`, after `handle`, `resume`, and
+`mail`, and calls it once for each request that has ended, with the route's pattern, as
+Express's `morgan` and FastAPI's middleware can. A program could only wrap its handler,
+which missed the answers Plod writes itself and had to match each path a second time to
+name its route.
+
+- **Plod tells the end itself**, from what each call wrote and left open, as goose-http
+  does. goose-http's `Config.log` calls the handler with `DONE` for HTTP/1.1 alone, not for
+  h2 or HTTP/3, nor for an answer cut short.
+- **The function comes with a `serve` form of its own**, so the forms without it keep
+  their code. What they pay is a test of the exchange at a route or a scope that matched.
+  The exchange's `note` takes room that alignment left empty, and what is kept of a request
+  is in a table of the worker's that stays empty without `ended`.
+- **Only the form with `mail` has it**: a form for each combination would double them, and
+  Goose tells overloads apart by the number of functions, so `handle, ended` would be
+  `handle, resume`.
+- **A pattern is kept once for each worker**, by its scope, so naming a route copies
+  nothing once it has been matched.
+
+Rejected: an overload that the program declares for its state's type, as `error_body` is,
+since one with a mistake in its signature is silently never called; and reporting through
+goose-http's `DONE`, which would leave out most browsers' requests.
+
 ## Later uses
 
 Neither is part of the framework; each tells it what a real application needs.

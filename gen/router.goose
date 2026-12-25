@@ -139,7 +139,7 @@ fn emit_op(t: Tables&, r: Route, o: Op) {
     for s, i in t.segs[r.first_seg..r.first_seg + r.nsegs] {
         if s.param { format(t.fns, ", s", i + 1, ": const u8[:]"); }
     }
-    t.fns.append(") {\n    plod::route(cx) {\n");
+    format(t.fns, ") {\n    plod::note_operation(cx, \"", r.template, "\");\n    plod::route(cx) {\n");
     if o.scheme.len > 0 { format(t.fns, in2, "let s_ = ", t.handlers, "::", o.scheme, "(cx);\n"); }
     var k = 0;
     for s, i in t.segs[r.first_seg..r.first_seg + r.nsegs] {

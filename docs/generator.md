@@ -241,7 +241,7 @@ let e = plod::serve(cfg, app) { cx => api::dispatch(cx) };
 | OpenAPI | Goose |
 |---|---|
 | A path, `/projects/{id}` | matched segment by segment; a parameter takes a whole, non-empty segment |
-| An operation, `get`, `post`, ... | a function, `route_<operationId in snake_case>`, that calls `<handlers>::<operationId in snake_case>` inside `plod::route`, which inside `plod::routes` joins its route; `dispatch` calls it |
+| An operation, `get`, `post`, ... | a function, `route_<operationId in snake_case>`, that calls `<handlers>::<operationId in snake_case>` inside `plod::route`, which inside `plod::routes` joins its route, and names the path for [`ended`](reference.md#45-ended-requests); `dispatch` calls it |
 | A path parameter, `"type": "integer"` | an `i64` from `plod::path_int`, checked against `minimum`, `maximum`, and `format: int32` |
 | A path parameter, `"type": "string"`, with `format: ascii` or none | the segment, decoded, from `plod::path_str`, checked as ASCII for `format: ascii` |
 | Query, header, and cookie parameters | a struct, `<OperationId>Params`, read by `plod::take` (below) |

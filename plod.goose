@@ -19,6 +19,7 @@ import .testing;
 import .fields;
 import .sse;
 import .cookies;
+import .ended;
 
 // The path a route matches: the request target without its query, as goose-http
 // reads it.

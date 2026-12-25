@@ -100,3 +100,21 @@ fn serve_epoll<A, S, C, H>(cfg: http::Config, app: A&, fresh: S, server: http::T
         }
     };
 }
+
+// The forms above with ENDED(app, state, e) for each request that has ended,
+// as the core's serve with ended (ended.goose).
+//
+//   plod::serve(cfg, app, St { .. }, server, h3, handle, resume, mail, ended);
+fn serve<A, S, C, H, R, M, ENDED>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServerOf<C>&,
+                                  h3: http::H3ServerOf<Slot<S>>&) -> http::Error {
+    return http::serve(cfg, Slot<S> { state: fresh }, server, h3) { ev, st, out =>
+        noted_turn(ev, st, app, out, H, R, M, ENDED);
+    };
+}
+
+fn serve_epoll<A, S, C, H, R, M, ENDED>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServerOf<C>&,
+                                        h3: http::H3ServerOf<Slot<S>>&) -> http::Error {
+    return http::serve_epoll(cfg, Slot<S> { state: fresh }, server, h3) { ev, st, out =>
+        noted_turn(ev, st, app, out, H, R, M, ENDED);
+    };
+}

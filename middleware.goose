@@ -321,7 +321,9 @@ inline fn timed<S, A, R, F>(cx: Cx<S, A, R>&, log: bool = true) {   // a referen
 // only context that has one. A pattern that matches with another method adds
 // the method to the router's Allow, which plod::routes answers with.
 fn on<S, A>(cx: Cx<S, A, http::Router>&, method: const u8[:], pattern: const u8[:]) -> bool {
-    return http::on(cx.router, method, pattern);
+    guard http::on(cx.router, method, pattern) else { return false; }
+    note_route(cx, pattern);
+    return true;
 }
 
 // False when path can't match pattern, a route's or a scope's, because the
@@ -394,6 +396,7 @@ inline fn delete<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]) {
 //   };
 inline fn scope<S, A, F>(cx: Cx<S, A, http::Router>&, prefix: const u8[:]) {
     if !cx.router.bad && may_match(cx.router.path, prefix) && narrowed(cx.router, prefix) {
+        note_scope(cx, prefix);
         let mark = cx.out.buf.len;
         F();
         // Unmarked, no route in F matched, and the path is routable: narrowed took it.
@@ -418,6 +421,7 @@ inline fn scope_param<S, A, F>(cx: Cx<S, A, http::Router>&, pattern: const u8[:]
     if !cx.router.bad && may_match(cx.router.path, pattern) {
         let seg, found = narrowed_param(cx.router, pattern);
         if found {
+            note_scope(cx, pattern);
             let mark = cx.out.buf.len;
             F(seg);
             if !cx.router.bad && unanswered(cx, mark) { otherwise(cx); }

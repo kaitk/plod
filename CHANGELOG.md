@@ -3,6 +3,21 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Added:
+
+- `plod::serve(cfg, app, fresh, handle, resume, mail, ended)`, and its `serve_epoll`,
+  `plod.tls`, and `plod.h3` forms, call `ended(app, state, e)` once for each request that
+  has ended, with a `plod::Ended`: the method, the matched route's pattern, the status, the
+  bytes, the time, and whether the answer was cut short. Plod's own answers count, such as
+  the 504 of a `plod::ask` whose time ran out ([reference](docs/reference.md#45-ended-requests)).
+
+Changed:
+
+- A generated router tells Plod which operation it matched, by its path in the schema.
+  Generate it again for `ended` to have the route; one generated before still compiles.
+
 ## v0.6.8 (2026-12-25)
 
 goose-http `v0.8.28`, from `v0.8.27`. No program changes its code but its pins. Built with

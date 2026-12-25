@@ -1357,6 +1357,48 @@ on a lane that mails each worker after each note, and streams them with their id
 from a reconnecting client's `Last-Event-ID`, a batch at a time
 ([goose-http's worker addresses](https://github.com/kaitk/goose-http/blob/main/docs/api.md#worker-addresses)).
 
+### 4.5 Ended requests
+
+For metrics and an access log, give `plod::serve` a function after `handle`, `resume`, and
+`mail`. It is called once for each request that has ended, whichever call answered it:
+
+```rust
+fn ended(app: App&, st: const St&, e: const plod::Ended&) {
+    write_stdout(str(e.method, " ", e.route, " ", e.status, " ", e.sent, " ", e.ns / 1000, "us\n"));
+}
+
+thread_fn worker(cfg: http::Config) {
+    var app = App { .. };
+    http::exit_on_error(plod::serve(cfg, app, St { .. }, handle, resume, mail, ended));
+}
+```
+
+`plod::serve_epoll`, `plod.tls`, and `plod.h3` have the same form. `app` is the worker's
+state, and `st` the request's, with what the route left there, such as the user's id. The
+call answers nothing, and `e`'s slices last until it returns. It runs on the worker, so
+slow work in it holds up the worker's other requests: hand that to a lane.
+
+| `plod::Ended` | Is |
+|---|---|
+| `method` | The method, or `_OTHER` for one HTTP doesn't define, so that a client can't fill a metric with labels of its own |
+| `route` | The pattern of the route that took the request, with its scopes', as `/v1/projects/:id`, or the schema's path for a generated router, as `/v1/projects/{id}`. Never the path that was asked. `""` when no route took it: a 404, a 405, or an answer from middleware before the routes |
+| `status` | The answer's status, and 0 for a client that left before one began |
+| `sent` | The answer's bytes, head included, before HTTP/2's or HTTP/3's framing and TLS |
+| `ns` | Nanoseconds from the handler's first call to the answer's end, as the worker wrote it. The client may still be reading |
+| `cut` | Whether the client got no whole answer: the route failed after it began one, or the connection closed first |
+
+- **Plod's answers count**, such as the 504 of a `plod::ask` whose time ran out, the 502 of
+  a reply too large, and the 503 past the gather budget.
+- **goose-http's answers in a route's place count too**, with their status and 0 bytes: 500
+  for a request left unanswered, and 400, 408, or 413 for a body it refused.
+- **A stream counts when it ends**, with all its time, and a WebSocket too, as 101. Keep
+  them out of a histogram of latency.
+- **A request refused at its head isn't counted**, as one that is malformed or past
+  `Config.max_head`: goose-http answers it before the handler is called, and tells nobody.
+
+`plod::timed` measures one block instead, and adds `Server-Timing`
+([Middleware](#2-middleware)).
+
 ## 5. Errors
 
 By default, every error Plod answers is a JSON object whose member `error` is a
