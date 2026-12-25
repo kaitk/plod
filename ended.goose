@@ -17,6 +17,11 @@ struct Ended {
     // asked. "" when no route did, as for a 404 or a 405, or an answer from
     // middleware before the routes.
     route: const u8[:],
+    // The pattern of the innermost scope the request entered, with those of
+    // the scopes around it, as "/v1/orgs/:org", or "" outside every scope. It
+    // is there without a route too, for a 404 in the scope or a 401 from its
+    // middleware.
+    scope: const u8[:],
     // route's number on this worker, from 1 with gaps, and 0 for "": for an
     // array of counts by route. Another worker may number a route otherwise,
     // so totals over workers join by the text.
@@ -46,6 +51,7 @@ struct Ended {
 struct Note {
     method:   u8[..8] = "",
     route:    i32     = 0,
+    scope:    i32     = 0,
     read:     bool    = false,
     streamed: bool    = false,
     sent:     i64     = 0,
@@ -69,7 +75,7 @@ var patterns:      Pattern[>..] = [];
 var pattern_text:  u8[>..]      = [];
 var pattern_slots: i32[>..]     = [];
 
-// The scope that the handler's current call is in, as Pattern.under.
+// The scope that the handler's current run is in, as Pattern.under.
 var scope_now: i32 = 0;
 
 // serve for a program whose routes wait and whose workers get mail
@@ -107,7 +113,6 @@ fn noted_turn<S, A, H, R, M, ENDED>(ev: http::Event, st: Slot<S>&, app: A&, out:
     // HTTP/1.1 alone.
     guard ev.kind != http::DONE else { return; }
     if ev.kind == http::REQUEST { begin_note(st.ex, ev); }
-    scope_now = 0;
     let from = out.buf.len;
     let was_open = out.stream.open;
     let was_raw = http::raw(out.stream);
@@ -115,12 +120,12 @@ fn noted_turn<S, A, H, R, M, ENDED>(ev: http::Event, st: Slot<S>&, app: A&, out:
     // At CLOSED the handler may start an answer that goes nowhere.
     let begun = if was_open { out.stream.status } else { 0 };
     let mark = on_event(ev, st, app, out) { cx =>
-        if resumed(cx) { later_turn(cx, R); } else { H(cx); }
+        if resumed(cx) { later_turn(cx, R); } else { note_run(cx); H(cx); }
     };
     if (st.ex.mode & (LATER | ASKED)) != 0 {
         if (st.ex.mode & LATER) != 0 {
             on_later(ev, st, app, out, mark) { cx =>
-                if resumed(cx) { later_turn(cx, R); } else { H(cx); }
+                if resumed(cx) { later_turn(cx, R); } else { note_run(cx); H(cx); }
             };
         } else {
             settle_reply(st.ex, out, mark);
@@ -157,8 +162,8 @@ fn noted_turn<S, A, H, R, M, ENDED>(ev: http::Event, st: Slot<S>&, app: A&, out:
     let n = notes[i];
     notes.free(i);
     st.ex.note = 0;
-    let e = Ended { method: n.method[..], route: pattern_of(n.route), route_id: n.route, status: status,
-                    sent: n.sent, ns: clock_ns() - n.began, cut: cut, streamed: n.streamed };
+    let e = Ended { method: n.method[..], route: pattern_of(n.route), scope: pattern_of(n.scope),
+                    route_id: n.route, status: status, sent: n.sent, ns: clock_ns() - n.began, cut: cut, streamed: n.streamed };
     ENDED(app, st.state, e);
 }
 
@@ -166,6 +171,19 @@ fn begin_note(x: Exchange&, ev: const http::Event&) {
     let i = notes.alloc_index(Note { read: ev.whole, began: clock_ns(), .. });
     notes[i].method.append(if http::known_method(ev.req.method) { ev.req.method } else { "_OTHER" });
     x.note = (i + 1) as i32;
+}
+
+// Notes that the handler runs from its start, in no scope yet. A gathered body
+// runs it again, maybe within one event, and what that run matches is the
+// request's, not what the run before it did. A run for a later event, as a
+// piece of a body, keeps what it doesn't match anew.
+fn note_run(cx) {
+    scope_now = 0;
+    var x .= cx.ex;
+    if x && x.note != 0 && cx.kind == http::REQUEST {
+        notes[x.note - 1].route = 0;
+        notes[x.note - 1].scope = 0;
+    }
 }
 
 // Notes pattern, matched in the scopes around it, as the request's route.
@@ -190,20 +208,24 @@ fn note_as(x: const Exchange&, under: i32, pattern: const u8[:]) {
     notes[x.note - 1].route = pattern_in(under, pattern);
 }
 
-// Notes that no route took the request, for the answers that say so.
+// Notes that no route took the request, for the answers that say so. Its scope
+// stays.
 fn note_unrouted(cx) {
     var x .= cx.ex;
     if x && x.note != 0 { notes[x.note - 1].route = 0; }
 }
 
-// Notes that the handler's call goes on in the scope of prefix, to its end:
+// Notes that the handler's run goes on in the scope of prefix, to its end:
 // a scope takes the request, so no route after it matches.
 inline fn note_scope(cx, prefix: const u8[:]) {
     var x .= cx.ex;
-    if x && x.note != 0 { enter_scope(prefix); }
+    if x && x.note != 0 { enter_scope(x, prefix); }
 }
 
-fn enter_scope(prefix: const u8[:]) { scope_now = pattern_in(scope_now, prefix); }
+fn enter_scope(x: const Exchange&, prefix: const u8[:]) {
+    scope_now = pattern_in(scope_now, prefix);
+    notes[x.note - 1].scope = scope_now;
+}
 
 // One more than the place in patterns of pattern in the scope under, added
 // when it's new. It compares text, not addresses, as a program may build a

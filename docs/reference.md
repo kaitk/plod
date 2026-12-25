@@ -1382,6 +1382,7 @@ slow work in it holds up the worker's other requests: hand that to a lane.
 |---|---|
 | `method` | The method, or `_OTHER` for one HTTP doesn't define, so that a client can't fill a metric with labels of its own |
 | `route` | The pattern of the route that took the request, with its scopes', as `/v1/projects/:id`, or the schema's path for a generated router, as `/v1/projects/{id}`. Never the path that was asked. `""` when no route took it: a 404, a 405, or an answer from middleware before the routes |
+| `scope` | The pattern of the innermost `plod::scope` or `plod::scope_param` that the request entered, with those around it, as `/api/organizations/:org`, and `""` outside every scope. It is there without a route too: for a 404 or a 405 in the scope, and for a 401, a 403, or a 429 from its middleware |
 | `route_id` | `route`'s number on this worker, from 1, with gaps where a scope has one, and 0 for `""`: for counts by route in an array. Workers number their routes in the order they first match, so add up workers' counts by `route` and `method`, not by number |
 | `status` | The answer's status, and 0 for a client that left before one began |
 | `sent` | The answer's bytes, head included, before HTTP/2's or HTTP/3's framing and TLS |
@@ -1393,6 +1394,10 @@ slow work in it holds up the worker's other requests: hand that to a lane.
   a reply too large, and the 503 past the gather budget.
 - **goose-http's answers in a route's place count too**, with their status and 0 bytes: 500
   for a request left unanswered, and 400, 408, or 413 for a body it refused.
+- **`scope` places a request that no route took**: when `route` is `""`, count it by
+  `scope`, so a 401 from the middleware of `/api/agent` is told from one of `/api/user`'s.
+  Keep the two apart, as in a metric's `http.route`, which names a matched route alone. An
+  operation of a generated router has the scope around its dispatch, if any.
 - **A stream counts when it ends**, with all its time, and a WebSocket too, as 101. Leave
   what is `streamed` out of a histogram of latency.
 - **A worker keeps each pattern it matches**, so take patterns from your code, never from

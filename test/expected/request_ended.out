@@ -1,27 +1,41 @@
-GET /v1/items/:id 200
-HEAD /v1/items/:id 200
-POST /v1/items 201
-GET /v1/orgs/:org/quick 200
-GET /v1/orgs/:org/slow 504
+GET /v1/items/:id in /v1 200
+HEAD /v1/items/:id in /v1 200
+POST /v1/items in /v1 201
+GET /v1/orgs/:org/quick in /v1/orgs/:org 200
+GET /v1/orgs/:org/slow in /v1/orgs/:org 504
 GET /fails 409
-GET - 404
-DELETE - 405
-_OTHER - 501
-GET /v2/items/:id 200
-GET /v2/v1/items/:id 200
-GET - 404
+GET - in /v1 404
+DELETE - in /v1 405
+_OTHER - in /v1 501
+GET /v2/items/:id in /v2 200
+GET /v2/v1/items/:id in /v2/v1 200
+GET - in /v2/v1 404
 GET /tested 200
 GET - 404
 GET /left/taken 200
 GET /ticks 200 streamed
 GET /cut 200 cut
 GET /file 200 streamed
-POST /v1/items 413
+GET /guarded/orgs/:org/x in /guarded/orgs/:org 200
+GET - in /guarded 401
+GET - in /guarded 429
+GET - in /guarded/orgs/:org 403
+GET - in /guarded/orgs/:org 404
+GET /guarded/orgs/:org/fails in /guarded/orgs/:org 409
+GET - in /guarded 404
+GET /v2/tested in /v2 200
+GET - in /v2 404
+GET /made/{id} in /made 200
+DELETE - in /guarded/orgs/:org 405
+POST /v2/v1/items in /v2/v1 201
+POST - in /again 403
+POST - 403
+POST /v1/items in /v1 413
 GET /ws 101 streamed
 GET /shared 101 streamed
 GET /waits 200 streamed cut
-POST /v1/items 0 cut
-GET /v1/items/:id 200
-GET /v1/orgs/:org/slow 504
+POST /v1/items in /v1 0 cut
+GET /v1/items/:id in /v1 200
+GET /v1/orgs/:org/slow in /v1/orgs/:org 504
 GET /cut 200 cut
-GET /v1/items/:id 200
+GET /v1/items/:id in /v1 200

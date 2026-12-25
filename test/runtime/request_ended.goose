@@ -2,7 +2,7 @@
 // ports: what ended gets of each request, whether its route answered,
 // waited, streamed, failed, or wasn't there, Plod answered for it, or its
 // client left, over HTTP/1.1 and over h2. Each line is the method, the
-// route's pattern, the status, and whether the answer was streamed or cut; its
+// route's pattern, its scope's, the status, and whether the answer was streamed or cut; its
 // bytes are checked against those the client got, and its route's number
 // against the pattern's. Windows lacks serve_epoll, so its
 // lines are asserted to be serve's rather than printed, and the golden file
@@ -19,11 +19,12 @@ import plod.websocket;
 
 enum Jobs { Quick, Slow }
 
-enum Use { None, Asked, Ticking, Socket, File, Shared }
+enum Use { None, Asked, Refused, Ticking, Socket, File, Shared }
 
 struct St {
     use:  Use             = Use.None,
     user: i64             = 0,
+    runs: i64             = 0,
     ws:   http::WebSocket = http::WebSocket { .. },
     file: http::FileBody  = http::FileBody { .. },
 }
@@ -66,6 +67,9 @@ thread_fn lane(box: http::Box, jobs: plod::Jobs<Jobs>) {
 
 fn handle(cx) {
     cx.state.user = 7;
+    cx.state.runs++;
+    // Refused outside every scope once the body is gathered.
+    if cx.state.runs > 1 && cx.req.target == "/again/deep/outside" { plod::text(cx, 403, "again"); return; }
     plod::routes(cx) { cx =>
         plod::get(cx, "/log") { plod::text(cx, 200, cx.app.log); };
         plod::scope(cx, "/v1") {
@@ -81,7 +85,19 @@ fn handle(cx) {
             plod::get(cx, "/items/:id") { plod::text(cx, 200, "two"); };
             plod::scope(cx, "/v1") {
                 plod::get(cx, "/items/:id") { plod::text(cx, 200, "nested"); };
+                plod::post(cx, "/items") { plod::text(cx, 201, plod::body(cx, 100000)); };
             };
+            if plod::on(cx, "GET", "/tested") { plod::text(cx, 200, "tested"); }
+            if plod::on(cx, "GET", "/left") { cx.state.user = 7; }
+        };
+        plod::scope(cx, "/guarded") { guarded(cx); };
+        // It would match too, but the scope before it took the request.
+        plod::scope(cx, "/guarded/orgs") { plod::get(cx, "/3/x") { plod::text(cx, 200, "a sibling"); }; };
+        plod::scope(cx, "/again") { again(cx); };
+        // What a generated router's operation does.
+        plod::scope(cx, "/made") {
+            plod::note_operation(cx, "/made/{id}");
+            plod::text(cx, 200, "made");
         };
         // Tested by the program: one it answers, and one it leaves to a 404 or
         // to a route after it.
@@ -105,12 +121,37 @@ fn handle(cx) {
     };
 }
 
+// A scope whose middleware refuses some requests before any route, at once or
+// after a wait, and one in it whose middleware does too.
+fn guarded(cx) {
+    if ends_with(cx.req.target, "?as=nobody") { plod::fail(cx, 401, "nobody"); }
+    if ends_with(cx.req.target, "?as=many") { plod::ask(cx, cx.app.lane, Jobs.Quick {}, Use.Refused); return; }
+    plod::scope_param(cx, "/orgs/:org") { org => member(cx, org); };
+}
+
+fn member(cx, org: const u8[:]) {
+    if org == "9" { plod::fail(cx, 403, "not_a_member"); }
+    plod::get(cx, "/x") { plod::text(cx, 200, "x"); };
+    plod::get(cx, "/fails") { plod::fail(cx, 409, "conflict"); };
+}
+
+// Refuses the run after the body is gathered, whose first run went deeper.
+fn again(cx) {
+    if cx.state.runs > 1 { plod::fail(cx, 403, "again"); }
+    plod::scope(cx, "/deep") {
+        plod::post(cx, "/inside") { plod::text(cx, 201, plod::body(cx, 100000)); };
+        plod::post(cx, "/outside") { plod::text(cx, 201, plod::body(cx, 100000)); };
+    };
+}
+
 fn resume(u: Use.None, cx) { plod::fail(cx, 500, "not_waiting"); }
 
 fn resume(u: Use.Asked, cx) {
     let a = plod::answer<Answer>(cx);
     plod::text(cx, 200, str("n ", a.n));
 }
+
+fn resume(u: Use.Refused, cx) { plod::fail(cx, 429, "too_many"); }
 
 fn resume(u: Use.Ticking, cx) {
     guard cx.kind != http::CLOSED else { return; }
@@ -147,7 +188,8 @@ fn ended(app: App&, st: const St&, e: const plod::Ended&) {
         if !known { app.ids.append(line); }
     }
     guard e.route != "/log" else { return; }
-    format(app.log, e.method, " ", if e.route.len > 0 { e.route } else { "-" }, " ", e.status,
+    format(app.log, e.method, " ", if e.route.len > 0 { e.route } else { "-" },
+           if e.scope.len > 0 { " in " } else { "" }, e.scope, " ", e.status,
            if e.streamed { " streamed" } else { "" }, if e.cut { " cut" } else { "" }, " ", e.sent, "\n");
 }
 
@@ -308,6 +350,16 @@ fn lines(port: i32) -> u8[>..] {
         whole(request("GET", path));
     }
 
+    for path in ["/guarded/orgs/3/x", "/guarded/orgs/3/x?as=nobody", "/guarded/orgs/3/x?as=many", "/guarded/orgs/9/x",
+                 "/guarded/orgs/3/none", "/guarded/orgs/3/fails", "/guarded/none", "/v2/tested", "/v2/left",
+                 "/made/42"] {
+        whole(request("GET", path));
+    }
+    whole(request("DELETE", "/guarded/orgs/3/x"));
+    for path in ["/v2/v1/items", "/again/deep/inside", "/again/deep/outside"] {
+        whole(str(request("POST", path, "Content-Length: 50000\r\n"), body));
+    }
+
     // goose-http refuses a chunk past max_body in the route's place, whose
     // answer isn't among the bytes sent.
     fetch(port, str(request("POST", "/v1/items", "Transfer-Encoding: chunked\r\n"), "40000\r\n", body[..20000]));
@@ -351,7 +403,7 @@ fn lines(port: i32) -> u8[>..] {
         fetch(port, request("GET", str("/many/r", i % MANY)));
         let line = line_after(port, seen);
         seen += line.len + 1;
-        assert(starts_with(line, str("GET /many/r", i % MANY, " 200 ")));
+        assert(starts_with(line, str("GET /many/r", i % MANY, " in /many 200 ")));
     }
     whole(request("GET", "/v1/items/42"));
     return all;

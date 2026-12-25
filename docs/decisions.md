@@ -1675,13 +1675,13 @@ name its route.
 - **Plod tells the end itself**, from what each call wrote and left open, as goose-http
   does. goose-http's `Config.log` calls the handler with `DONE` for HTTP/1.1 alone, not for
   h2 or HTTP/3, nor for an answer cut short.
-- **The function comes with a `serve` form of its own**, so the forms without it keep
-  their code. What they pay is a test of the exchange at a route or a scope that matched,
-  and one where Plod answers that none did: 1 to 6 instructions for each match, and about
-  15 for a 404 (macOS arm64, `hand60` and `gen60`). With `ended` counting every field, a
-  request costs 730 to 1,200 more, of the 11,000 to 14,000 it takes over HTTP.
-  The exchange's `note`, 4 bytes, shares the 8 that `reply` alone took, so the exchange is
-  as long as before, and what is kept of a request is in a table of the worker's that stays
+- **The function comes with a `serve` form of its own**, so the forms without it keep their
+  code. What they pay is a test of the exchange at a route or a scope that matched, and one
+  where Plod answers that none did: up to 7 instructions for each match, and about 11 more
+  for a 404 (macOS arm64, `hand60` and `gen60`). With `ended` counting every field, a
+  request costs 800 to 1,300 more, of the 11,000 to 14,000 it takes over HTTP. The
+  exchange's `note`, 4 bytes, shares the 8 that `reply` alone took, so the exchange is as
+  long as before, and what is kept of a request is in a table of the worker's that stays
   empty without `ended`.
 - **Only the form with `mail` has it**: a form for each combination would double them, and
   Goose tells overloads apart by the number of functions, so `handle, ended` would be
@@ -1690,6 +1690,15 @@ name its route.
   naming a route copies nothing once it has been matched. Its number there is
   `Ended.route_id`, which lets a program count by route in an array. The address of a
   pattern can't stand for it, since a program may build one in storage it uses again.
+- **The scope has a field of its own**, `Ended.scope`. Middleware in a scope that refuses a
+  request, with a 401, a 403, or a 429, does so before any route is matched, so `route` is
+  `""`, and a program couldn't tell which area refused it. `route` doesn't hold the scope
+  then: it would mean two things, and OpenTelemetry's `http.route` must name a route that
+  matched. Naming the route it would have matched takes a second match, which the hook is
+  there to avoid. There is no `scope_id`: a scope that a route's text equals shares its
+  number, and refusals are few enough to count by text.
+- **A run of the handler from its start notes the request anew**, as the one after a
+  gathered body, so its scopes never add to those of the run before.
 - **The last pattern that matched is the route, until Plod answers that none did.** A
   program that tests `cx.on` itself so has its route where it answers, and none where it
   goes on to a 404.
