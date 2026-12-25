@@ -1382,17 +1382,21 @@ slow work in it holds up the worker's other requests: hand that to a lane.
 |---|---|
 | `method` | The method, or `_OTHER` for one HTTP doesn't define, so that a client can't fill a metric with labels of its own |
 | `route` | The pattern of the route that took the request, with its scopes', as `/v1/projects/:id`, or the schema's path for a generated router, as `/v1/projects/{id}`. Never the path that was asked. `""` when no route took it: a 404, a 405, or an answer from middleware before the routes |
+| `route_id` | `route`'s number on this worker, from 1, with gaps where a scope has one, and 0 for `""`: for counts by route in an array. Workers number their routes in the order they first match, so add up workers' counts by `route` and `method`, not by number |
 | `status` | The answer's status, and 0 for a client that left before one began |
 | `sent` | The answer's bytes, head included, before HTTP/2's or HTTP/3's framing and TLS |
 | `ns` | Nanoseconds from the handler's first call to the answer's end, as the worker wrote it. The client may still be reading |
 | `cut` | Whether the client got no whole answer: the route failed after it began one, or the connection closed first |
+| `streamed` | Whether the answer stayed open after the call that began it, as Server-Sent Events, a WebSocket, or a file longer than one call sends. An answer written whole in one call isn't, even after a gathered body or a `plod::ask` |
 
 - **Plod's answers count**, such as the 504 of a `plod::ask` whose time ran out, the 502 of
   a reply too large, and the 503 past the gather budget.
 - **goose-http's answers in a route's place count too**, with their status and 0 bytes: 500
   for a request left unanswered, and 400, 408, or 413 for a body it refused.
-- **A stream counts when it ends**, with all its time, and a WebSocket too, as 101. Keep
-  them out of a histogram of latency.
+- **A stream counts when it ends**, with all its time, and a WebSocket too, as 101. Leave
+  what is `streamed` out of a histogram of latency.
+- **A worker keeps each pattern it matches**, so take patterns from your code, never from
+  the request, or its memory grows with each new one.
 - **A request refused at its head isn't counted**, as one that is malformed or past
   `Config.max_head`: goose-http answers it before the handler is called, and tells nobody.
 

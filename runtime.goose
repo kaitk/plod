@@ -203,14 +203,13 @@ let REPLYING:  u16 = 2048;
 // bytes down from limit, which a route reading pieces keeps fields beside.
 // With ASKED, reply is the entry of replies that holds the reply's promise
 // and its run. note is one more than the place in notes of what a serve form
-// with ended keeps of the request (ended.goose), or 0, in room that mode's
-// alignment leaves.
+// with ended keeps of the request (ended.goose), or 0.
 struct Exchange {
     mode:  u16          = 0,
-    note:  i32          = 0,
     limit: i64          = 0, // the first plod::body's or plod::body_in_pieces's limit, 0 before it
     run:   http::Gather = http::Gather { .. },
-    reply: i64          = 0,
+    reply: i32          = 0,
+    note:  i32          = 0,
 }
 
 // Each worker's runs for the replies its routes wait for, found by
@@ -820,7 +819,7 @@ fn promise_reply(x: Exchange&, most: i64) -> bool {
         replies.free(i);
         return false;
     }
-    x.reply = i;
+    x.reply = i as i32;
     x.mode |= ASKED;
     return true;
 }
@@ -1172,6 +1171,7 @@ fn allow_before<S, A>(cx: const Cx<S, A, http::Router>&) -> const u8[:] { cx.rou
 fn allow_before<S, A>(cx: const Cx<S, A, NoRouter>&) -> const u8[:] { "" }
 
 fn allowed(cx, allow: const u8[:]) {
+    note_unrouted(cx);
     if cx.req.method == "OPTIONS" {
         http::start(cx.out, 204);
         http::field(cx.out, "Allow", allow);
@@ -1359,6 +1359,7 @@ fn otherwise(cx, r: const http::Router&) {
 // in Allow for a 204 or 405, each error in the program's shape. Each arm
 // writes a constant status, which the inline writers fold.
 fn unrouted(cx, status: i32, allow: const u8[:]) {
+    note_unrouted(cx);
     match status {
         204 => {
             http::start(cx.out, 204);

@@ -1677,13 +1677,19 @@ name its route.
   h2 or HTTP/3, nor for an answer cut short.
 - **The function comes with a `serve` form of its own**, so the forms without it keep
   their code. What they pay is a test of the exchange at a route or a scope that matched.
-  The exchange's `note` takes room that alignment left empty, and what is kept of a request
-  is in a table of the worker's that stays empty without `ended`.
+  The exchange's `note`, 4 bytes, shares the 8 that `reply` alone took, so the exchange is
+  as long as before, and what is kept of a request is in a table of the worker's that stays
+  empty without `ended`.
 - **Only the form with `mail` has it**: a form for each combination would double them, and
   Goose tells overloads apart by the number of functions, so `handle, ended` would be
   `handle, resume`.
-- **A pattern is kept once for each worker**, by its scope, so naming a route copies
-  nothing once it has been matched.
+- **A pattern is kept once for each worker**, found by a hash of its scope and its text, so
+  naming a route copies nothing once it has been matched. Its number there is
+  `Ended.route_id`, which lets a program count by route in an array. The address of a
+  pattern can't stand for it, since a program may build one in storage it uses again.
+- **The last pattern that matched is the route, until Plod answers that none did.** A
+  program that tests `cx.on` itself so has its route where it answers, and none where it
+  goes on to a 404.
 
 Rejected: an overload that the program declares for its state's type, as `error_body` is,
 since one with a mistake in its signature is silently never called; and reporting through

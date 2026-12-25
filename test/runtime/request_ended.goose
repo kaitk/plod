@@ -2,8 +2,9 @@
 // ports: what ended gets of each request, whether its route answered,
 // waited, streamed, failed, or wasn't there, Plod answered for it, or its
 // client left, over HTTP/1.1 and over h2. Each line is the method, the
-// route's pattern, the status, and whether the answer was cut; its bytes are
-// checked against those the client got. Windows lacks serve_epoll, so its
+// route's pattern, the status, and whether the answer was streamed or cut; its
+// bytes are checked against those the client got, and its route's number
+// against the pattern's. Windows lacks serve_epoll, so its
 // lines are asserted to be serve's rather than printed, and the golden file
 // is the same everywhere.
 import std;
@@ -12,14 +13,16 @@ import http from "github.com/kaitk/goose-http@v0.8.28";
 import http.hpack;
 import http.h2frame;
 import plod from "../../";
+import plod.websocket;
 
 enum Jobs { Quick, Slow }
 
-enum Use { None, Asked, Ticking }
+enum Use { None, Asked, Ticking, Socket }
 
-struct St { use: Use = Use.None, user: i64 = 0 }
+struct St { use: Use = Use.None, user: i64 = 0, ws: http::WebSocket = http::WebSocket { .. } }
 
-struct App { lane: plod::Lane<Jobs>, log: u8[>..]& }
+// ids holds the route that each number came with, a line each.
+struct App { lane: plod::Lane<Jobs>, log: u8[>..]&, ids: u8[>..]& }
 
 struct Answer { n: i64 }
 
@@ -47,6 +50,19 @@ fn handle(cx) {
                 plod::get(cx, "/slow") { plod::ask(cx, cx.app.lane, Jobs.Slow {}, Use.Asked, 50); };
             };
         };
+        // The same patterns in another scope, and scopes in scopes.
+        plod::scope(cx, "/v2") {
+            plod::get(cx, "/items/:id") { plod::text(cx, 200, "two"); };
+            plod::scope(cx, "/v1") {
+                plod::get(cx, "/items/:id") { plod::text(cx, 200, "nested"); };
+            };
+        };
+        // Tested by the program: one it answers, and one it leaves to a 404 or
+        // to a route after it.
+        if plod::on(cx, "GET", "/tested") { plod::text(cx, 200, "tested"); }
+        if plod::on(cx, "GET", "/left/:what") { cx.state.user = 7; }
+        plod::get(cx, "/left/taken") { plod::text(cx, 200, "taken"); };
+        plod::get(cx, "/ws") { plod::ws_upgrade(cx, cx.state.ws, Use.Socket); };
         plod::get(cx, "/fails") { plod::fail(cx, 409, "conflict"); };
         plod::get(cx, "/cut") {
             plod::begin(cx, 200, "text/plain", -1, Use.None);
@@ -71,25 +87,41 @@ fn resume(u: Use.Ticking, cx) {
     plod::end(cx);
 }
 
+fn resume(u: Use.Socket, cx) {
+    plod::ws_read(cx, cx.state.ws) { op, data => http::ws_send(cx.out, op, data); };
+}
+
 fn mail(app: App&, tag: i32, data: const u8[:]) {}
 
 fn ended(app: App&, st: const St&, e: const plod::Ended&) {
     assert(st.user == 7 && e.ns > 0);
+    // A route has one number, and a number one route.
+    assert((e.route_id == 0) == (e.route.len == 0));
+    if e.route_id != 0 {
+        let line = str("\n", e.route_id, " ", e.route, "\n");
+        let number = str("\n", e.route_id, " ");
+        let route = str(" ", e.route, "\n");
+        let known = find(app.ids, line) >= 0;
+        assert(known || (find(app.ids, number) < 0 && find(app.ids, route) < 0));
+        if !known { app.ids.append(line); }
+    }
     guard e.route != "/log" else { return; }
     format(app.log, e.method, " ", if e.route.len > 0 { e.route } else { "-" }, " ", e.status,
-           if e.cut { " cut" } else { "" }, " ", e.sent, "\n");
+           if e.streamed { " streamed" } else { "" }, if e.cut { " cut" } else { "" }, " ", e.sent, "\n");
 }
 
 thread_fn ring_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
     var log: u8[>..] = [];
-    var app = App { lane: to, log: log };
+    var ids: u8[>..] = [];
+    var app = App { lane: to, log: log, ids: ids };
     let e = plod::serve(cfg, app, St { .. }, handle, resume, mail, ended);
     if e.code != 0 { http::report(e); }
 }
 
 thread_fn epoll_worker(cfg: http::Config, to: plod::Lane<Jobs>) {
     var log: u8[>..] = [];
-    var app = App { lane: to, log: log };
+    var ids: u8[>..] = [];
+    var app = App { lane: to, log: log, ids: ids };
     let e = plod::serve_epoll(cfg, app, St { .. }, handle, resume, mail, ended);
     if e.code != 0 { http::report(e); }
 }
@@ -204,6 +236,8 @@ fn lines(port: i32) -> u8[>..] {
     for text in [request("GET", "/v1/items/42?q=1"), request("HEAD", "/v1/items/42"), long,
                  request("GET", "/v1/orgs/3/quick"), request("GET", "/v1/orgs/3/slow"), request("GET", "/fails"),
                  request("GET", "/v1/none"), request("DELETE", "/v1/items/42"), request("BREW", "/v1/items/42"),
+                 request("GET", "/v2/items/42"), request("GET", "/v2/v1/items/42"), request("GET", "/v2/v1/none"),
+                 request("GET", "/tested"), request("GET", "/left/none"), request("GET", "/left/taken"),
                  request("GET", "/ticks"), request("GET", "/cut")] {
         let got = fetch(port, text);
         ended_with(got.len);
@@ -213,6 +247,22 @@ fn lines(port: i32) -> u8[>..] {
     // answer isn't among the bytes sent.
     fetch(port, str(request("POST", "/v1/items", "Transfer-Encoding: chunked\r\n"), "40000\r\n", body[..20000]));
     ended_with(0);
+
+    // A WebSocket, which echoes a message and closes with its client.
+    var ws = dial(port);
+    let upgrade = str("GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n",
+                      "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+    // "hi", masked with zeros.
+    assert(http::send_all(ws, str(upgrade, "\x81\x82\x00\x00\x00\x00hi"), 5000).code == 0);
+    var head: u8[4096] = [0; 4096];
+    var bytes: i64 = 0;
+    while bytes < 2 || head[bytes - 2] != 'h' || head[bytes - 1] != 'i' {
+        let n = http::recv(ws, head[bytes..], 5000);
+        assert(n > 0);
+        bytes += n;
+    }
+    http::hangup(ws);
+    ended_with(bytes);
 
     // A client that leaves a stream, and one that leaves its body.
     let part = str(request("POST", "/v1/items", "Content-Length: 50000\r\n"), body[..20000]);
