@@ -6,7 +6,7 @@
 // with no response open, read in pieces or gathered, gets a whole 413, and
 // HTTP/2 keeps the connection.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.26";
+import http from "github.com/kaitk/goose-http@v0.8.27";
 import plod from "../../";
 import expect from "../";
 

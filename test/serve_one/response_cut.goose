@@ -1,7 +1,7 @@
 // plod::response ends the program for a response cut short, as a failure
 // with its response open leaves it, rather than give the part that came.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.26";
+import http from "github.com/kaitk/goose-http@v0.8.27";
 import plod from "../../";
 import plod.response;
 

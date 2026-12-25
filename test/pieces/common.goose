@@ -3,7 +3,7 @@
 // log what they saw, through plod::serve_one, and the helpers that read a
 // response's fields and insert a route's own.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.26";
+import http from "github.com/kaitk/goose-http@v0.8.27";
 import plod from "../../";
 import expect from "../";
 
