@@ -74,14 +74,14 @@ unpacked there (2026-10-15).
 
 ## Build and test
 
-The tests need git, `curl`, a C compiler, and on Linux liburing; `test/tls/`'s also
+The tests need git, `curl`, and a C compiler; `test/tls/`'s also
 need CMake and OpenSSL 3's headers, for goose-tls
 ([its setup](https://github.com/kaitk/goose-tls/blob/main/docs/development.md#openssl)),
 and don't run on Windows; the TypeScript helper's tests also need Node or Bun
 ([below](#run-the-typescript-helpers-tests)). On Ubuntu or Debian:
 
 ```sh
-sudo apt-get install -y git curl gcc libc6-dev liburing-dev cmake libssl-dev
+sudo apt-get install -y git curl gcc libc6-dev cmake libssl-dev
 ```
 
 When using `GOOSE_COMMIT` or Linux on arm64, which has no Goose release archive, the

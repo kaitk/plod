@@ -5,7 +5,7 @@
 FROM ubuntu:26.04 AS build
 RUN apt-get update -qq && \
     apt-get install -y -qq --no-install-recommends ca-certificates curl git cmake ninja-build gcc g++ \
-        liburing-dev libssl-dev && \
+        libssl-dev && \
     rm -rf /var/lib/apt/lists/*
 
 # Goose's release, checked against its SHA-256. The release has no archive
@@ -43,9 +43,9 @@ RUN mkdir /opt/cc && printf '#!/bin/sh\nexec /usr/bin/gcc "$@" -O3 -march=native
     $goose build --cc /opt/cc/gcc --standalone -o /server-tls server_tls.goose
 
 FROM ubuntu:26.04
-# goose-http links liburing on Linux, and the TLS build OpenSSL.
+# The TLS build links OpenSSL.
 RUN apt-get update -qq && \
-    apt-get install -y -qq --no-install-recommends liburing2 libssl3t64 && \
+    apt-get install -y -qq --no-install-recommends libssl3t64 && \
     rm -rf /var/lib/apt/lists/*
 COPY --from=build /server /server
 COPY --from=build /server-tls /server-tls

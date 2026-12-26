@@ -106,9 +106,10 @@ Plod and its optional modules use these Goose packages, each in a repository of 
 Install Goose [`v2026.6`](https://github.com/aardappel/goose/releases/tag/v2026.6): unpack
 the archive for your platform and put its directory on `PATH`
 ([Goose's install notes](https://github.com/aardappel/goose#install-a-release)). Building
-a program also needs a C compiler and, on Linux, liburing:
+a program also needs a C compiler:
 
-- **Linux:** gcc or clang, with `libc6-dev` and `liburing-dev` (Debian, Ubuntu).
+- **Linux:** gcc or clang, with `libc6-dev`, and kernel headers from Linux 6.1 or later,
+  which `libc6-dev` brings on Debian 12, Ubuntu 24.04, and later.
 - **macOS:** the Xcode command line tools (`xcode-select --install`).
 - **Windows:** the Visual Studio 2022 or later Build Tools, with the C++ workload.
 

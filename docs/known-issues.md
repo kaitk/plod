@@ -111,9 +111,11 @@ traps apply too.
   only kernel functions and show a program's own as bare addresses.
   `perf version --build-options` shows `libelf: [ OFF ]`. Ubuntu 26.04's `linux-perf`
   package (7.0) has it and reads WSL's 6.18 kernel's recordings (2026-10-22).
-- Ubuntu 22.04's liburing-dev is 2.1, which lacks what goose-http's io_uring loop needs
-  (`IORING_SETUP_SINGLE_ISSUER` and others), so the build fails. Use Ubuntu 26.04,
-  which has 2.14 (2026-10-22).
+- Ubuntu 22.04's kernel headers are 5.15's, which lack what goose-http's io_uring loop
+  needs (`IORING_SETUP_DEFER_TASKRUN` and others), so the build fails. Use Ubuntu 24.04
+  or later, or copy two newer headers
+  ([goose-http's Linux setup](https://github.com/kaitk/goose-http/blob/main/docs/development.md#linux),
+  2026-12-26).
 - Under Docker Desktop, WSL's own `localhost` doesn't reach a container on the host
   network: `curl localhost:8080` from WSL fails to connect while a container on
   `--network host` gets the answer, and no other address of the VM's answers either

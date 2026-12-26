@@ -24,18 +24,13 @@ mkdir -p "$out/examples" "$out/goose-home"
 
 docker build -q --platform linux/amd64 -t plod-cross-aarch64 - >/dev/null <<'EOF'
 FROM ubuntu:26.04
-# arm64 packages come from Ubuntu's ports archive, for liburing-dev:arm64.
-RUN sed -i 's/^Types: deb$/Types: deb\nArchitectures: amd64/' /etc/apt/sources.list.d/ubuntu.sources && \
-    . /etc/os-release && \
-    printf 'Types: deb\nURIs: http://ports.ubuntu.com/ubuntu-ports\nSuites: %s %s-updates\nComponents: main universe\nArchitectures: arm64\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
-        "$VERSION_CODENAME" "$VERSION_CODENAME" >/etc/apt/sources.list.d/arm64.sources && \
-    dpkg --add-architecture arm64 && apt-get update -qq && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc-aarch64-linux-gnu liburing-dev:arm64 \
+RUN apt-get update -qq && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc-aarch64-linux-gnu \
         git ca-certificates cmake g++ make >/dev/null
 EOF
 docker build -q --platform linux/arm64 -t plod-run-arm64 - >/dev/null <<'EOF'
 FROM ubuntu:26.04
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq liburing2 curl >/dev/null
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl >/dev/null
 EOF
 
 # The compiler: GOOSE's, the release's, or GOOSE_COMMIT's or goose.sh's pinned

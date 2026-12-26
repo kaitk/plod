@@ -44,7 +44,7 @@ jobs:
           node-version: 24
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq curl liburing-dev cmake libssl-dev
+          sudo apt-get install -y -qq curl cmake libssl-dev
       # A pull request gets only the tests in test/; the rest runs on main.
       - if: github.event_name == 'pull_request'
         run: python3 test/run_tests.py
