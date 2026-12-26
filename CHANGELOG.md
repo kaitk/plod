@@ -3,7 +3,11 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
-## Unreleased
+## v0.6.10 (2026-12-26)
+
+Redirects, and goose-http `v0.8.31`, from `v0.8.28`, with which Linux programs no longer
+need liburing. No program changes its code but its pins. Built with Goose `v2026.6`, and
+goose-compress `v0.1.8`, goose-hash `v0.0.10`, and goose-tls `v0.0.11`, as before.
 
 Added:
 
@@ -11,6 +15,17 @@ Added:
   `Location` and no body, and takes a block for fields of the route's own, such as a
   sign-in's cookie. Another status, or a `location` that can't be a field's value, fails
   the route with 500 `bad_redirect` ([reference](docs/reference.md#1-context-and-routes)).
+
+Changed, by goose-http
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.8.31/CHANGELOG.md)):
+
+- Linux programs no longer need liburing: not `liburing-dev` to build, nor
+  `liburing.so.2` to run. Building needs kernel headers from Linux 6.1 or later, which
+  `libc6-dev` brings on Debian 12, Ubuntu 24.04, and later.
+- On `serve`, requests pipelined behind one that waits cost CPU in step with their
+  number, and a TLS client that pipelines and then sends close_notify gets every response.
+- With `http::Config.ring_direct`, a listener whose clients filled every ring's file
+  table takes clients again as connections close.
 
 ## v0.6.9 (2026-12-25)
 
