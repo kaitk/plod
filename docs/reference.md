@@ -125,6 +125,18 @@ the request can't split the response. It also works between `plod::begin` and th
 block comes after the head began, so it leaves the response unended and closes the
 connection ([Errors](#5-errors)).
 
+`cx.redirect(status, location)` answers 301, 302, 303, 307, or 308 with `location` in
+`Location` and no body, and takes the same block:
+
+```rust
+cx.redirect(303, "/account") { cx.set_cookie(session); };
+```
+
+`location` is sent as given, neither resolved nor escaped. A route must check a target
+taken from the request, or a link to the route can lead to any site. Another status, or a
+`location` that `http::is_field` refuses, fails the route with 500 `bad_redirect` before
+anything is written, so it runs inside a route.
+
 `cx.bytes_with_trailers(status, content_type, body) { t => ... }` answers as
 `plod::bytes` does, with trailers after the body, which the block adds with
 `plod::trailer(t, name, value)`. That returns whether it added one, as `plod::field`
@@ -1449,6 +1461,7 @@ the query or the body.
 | 415 | `unsupported_media_type` | `plod::take` of a schema type: a JSON body sent as another media type; the form extractors: a body that isn't `application/x-www-form-urlencoded`; the multipart extractors: a body that isn't `multipart/form-data` with a usable boundary; `plod::grpc_message`: a request that isn't a gRPC call |
 | 426 | `upgrade_required`, with `Connection: Upgrade` and `Upgrade: websocket`, or `Sec-WebSocket-Version: 13` | `plod::ws_upgrade`: a request that doesn't ask for a WebSocket, or asks for another version |
 | 500 | `already_waiting` | `plod::ask` or `cx.pause(ms, u)` while the route waits already, as at an upgraded connection's `BODY` during a wait; `cx.pause(ms)` or `cx.after_pass` while a `plod::ask` is outstanding |
+| 500 | `bad_redirect` | `plod::redirect`: a status other than 301, 302, 303, 307, and 308, or a location that can't be a field's value, such as one with a line break ([Context and routes](#1-context-and-routes)) |
 | 500 | `bad_sse_field` | `cx.sse_event`, `cx.sse_json`, and `cx.sse_retry`: an event name or id the browser would misread, or a negative delay ([Server-Sent Events](#42-server-sent-events)) |
 | 500 | `body_already_read` | `plod::body_in_pieces` after `plod::body` or inside `plod::post`, `plod::put`, or `plod::patch`, or `plod::body` after `plod::body_in_pieces` |
 | 500 | `body_too_late` | `plod::body`, `plod::body_in_pieces`, and the extractors that read the body, at a later call than the request's, as in a `resume` |

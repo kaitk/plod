@@ -3,6 +3,15 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## Unreleased
+
+Added:
+
+- `plod::redirect(cx, status, location)` answers 301, 302, 303, 307, or 308 with a
+  `Location` and no body, and takes a block for fields of the route's own, such as a
+  sign-in's cookie. Another status, or a `location` that can't be a field's value, fails
+  the route with 500 `bad_redirect` ([reference](docs/reference.md#1-context-and-routes)).
+
 ## v0.6.9 (2026-12-25)
 
 A function called for each request that has ended, for logs and metrics, and a faster router

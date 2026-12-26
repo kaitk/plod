@@ -1288,6 +1288,24 @@ inline fn bytes<F>(cx, status: i32, content_type: const u8[:], body: const u8[:]
     http::finish(cx.out, http::NO_TYPE, body);
 }
 
+// Answers status, a redirect's 301, 302, 303, 307, or 308 (RFC 9110 §15.4),
+// with Location: location, sent as given, and no body. Another status, or a
+// location that http::is_field refuses, as one with a line break, fails the
+// route with 500 bad_redirect before anything is written: without its
+// Location, a redirect leads nowhere.
+fn redirect(cx, status: i32, location: const u8[:]) { redirect(cx, status, location) {}; }
+
+// The same, with fields of the route's own, which F writes as for the
+// answers above.
+inline fn redirect<F>(cx, status: i32, location: const u8[:]) {
+    let redirects = status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+    guard redirects && http::is_field("Location", location) else { fail(cx, 500, "bad_redirect"); }
+    http::start(cx.out, status);
+    http::field(cx.out, "Location", location);
+    in_head(cx, F);
+    http::finish(cx.out, http::NO_TYPE, "");
+}
+
 // Answers as plod::bytes does, with the trailers F(t) adds to t with
 // plod::trailer after the body: on HTTP/1.1 the body is chunked to carry
 // them, and h2 and HTTP/3 send them as the fields after the body
