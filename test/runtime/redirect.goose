@@ -2,7 +2,7 @@
 // HEAD; and a status or location it refuses, which answers 500 bad_redirect
 // with no Location and no field from the location.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.28";
+import http from "github.com/kaitk/goose-http@v0.8.31";
 import plod from "../../";
 import expect from "../";
 import common;

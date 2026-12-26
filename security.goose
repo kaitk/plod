@@ -2,7 +2,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.28";
+import http from "github.com/kaitk/goose-http@v0.8.31";
 
 struct SecurityHeaders {
     nosniff:                 bool        = true,

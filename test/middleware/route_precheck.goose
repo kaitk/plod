@@ -5,7 +5,7 @@
 // every short one over a small alphabet; and long ones made at random over
 // it. Then whole requests whose values look like a pattern's.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.28";
+import http from "github.com/kaitk/goose-http@v0.8.31";
 import plod from "../../";
 import expect from "../";
 import common;
