@@ -1,98 +1,134 @@
-# 049: ACME, a package of its own
+# 049: HTTPS by default for a named site
 
-Status: in-progress (asked for 2026-10-19).
-[goose-acme](https://github.com/kaitk/goose-acme), at `v0.0.3`, gets and renews
-certificates from Pebble, and reaches Let's Encrypt's staging service by name through
-goose-http's blocking `connect` (2026-10-22). Nothing waits on goose-http any more:
-`http.tls` chooses a context per connection since `v0.5.3`, which `rest.tls` takes as
-of goose-rest `v0.3.3` (`test/tls/choose.goose`).
+Status: todo
 
-A goose-rest server got a certificate from a local Pebble, answering the TLS-ALPN-01
-challenges itself through a chooser, and served the renewed one without a restart
-(2026-10-22, run by hand, not committed). Its chooser read the challenges and the
-served certificate from files that the ACME flow wrote, which is enough for a test.
+A Plod program that names its site should serve it over HTTPS with nothing else to set up, as
+Caddy does: it listens on 443 and 80, gets a certificate for each name from Let's Encrypt,
+renews it while serving, and redirects plain HTTP. One binary then faces the internet without a
+proxy in front.
 
-goose-acme `v0.0.5` has the glue (2026-11-03): its module `acme.serve` runs the ACME
-flow on a lane and keeps a chooser per worker that the lane feeds by mail, so
-`tls_hello` takes a challenge context or a renewed certificate at the next hello. Its
-`test/live/serve.goose` gets and renews certificates from Pebble through a goose-http
-server without a restart. It needs goose-http `v0.5.17`, which hands `tls_hello` the
-chooser by reference so its changes last. goose-acme `v0.0.5` imports goose-http
-`v0.5.17` and goose-tls `v0.0.6`.
+The parts exist. [goose-acme](https://github.com/kaitk/goose-acme) `v0.0.7` orders and renews
+certificates on a lane, and its module `acme.serve` hands them to a server's workers.
+`plod.tls` serves with a certificate chooser. What's missing is the wiring: today a program
+would write the plan, the lane, a second thread for port 80, the redirect and the shutdown
+itself. Waddle, a reverse proxy on the same packages, did that wiring in its task 019. Use its
+`waddle.goose` (`order`, `plain_worker`, `redirect`), `proxy/certs.goose` and
+`test/test_acme.py` as the worked example.
 
-What remains:
+## Design
 
-- `rest.tls` serving with `acme.serve`'s chooser, and a committed Pebble run through a
-  goose-rest server, as goose-acme's `test/live/serve.goose` runs one through goose-http.
-- A whole certificate from Let's Encrypt's staging service, from a host that port 443
-  of a public name reaches.
+The names and forms below are a proposal. Check them against what Goose allows before building
+on them, and keep the difference from the `README.md` quick start this small:
 
-A Goose server gets and renews its certificates from Let's Encrypt in the process, so one
-binary can face the internet without Caddy or nginx (task 047, "Beyond HttpArena: one
-binary"). snowtime-native does this today with rustls-acme: TLS-ALPN-01 on port 443,
-Let's Encrypt production or staging, and a cache of account and certificate keys in a
-private directory (`crates/host/src/edge/`, and its `README.md`, "ACME").
+```rust
+import http from "github.com/kaitk/goose-http@v0.8.31";
+import tls from "github.com/kaitk/goose-tls@v0.0.11";
+import acme from "github.com/kaitk/goose-acme@v0.0.7";
+import plod from "github.com/kaitk/plod@<tag>";
+import plod.https;
 
-## Where it lives
+thread_fn worker(cfg: http::Config, site: plod::Site) {
+    let e = plod::serve(cfg, site) { cx => handle(cx) };
+    http::report(e);
+}
 
-ACME is a package of its own, not part of goose-tls or goose-http (2026-10-19):
+fn main() {
+    plod::run_site(http::Config { port: 8080, .. }, ["example.com", "www.example.com"], worker);
+}
+```
 
-- goose-tls is the bottom layer. ACME needs HTTPS requests and JSON, so a `tls.acme`
-  module would make goose-tls depend on an HTTP client while goose-http's `http.tls`
-  depends on goose-tls.
-- Other Goose HTTP servers should be able to use it without goose-http.
-- It changes with Let's Encrypt's API and policies, and tests against Pebble and Let's
-  Encrypt's staging service, on its own schedule.
+- **With names,** the program serves HTTPS on 443 and redirects port 80. `Config.port` is
+  unused.
+- **With no names,** it serves plain HTTP on `Config.port`, with no lane and no OpenSSL work.
+  This is for local development and for running behind a proxy. The same binary does both, so
+  a program can read its names from its own configuration.
+- **A module of its own,** `plod.https`, as `plod.tls` is. A program that doesn't import it
+  builds without goose-acme, goose-tls and OpenSSL, and `Cx` and the request path don't change.
+- **`plod.tls` stays** for a program with certificate files or a chooser of its own.
 
-The package does no network I/O (2026-10-22). Its flow blocks, and calls overloads on
-two values the program passes: one carries each HTTPS request, the other serves each
-challenge certificate. This replaces the proposal of a state that hands the program
-each request: renewal runs every two months, on a lane. goose-acme's module
-`acme.socket` carries the requests over goose-http's blocking socket (its task 053).
-The package's decisions are in goose-acme's `docs/decisions.md`.
+Each setting goes in the environment, since it belongs to the machine and not the program:
 
-## What it needs
+| Variable | Default | Why it can't be inferred |
+|---|---|---|
+| `PLOD_DATA` | `/var/lib/plod` | Where the account key and certificates are kept |
+| `PLOD_ACME_DIRECTORY` | Let's Encrypt | Let's Encrypt's staging service, or Pebble in tests. `SSL_CERT_FILE`, which OpenSSL reads, trusts a private CA |
+| `PLOD_HTTPS_PORT`, `PLOD_HTTP_PORT` | 443, 80 | Tests, and hosts where low ports can't be bound. They change only the bind: redirects name the public 443 |
 
-- From goose-tls (its task 003): choosing a certificate per connection from the SNI name
-  and the offered ALPN list, so `acme-tls/1` gets the challenge certificate; replacing a
-  server certificate while running; an EC P-256 key, ES256 signing for JWS, a CSR, and a
-  self-signed certificate with the `acmeIdentifier` extension (RFC 8737). Its errors come
-  through `return ... from`.
-- Client TLS, for the ACME directory's HTTPS (goose-tls).
-- SHA-256 for the key authorization and the JWK thumbprint (RFC 7638), from goose-hash.
-- JSON reading and writing; check whether a Goose package already has what it needs.
-- Renewal before expiry, and a cache directory created 0700 with files 0600.
+There is no setting for a contact address, the challenge type or the CA's terms. Running the
+program accepts the terms, which the docs say and goose-acme logs when it makes the account.
 
-Out of scope, as in snowtime-native: wildcard certificates (TLS-ALPN-01 can't issue them)
-and the HTTP-01 and DNS-01 challenges.
+### Behavior
 
-## Answered
+Match Waddle, so that the two behave alike:
 
-- The name is goose-acme (2026-10-22), on GitHub as `kaitk/goose-acme`.
-- The cache keeps rustls-acme's layout as its only format, with no setting
-  (2026-10-22): a server moved from snowtime-native keeps its account and certificates,
-  and the directory URL in each file's name keeps staging and production apart. A
-  goose-acme test reads a cache rustls-acme's way of writing it, and ring reads back
-  what goose-acme writes.
-- Goose's `os` can't set a file's mode, so a few lines of C in goose-acme make the
-  cache 0700 and its files 0600 (2026-10-22), until it can.
+- **Challenges:** HTTP-01 first, then TLS-ALPN-01, which goose-acme does by itself. HTTP-01
+  passes a proxy that ends TLS, such as Cloudflare's.
+- **One certificate a name,** so a `www` without DNS can't block the apex.
+- **A name that isn't the site's,** no name, or one whose certificate isn't there yet is
+  refused in the handshake.
+- **Port 80** answers open challenge tokens, sends a known host to HTTPS with 308 and the same
+  target, and gives an unknown host 421. It never runs a route.
+- **A CA that fails** stops neither the start nor the certificates held. Retries back off and
+  are logged.
+- **A data directory that can't be written** stops the start. Otherwise each restart would order
+  again until the CA's limits refuse.
+- **Names no public CA issues for** stop the start with a message that offers plain HTTP: IP
+  addresses, single labels such as `localhost`, `.local`, `.internal`, `.home.arpa`, `.test`
+  and wildcards.
+
+### To settle first
+
+- **The forms of `plod::serve`.** `plod.tls` repeats each form, with `resume`, `mail` and
+  `ended`, for a TLS server. A `plod::Site` should work with all of them without a third copy.
+  If one worker can't serve both plain HTTP and TLS from a single call, say so and choose the
+  smallest alternative.
+- **`run_site` with a worker state.** `plod::run` also takes an `app`, such as a lane's address.
+- **The port argument.** `plod::run` reads the port from the first argument. Decide what that
+  means with names. Refusing it is the simplest.
+- **Two programs on one machine** would share `/var/lib/plod`. Check whether goose-acme's cache
+  allows that. Otherwise the docs must say to set `PLOD_DATA` for each.
+- **Windows.** goose-acme can't make its cache private there. Plain HTTP must work, and names
+  may be refused.
+
+### Leave out
+
+- Certificate files beside automatic ones, and reloading them. A program can do both today with
+  `plod.tls` and `acme::choose`, so add a form only when one needs it.
+- HTTP/3. A route can't wait on it yet.
+- A CA of its own for `localhost`, on-demand certificates, wildcards and DNS-01.
+- Proxying, static sites and a config file. Those are Waddle's.
+
+### Traps
+
+- goose-acme's lane orders nothing until as many threads as `Plan.workers` have joined. Port
+  80's thread counts as one.
+- goose-acme imports goose-http and goose-tls by tag, and a program holds one version of each.
+  Moving Plod's pins past goose-acme's needs a goose-acme release first.
+- Pebble's certificates lack fields that Python 3.13 checks by default. Clear
+  `ssl.VERIFY_X509_STRICT` in a Python client.
 
 ## Acceptance criteria
 
-- [x] The package's repository, with the no-I/O design settled in its decisions
-      (goose-acme `v0.0.3`, 2026-10-22)
-- [x] goose-tls has the hooks above (its task 003, 2026-10-19)
-- [x] goose-http chooses a context per connection, and `rest.tls` serves with a
-      chooser (goose-http `v0.5.3`, goose-rest `v0.3.3`, 2026-10-22)
-- [ ] A certificate issued by a local Pebble to a goose-rest test server, and renewed
-      while it serves, without a restart, in a committed script. Done once by hand
-      (2026-10-22); goose-acme `v0.0.5`'s `acme.serve` does it for a goose-http server
-      (2026-11-03), and `rest.tls` with that chooser remains
-- [ ] The same against Let's Encrypt's staging service, for a public name. The flow
-      reached it by name, created an account, and was refused an order for
-      `example.com` by policy (2026-10-22); a whole certificate needs a public host
-- [x] The cache's directory and file modes checked by a test (goose-acme's
-      `test/cache/modes.goose`)
-- [x] Used through no goose-http API but its outbound connections, shown by a test
-      driver that carries its requests another way (goose-acme's fake CA in
-      `test/fake.goose`)
+- [ ] The quick start with names in place of a port gets a certificate for each name from Pebble
+      by HTTP-01, and by TLS-ALPN-01 when port 80 can't be reached
+- [ ] Certificates are renewed while it serves, without a dropped connection, and found again
+      after a restart with the CA down
+- [ ] The same program without names serves plain HTTP and opens neither 443 nor 80
+- [ ] A route that waits on a lane works over it, on both loops
+- [ ] Each behavior above has a test. The ones that need a CA run from a committed script that
+      builds Pebble, as goose-acme's and Waddle's `scripts/pebble.sh` do, and skip without it
+- [ ] A program that doesn't import the module builds without goose-acme and OpenSSL, as
+      `test/tls/without_tls.goose` shows for `plod.tls`, and its cost per request is unchanged
+- [ ] `README.md`, `docs/reference.md` and a tutorial page show it, with the data directory, the
+      ports, running behind Cloudflare (Full (strict), since Flexible loops the redirect) and
+      the CA's terms. `docs/decisions.md` records the choice
+- [ ] A certificate from Let's Encrypt's staging service, for a public name. This needs a host
+      that the name reaches, so it may come after the rest
+
+## Done before
+
+goose-acme is a package of its own because goose-tls can't depend on an HTTP client, and other
+Goose servers can use it. Its hooks in goose-tls and goose-http are in place. A Plod server got
+and renewed a certificate from Pebble through a chooser on 2026-10-22, by hand and not committed.
+goose-acme's own tests cover its cache layout and file modes. For the earlier plan, see
+`git show f89613b7:tasks/049-acme.md`.
