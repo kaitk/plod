@@ -1,6 +1,6 @@
 // The certificate and key files, replaced while the site serves. check_pair
 // first, as its thread calls it: a pair that doesn't fit, or covers not every
-// name, leaves the one in use, and is logged once, when two checks in a row
+// name, or whose key others can read, leaves the one in use, and is logged once, when two checks in a row
 // find it. Then a running site, whose thread finds a new pair by itself while
 // a connection made before goes on.
 import std;
@@ -87,6 +87,15 @@ fn main() {
     check("the first pair again");
     assert(write_file("site.crt", ""));
     check("an empty certificate, once");
+    move_pair("first");
+    check("the first pair again");
+    // A new file, which the umask leaves readable to all.
+    assert(delete_file("site.key"));
+    move_pair("second");
+    check("another pair, whose key others can read");
+    check("still");
+    assert(make_private_c("site.key", false));
+    check("once they can't");
     move_pair("first");
     check("the first pair again");
     tls::free(names.table);

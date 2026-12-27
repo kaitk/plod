@@ -425,8 +425,9 @@ fn check_pair(site: const Serving&, cert: const u8[:], key: const u8[:], used: u
 }
 
 // The context of the certificate and key in files, and its problems, a line
-// each, or "" for one that serves every one of names. pair gets the files'
-// bytes, and where they are used's there's no context, and no problem.
+// each, or "" for one that serves every one of names, with a key that other
+// users can't read. pair gets the files' bytes, and where they are used's
+// there's no context, and no problem.
 fn read_pair(cert: const u8[:], key: const u8[:], names: const u8[:], pair: u8[>..]&,
              used: const u8[:] = "") -> tls::Context, u8[>..] {
     let none = tls::Context { .. };
@@ -439,6 +440,8 @@ fn read_pair(cert: const u8[:], key: const u8[:], names: const u8[:], pair: u8[>
         return none, str("the certificate file ", cert, " and the key file ", key, " don't load: ", tls::error_text());
     }
     var why: u8[>..] = [];
+    let mode = file_mode_c(key);
+    if mode >= 0 && mode & 4 != 0 { problem(why, str("other users can read the key file ", key, " (chmod o-r)")); }
     each_split(names, '\n') {
         if it.len > 0 && !tls::covers(ctx, it) { problem(why, str("the certificate file ", cert, " doesn't cover ", it)); }
     };
@@ -502,8 +505,6 @@ fn site_problems(site: const Site&, names: u8[>..]&) -> u8[>..] {
         var pair: u8[>..] = [];
         let ctx, bad = read_pair(site.cert, site.key, names, pair);
         if bad.len > 0 { problem(why, bad); } else { tls::free(ctx); }
-        let mode = file_mode_c(site.key);
-        if mode >= 0 && mode & 4 != 0 { problem(why, str("other users can read the key file ", site.key, " (chmod o-r)")); }
     } else if site.cert.len == 0 && site.key.len == 0 {
         if data_dir(site).len == 0 {
             problem(why, "no directory to keep the certificates in: set the site's data, or XDG_DATA_HOME or HOME");

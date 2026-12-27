@@ -389,8 +389,9 @@ with its path and query and status 308. Another host gets 421, and an unknown ch
 **Certificates.** One thread orders and renews them. It tries HTTP-01, which needs port 80
 reachable from the internet, and then TLS-ALPN-01, which needs port 443. New connections of
 every worker use a new certificate at once, and open ones go on. Files are read again every
-10 seconds and used once their contents change. A pair that doesn't load or doesn't cover the
-names is logged once, if the next check still finds it, and the one in use stays.
+10 seconds and used once their contents change. A pair that doesn't load, doesn't cover the
+names, or has a key that other users can read is logged once, if the next check still finds
+it, and the one in use stays.
 
 **Stopping.** `run_site` returns once the workers have ended, port 80 within a second or
 so, and the certificate thread within 5 seconds, or without it: an order cut short is made
