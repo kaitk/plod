@@ -98,6 +98,13 @@ fn main() {
     check("once they can't");
     move_pair("first");
     check("the first pair again");
+    // The same bytes in a new file, which others can read again.
+    assert(delete_file("site.key"));
+    move_pair("first");
+    check("its key open to others");
+    check("still");
+    assert(make_private_c("site.key", false));
+    check("once it isn't");
     tls::free(names.table);
 
     let port = ports(2);

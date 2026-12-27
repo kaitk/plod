@@ -12,6 +12,9 @@ another pair, whose key others can read: in use true, problem true, logged false
 still: in use true, problem true, logged true
 once they can't: in use false, problem false, logged false
 the first pair again: in use true, problem false, logged false
+its key open to others: in use true, problem true, logged false
+still: in use true, problem true, logged true
+once it isn't: in use true, problem false, logged false
 the first pair: 200 alt-svc h3=":443"; ma=86400 hello
 the second pair is served, and the first isn't: true
 the connection made before: 200 alt-svc h3=":443"; ma=86400 hello

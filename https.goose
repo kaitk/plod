@@ -250,7 +250,8 @@ fn with_site<RUN>(cfg: http::Config, site: const Site&) -> u8[>..] {
     if paired {
         let ctx, bad = read_pair(site.cert, site.key, names, pair);
         guard bad.len == 0 else { return copy(bad); }
-        publish_pair(table, names, ctx);
+        let unset = publish_pair(table, names, ctx);
+        guard unset.len == 0 else { return unset; }
     } else {
         let dir = str(data_dir(site), "/acme");
         write_line(str("plod: certificates and the account key are kept in ", dir));
@@ -406,17 +407,17 @@ thread_fn keep_pair(site: Serving, cert: u8[], key: u8[], pair: u8[]) {
 fn check_pair(site: const Serving&, cert: const u8[:], key: const u8[:], used: u8[>..]&, seen: u8[>..]&,
               told: u8[>..]&) {
     var now: u8[>..] = [];
-    let ctx, why = read_pair(cert, key, site.names, now, used);
+    let ctx, bad = read_pair(cert, key, site.names, now, used);
+    let why = if tls::ok(ctx) { publish_pair(site.table, site.names, ctx) } else { copy(bad) };
     if why.len == 0 {
         told.clear();
         if tls::ok(ctx) {
-            publish_pair(site.table, site.names, ctx);
             used.clear();
             used.append(now);
             write_line("plod: the new certificate is in use");
         }
     } else if why == seen && why != told {
-        each_split(why, '\n') { write_line(str("plod: the new certificate isn't used: ", it)); };
+        each_split(why, '\n') { write_line(str("plod: the certificate files can't be used: ", it)); };
         told.clear();
         told.append(why);
     }
@@ -427,21 +428,21 @@ fn check_pair(site: const Serving&, cert: const u8[:], key: const u8[:], used: u
 // The context of the certificate and key in files, and its problems, a line
 // each, or "" for one that serves every one of names, with a key that other
 // users can't read. pair gets the files' bytes, and where they are used's
-// there's no context, and no problem.
+// there's no context, and no problem but the key's mode.
 fn read_pair(cert: const u8[:], key: const u8[:], names: const u8[:], pair: u8[>..]&,
              used: const u8[:] = "") -> tls::Context, u8[>..] {
     let none = tls::Context { .. };
     guard read_file(cert, pair) else { return none, str("can't read the certificate file ", cert); }
     let chain = pair.len;
     guard read_file(key, pair) else { return none, str("can't read the key file ", key); }
-    guard used.len == 0 || pair[..] != used else { return none, []; }
+    var why: u8[>..] = [];
+    let mode = file_mode_c(key);
+    if mode >= 0 && mode & 4 != 0 { problem(why, str("other users can read the key file ", key, " (chmod o-r)")); }
+    guard used.len == 0 || pair[..] != used else { return none, why; }
     let ctx, loads = tls::server(pair[..chain], pair[chain..], split(SITE_PROTOCOLS, '\n'));
     guard loads else {
         return none, str("the certificate file ", cert, " and the key file ", key, " don't load: ", tls::error_text());
     }
-    var why: u8[>..] = [];
-    let mode = file_mode_c(key);
-    if mode >= 0 && mode & 4 != 0 { problem(why, str("other users can read the key file ", key, " (chmod o-r)")); }
     each_split(names, '\n') {
         if it.len > 0 && !tls::covers(ctx, it) { problem(why, str("the certificate file ", cert, " doesn't cover ", it)); }
     };
@@ -452,15 +453,18 @@ fn read_pair(cert: const u8[:], key: const u8[:], names: const u8[:], pair: u8[>
     return ctx, [];
 }
 
-// Sets ctx as every name's certificate, and frees this reference to it.
-fn publish_pair(table: tls::Table, names: const u8[:], ctx: tls::Context) {
+// Sets ctx as every name's certificate, and frees this reference to it. The
+// names it isn't set for, a line each, or "".
+fn publish_pair(table: tls::Table, names: const u8[:], ctx: tls::Context) -> u8[>..] {
+    var why: u8[>..] = [];
     if tls::not_after(ctx) < time() as i64 { write_line("plod: the certificate file's certificate has expired"); }
     each_split(names, '\n') {
         if it.len > 0 && !tls::set_certificate(table, it, ctx) {
-            write_line(str("plod: the certificate isn't set for ", it, ": ", tls::error_text()));
+            problem(why, str("the certificate can't be set for ", it, ": ", tls::error_text()));
         }
     };
     tls::free(ctx);
+    return why;
 }
 
 // Checks.
