@@ -273,7 +273,7 @@ scenario too ([Testing the application](../tutorial/16-testing.md#the-running-se
 ## 8.8 The application keeps its own runner
 
 Keep a `test/run_tests.py` in the application rather than install a shared one, as
-Goose and Plod each keep their own ([Tests](../decisions.md#tests)).
+Goose and Plod each keep their own ([Tests](../decision-history.md#tests)).
 [`testing/test/run_tests.py`](testing/test/run_tests.py) is about 140 lines of Python to
 copy. It finds the tests and scenarios, runs the small
 tests through the compiler's TinyCC and the fixtures through `goose --check`, serves

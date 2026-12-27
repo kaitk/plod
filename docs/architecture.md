@@ -9,8 +9,8 @@ schema uses all of the rest.
 
 This page explains how Plod works and why. The [tutorial](tutorial/README.md)
 builds a program step by step, the [reference](reference.md) lists every call, and the
-[generator reference](generator.md) says what the generator reads and writes. The dated
-decisions and the alternatives they rejected are in [Decisions](decisions.md).
+[generator reference](generator.md) says what the generator reads and writes.
+See [current decisions](decisions.md) for the trade-offs behind the design.
 
 ## How Goose shapes the package
 
@@ -35,7 +35,7 @@ spec.
   `plod::format_fields` writes any struct's fields as JSON, as serde's derived
   `Serialize` does, but a reader, a renamed key, or a left-out field still comes from
   code written by hand or from the generator
-  ([decisions](decisions.md#a-json-writer-from-a-structs-fields)).
+  ([decisions](decision-history.md#a-json-writer-from-a-structs-fields)).
 - **No shared memory.** Workers share nothing but `const` data and messages (§11.2).
   A cache, rate limiter, or session store lives in worker state or in lane data owned
   by a separate thread. Workers access lane data by mail.
@@ -223,7 +223,7 @@ work of a client that has gone. The ask's variant is all a waiting route keeps i
 state, and a route that never waits keeps nothing on the connection. The tutorial
 builds this from [work that waits](tutorial/11-waiting.md) to
 [limits](tutorial/13-limits.md), and
-[decisions](decisions.md#one-enum-of-jobs-per-lane) has the shapes it rejected.
+[decisions](decision-history.md#one-enum-of-jobs-per-lane) has the shapes it rejected.
 
 The lane is goose-http's `http::Lane`, in a `plod::Lane` with its enum: N
 boxes, one per thread, and the threads' ids, which `plod::lane_open` opens and spawns
@@ -277,7 +277,7 @@ the ask is waited past with `http::wait_on`, its limit kept, and replayed with
 `http::wake` at the route's next pause, two more mode bits. `plod::after_pass` is `own_waits` and a wake of the
 exchange itself, which goose-http delivers after the rest of the worker's pass: the first
 `WAKE` of a pass can commit every write the pass's routes made, and each answers once
-its commit is done ([decision](decisions.md#waiting-on-another-thread),
+its commit is done ([decision](decision-history.md#waiting-on-another-thread),
 [example](../examples/group-commit/main.goose)). One case function per variant
 handles every kind, because Goose can't keep a block to call at the next event.
 [Later calls](reference.md#4-later-calls) has each call and event.

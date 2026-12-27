@@ -308,7 +308,7 @@ short form stayed out of line. `on` now runs the block and returns in separate a
 ## Skip-based routing (2026-10-21)
 
 Adopted with block scopes only, on 2026-10-21
-([decisions](../../docs/decisions.md#the-api)): the package has no `bool`
+([decisions](../../docs/decision-history.md#the-api)): the package has no `bool`
 `plod::scope` now. The spike's programs that still use one, in today's form and in
 `if` chains, call `compact::scope`, the same function kept in `compact.goose`.
 `chain.goose` builds only against the package at `0fda9a2`, where its counts come

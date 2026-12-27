@@ -114,7 +114,7 @@ reply carries back at each wake, then the request state once the route has answe
 
 Since 2026-12-21, the package's `plod::ask` takes the variant of `Use` whose `resume`
 gets the reply, and the lane replies its answer alone, with no job carried back and no
-mark per lane ([decisions](../../docs/decisions.md#one-enum-of-jobs-per-lane)). The
+mark per lane ([decisions](../../docs/decision-history.md#one-enum-of-jobs-per-lane)). The
 programs here use that, so `expected.txt` shows the ask's variant at each wake, where
 the output above shows the mark and the job. The verdict and the code on this page are
 as the spike found them.
@@ -144,7 +144,7 @@ lanes run three `thread_fn`s, as `docs/best-practices/lanes/` has them today.
 Nothing tied that `U` to the lane the thread was opened for. The package typed the
 thread's end too (2026-10-19): each thread takes a `jobs: plod::Jobs<Reports>`, which
 `plod::lane_open<U>` checks, and calls `plod::lane(box, jobs)`, as `main.goose` now does
-([decisions](../../docs/decisions.md#one-enum-of-jobs-per-lane)).
+([decisions](../../docs/decision-history.md#one-enum-of-jobs-per-lane)).
 
 ## The request state holds the lane's mark
 
@@ -215,7 +215,7 @@ leaves the mark until goose-http resets the state for the next request.
 
 The package dropped the reset (2026-10-19): it cleared an upload's variant before the
 `CLOSED` that follows an early answer
-([decisions](../../docs/decisions.md#one-enum-of-jobs-per-lane)). `main.goose` now
+([decisions](../../docs/decision-history.md#one-enum-of-jobs-per-lane)). `main.goose` now
 prints the last mark the route set, as `expected.txt` has it.
 
 ## A catch-all run: caught when it doesn't reply

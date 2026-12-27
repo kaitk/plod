@@ -1,6 +1,6 @@
 # 05: Filling variable-size fields from JSON
 
-Checks an open question in [the decisions](../../docs/decisions.md#gooses-data-model-in-generated-code). Can a reader fill a struct's `u8[]` fields one key at a
+Checks an open question in [the decisions](../../docs/decision-history.md#gooses-data-model-in-generated-code). Can a reader fill a struct's `u8[]` fields one key at a
 time, in whatever order the JSON gives them? Or does in-place construction (spec
 §4.2-4.3) force it to collect the values first and build the struct once?
 

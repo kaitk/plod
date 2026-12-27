@@ -23,7 +23,7 @@ blocks only, as Actix's `web::scope`; the `bool` `rest::scope` is removed, and
 answering nothing after a route that took the request. `rest::scoped` is the building
 block for middleware that works after its block or adds fields, and goose-rest's
 `cors`, `timed`, `security_headers`, and `compressed` keep one name each
-([decisions](../../docs/decisions.md#the-api)). It depends on what `Router.bad` means,
+([decisions](../../docs/decision-history.md#the-api)). It depends on what `Router.bad` means,
 which goose-http's task 027 could change.
 
 On macOS, in quick runs at `acae7d3`, block scopes cost −74 to +149 instructions per
@@ -219,7 +219,7 @@ end of the block, runs only for requests no route took.
   word. Docs would cover that: the template for a program's middleware names its
   context type, and a scoped one builds on a block goose-rest provides. To measure: a
   route inside the request's route keeps both out of line
-  ([decisions](../../docs/decisions.md#inlining)), so the scopes that use a scoped
+  ([decisions](../../docs/decision-history.md#inlining)), so the scopes that use a scoped
   middleware pay for it, and the outside-only versions should cost nothing over
   today's. Neither is measured.
 - **Forward the leave in the same function.** One middleware for both places, which

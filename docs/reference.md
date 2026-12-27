@@ -734,7 +734,7 @@ timing: a body that fits arrives whole however slowly it's sent, and a longer on
 leaves the route even when it comes in one read. The code before the route,
 middleware included, runs at both calls, with its side effects in `plod::once`
 ([Middleware](#2-middleware),
-[decision](decisions.md#a-post-put-or-patch-route-gathers-its-body-first)). Passing a
+[decision](decision-history.md#a-post-put-or-patch-route-gathers-its-body-first)). Passing a
 byte limit to `cx.post(pattern, limit)`, `put`, or `patch` enforces it while the body is
 gathered: a `Content-Length` past `limit` is refused with 413 before the body is sent, a
 chunked body once it passes `limit`, and a body that arrived with the head before the

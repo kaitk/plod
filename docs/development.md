@@ -140,7 +140,7 @@ formatting commit; GitHub reads the file by itself.
 
 ### Run the tests by area
 
-The tests follow Goose's own convention ([decisions](decisions.md#tests)). Each
+The tests follow Goose's own convention ([decisions](decision-history.md#tests)). Each
 `test/<area>/<name>.goose` with a `main` is a test: a small program that asserts what it
 checks and prints it. Its standard output must match `test/expected/<name>.out`, every
 nonblank line of `test/expected/<name>.stderr`, where there is one, must occur in its

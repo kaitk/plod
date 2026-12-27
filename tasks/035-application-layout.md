@@ -67,7 +67,7 @@ tag (below) is that step, later.
    in its `routes.goose`, after the route that asks for each, in flow order; data access
    is `queries.goose`; a growing domain splits by operation into `routes/`.
 8. **Testing** (2026-10-15). Goose's own convention, which every one of these packages
-   follows ([decisions](../docs/decisions.md#tests)):
+   follows ([decisions](../docs/decision-history.md#tests)):
    - **A top-level `test/`, a folder per domain**: `test/projects/`, `test/entries/`.
      Each test is a small program that prints what it checks, against its golden file
      in `test/expected/`: the domain's rules as plain calls, and its routes,

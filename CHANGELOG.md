@@ -274,7 +274,7 @@ Breaking, and what a program changes:
   `REPLY`, as `plod::job` did. Each `resume` on a job's variant moves to a `Use`
   variant of the same name, with the fields it reads, so its body stays as it was
   ([reference](docs/reference.md#41-lanes),
-  [decision](docs/decisions.md#one-enum-of-jobs-per-lane)):
+  [decision](docs/decision-history.md#one-enum-of-jobs-per-lane)):
 
   ```rust
   // v0.6.0
@@ -830,7 +830,7 @@ Changed:
   that reads its body with `plod::body_in_pieces`, or answers before reading it, is
   `plod::route_on(cx, "POST", pattern)`; inside `plod::post`, `body_in_pieces` fails
   with 500 `body_already_read`. Middleware before the route still runs at both calls
-  ([decision](docs/decisions.md#a-post-put-or-patch-route-gathers-its-body-first)).
+  ([decision](docs/decision-history.md#a-post-put-or-patch-route-gathers-its-body-first)).
   `plod::post_body`, `plod::put_body`, and `plod::patch_body`, which `main` had for a
   while after `v0.5.17` and no release did, are gone: use the method form, with
   `plod::body(cx[, limit])` in the block. On HttpArena's unary-grpc, the entry's
@@ -981,7 +981,7 @@ Fixed:
   connection's fd, so two at once on one h2 connection, or on HTTP/3, where every
   exchange has fd -1, could send with each other's encoder: one client's bytes could
   reach another's response. Each now finds its own by its exchange's address
-  ([decision](docs/decisions.md#compression)).
+  ([decision](docs/decision-history.md#compression)).
 
 Changed:
 
@@ -1312,7 +1312,7 @@ Breaking changes, and what a program changes:
 
 Shorter routes: a program's routes are statements in a row, and scopes are blocks
 ([reference](docs/reference.md#1-context-and-routes),
-[decision](docs/decisions.md#the-api)).
+[decision](docs/decision-history.md#the-api)).
 
 - `rest::get`, `post`, `put`, `patch`, and `delete` match a method and a pattern, take
   the request, and run their block. The routes and scopes after a route that took the
@@ -1332,7 +1332,7 @@ Shorter routes: a program's routes are statements in a row, and scopes are block
   saves a copy of `rest::Cx` per request. Regenerate a router to take it.
 
 goose-http's parts in place of goose-rest's own copies
-([decisions](docs/decisions.md#waiting-on-another-thread)).
+([decisions](docs/decision-history.md#waiting-on-another-thread)).
 
 - Gathered bodies, collected replies, and the fields middleware keeps for a later answer
   are runs of goose-http's gather pool, in place of goose-rest's own spill. Each is
@@ -1344,7 +1344,7 @@ goose-http's parts in place of goose-rest's own copies
   route a `CLOSED`.
 
 WebSocket and HTTPS, each in a module `rest` doesn't import, made of goose-http's parts
-([decisions](docs/decisions.md#websocket-and-https)).
+([decisions](docs/decision-history.md#websocket-and-https)).
 
 - `rest.websocket`: `rest::ws_upgrade(cx, ws, u, protocol)` answers a WebSocket's
   handshake with 101, its `http::WebSocket` promised its bytes from the gather pool, and
