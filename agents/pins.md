@@ -1,16 +1,11 @@
 # Dependency pins
 
-Prefer full commit hashes on work branches while related packages change together.
-Push temporary branches as needed. Batch changes in each dependency before tagging it.
+Keep existing pins while they meet the task's needs. For unreleased changes,
+a work branch can pin a full commit hash to avoid tagging every iteration.
 
-Only release tags may pin packages and Goose on `main`. Before pushing to `main`,
-check the final imports and build pins, replace development hashes with tags and
-test that combination. If a needed commit has no tag yet, keep the dependent
-change on its branch. Local compiler overrides are fine.
-
-Pushing to `main` does not require a release. Tag when consumers need a release.
-Keep release examples on the published versions until then. Move pins when the
-work needs a change. A newer tag alone requires no update.
+Before pushing to `main`, verify that package and compiler pins use release
+tags and test that combination. A push to `main` does not require a release.
+Update release examples when publishing.
 
 ## Goose
 

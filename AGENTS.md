@@ -46,9 +46,8 @@
 
 ## Test and push
 
-- Prefer full dependency hashes during development. Use only release tags for
-  dependency and compiler pins on `main`. Batch releases across related work.
-
+- Use release tags for dependency and compiler pins on `main`. Work branches
+  may use full commit hashes for unreleased changes.
 - Run `scripts/test.sh`. Put small Goose programs in `test/<area>/`, expected
   output in `test/expected/` and compile failures in `// error:` fixtures.
 - Commit with one imperative sentence of at most 72 characters, without a body
