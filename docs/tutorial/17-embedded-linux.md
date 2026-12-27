@@ -37,4 +37,4 @@ covers the setup, and how it measures.
 ---
 
 [Index](README.md) · Previous: [16. Testing the application](16-testing.md) · Next:
-[Best practices](../best-practices/README.md)
+[18. HTTPS](18-https.md)

@@ -1,0 +1,8 @@
+GET /hello/goose 200 hello, goose
+GET /hello/goose 200 hello, goose
+the site can start
+the name 'localhost' is a single label, which no public CA issues for
+the name '192.0.2.1' is an IP address, which a TLS client never sends as a name
+exit 1
+a certificate file needs a key file
+exit 1

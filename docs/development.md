@@ -27,6 +27,9 @@ compression.goose plod::compressed, a module plod doesn't import (goose-compress
 websocket.goose   plod::ws_upgrade and ws_read, a module plod doesn't import (goose-hash)
 jwt.goose         plod::jwt_bearer, jwt_verify, and jwt_sign, a module plod doesn't import (goose-hash)
 tls.goose         plod::serve over HTTPS, a module plod doesn't import (goose-tls)
+h3.goose          plod::serve over HTTPS and HTTP/3, a module plod doesn't import (goose-tls)
+https.goose       plod::run_site, a site with its certificates, a module plod doesn't
+                  import (goose-tls, goose-acme, goose-hash)
 protobuf.goose    Protocol Buffers' wire format, pb_fields and pb_put_*, a module plod doesn't import
 grpc.goose        gRPC's unary calls, a module plod doesn't import
 grpc_gzip.goose   gzip for plod.grpc's messages, a module plod doesn't import (goose-compress)
@@ -74,8 +77,8 @@ unpacked there (2026-10-15).
 
 ## Build and test
 
-The tests need git, `curl`, and a C compiler; `test/tls/`'s also
-need CMake and OpenSSL 3's headers, for goose-tls
+The tests need git, `curl`, and a C compiler; `test/tls/`'s, `test/https/`'s, and
+the HTTPS tutorial's also need CMake and OpenSSL 3's headers, for goose-tls
 ([its setup](https://github.com/kaitk/goose-tls/blob/main/docs/development.md#openssl)),
 and don't run on Windows; the TypeScript helper's tests also need Node or Bun
 ([below](#run-the-typescript-helpers-tests)). On Ubuntu or Debian:
@@ -175,6 +178,22 @@ A test's root declares the package as `import plod from "../../";`, and `test/` 
 module of the package by name once it declares the package: `test/generator/` imports
 `gen/gen.goose` as `import plod.gen.gen;`. Goose traps met while writing the generator
 and its tests are in [known issues](known-issues.md#goose).
+
+### Run a site against Pebble
+
+`scripts/test.sh` runs `test/https/`, where a site's certificates come from files. Those from
+a CA have a script of their own, which runs `plod.https` against
+[Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test CA, on this machine:
+
+```sh
+scripts/pebble.sh
+```
+
+It covers HTTP-01, TLS-ALPN-01 where port 80 can't be reached, a restart with the CA down,
+renewal while clients keep asking, and stops during an order, in about two minutes. It needs
+Go, which builds Pebble into `build/pebble/` at the first run, and skips without it. It uses
+ports 5001, 5002, 5080, 5443, 8053, 8055, 14000, and 15000 on `127.0.0.1`. No test contacts
+Let's Encrypt.
 
 ### macOS
 

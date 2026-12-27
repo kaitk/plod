@@ -124,6 +124,8 @@ fi
 # with several programs. A requests.sh under a program's test/ is one of its
 # scenarios, which its own test/run_tests.py runs.
 programs=$(find "$root/docs/tutorial" "$root/docs/best-practices" -name requests.sh ! -path '*/test/*' -exec dirname {} \; | sort)
+# plod.https needs OpenSSL, not yet set up on Windows (test/run_tests.py).
+case $(uname -s) in MINGW* | MSYS*) programs=$(echo "$programs" | grep -v '/18-https$') ;; esac
 step "test-examples.sh"
 # shellcheck disable=SC2086
 "$root/scripts/test-examples.sh" "$root"/examples/*/ $programs

@@ -65,7 +65,8 @@ state in `cx.app`, starts the request state `cx.state` fresh for each request, a
 calls the program's handler with one context, `cx`. Over HTTPS, with the optional
 module `plod.tls`, goose-http's loop decrypts the bytes before they reach `serve`, and
 over HTTP/3, with `plod.h3`, its QUIC turns each request stream into the same events,
-so the path below is the same. The handler is plain code:
+so the path below is the same. The handler is plain code
+([a site with HTTPS](#a-site-with-https) has the threads around it):
 
 ```rust
 fn handle(cx) {
@@ -316,6 +317,32 @@ A WebSocket is an upgrade whose bytes `plod::ws_read` reads as frames, in the op
 module `plod.websocket`. Its `http::WebSocket` lives in the program's state too, and a
 message not yet whole in the gather pool, promised its most at the upgrade and refused
 there with 503, as a body is.
+
+## A site with HTTPS
+
+`plod.https`'s `run_site` runs on `main`'s thread, and starts these beside the program's own:
+
+| Thread | Does | Uses |
+|---|---|---|
+| The workers, `http::run`'s | Run the program's `plod::serve` with port 443's TCP and UDP listeners | The table of certificates, at each ClientHello |
+| Port 80's, one goose-http loop | Answers challenges, 308, 404, and 421 | The challenges that are open |
+| goose-acme's, or the files' | Orders and renews, or reads the files again | Writes the table and the challenges |
+
+It works in this order, and an early return closes and frees what it has opened:
+
+1. Check the site and `Config`. Return if a stop has already come.
+2. Open every listener in `main`, so that a taken port comes back as a reason. Clients wait
+   in the backlog.
+3. Make the table, and publish the certificates on disk or in the files.
+4. Start port 80's thread, which the CA's check needs, and then the workers.
+5. After the workers, end port 80's thread, and then the certificates' thread, which nothing
+   answers a challenge from any more. Free the table only if that thread has ended in time;
+   otherwise it lasts until the process ends.
+
+`plod::Serving`, which each worker gets, is flat: the table's handle, and the names in a
+fixed array. `serve` wraps the same event handling as `plod.h3`'s forms, and checks the
+host at a request's first event only, so later calls of a route that waits don't repeat it.
+It adds `Alt-Svc` through `http::Reply.common`, which goose-http writes into every head.
 
 ## The generator
 

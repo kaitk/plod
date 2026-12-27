@@ -25,6 +25,8 @@ the bodies it gathers ([Extractors](#3-extractors)), the replies `plod::ask` wai
 ([Lanes](#41-lanes)), and what the middleware keeps for an answer at a later call
 ([Middleware](#2-middleware)). `plod::serve_epoll` has
 the same forms, and the module `plod.tls` adds both with HTTPS ([HTTPS](#13-https)).
+The module `plod.https` runs a whole site: its certificates, port 443, and port 80
+([A site with HTTPS](#14-a-site-with-https)).
 
 **`main`.** `plod::run(cfg, worker)` and `plod::run(cfg, app, worker)` are `http::run`
 for a program's `main`: they take the port from the first argument when there is one,
@@ -207,6 +209,10 @@ same cookie. Neither helper stores cookies or adds request state.
 
 ### 1.3 HTTPS
 
+To serve named hosts on port 443 with certificates from a CA or from files, use
+[a site](#14-a-site-with-https). This section is for a program that makes its own TLS
+contexts.
+
 `plod::serve` and `plod::serve_epoll` with HTTPS are in the module `plod.tls`, which
 `plod` doesn't import, so a program without it builds without goose-tls and OpenSSL. To
 use them, declare goose-tls in the root file at the reference goose-http's `tls.goose`
@@ -288,9 +294,112 @@ thread_fn worker(cfg: http::Config, ctx: tls::Context) {
 ```
 
 HTTP/3 is off unless a listener asks, since it costs more per request than h2, and
-Plod adds no `Alt-Svc`. Routes wait there as on h2, on a lane, a pause, or a pass. The
+these forms add no `Alt-Svc`. Routes wait there as on h2, on a lane, a pause, or a pass. The
 rest is goose-http's
 ([HTTP/3](https://github.com/kaitk/goose-http/blob/main/docs/api.md#http3)).
+
+### 1.4 A site with HTTPS
+
+The module `plod.https` serves the hosts a program names, with nothing in front of it. It
+isn't imported by `plod`, so a program without it builds without goose-acme, goose-tls, and
+OpenSSL. The root file declares goose-tls, goose-acme, and goose-hash beside goose-http:
+
+```rust
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import tls from "github.com/kaitk/goose-tls@b55ecfd414ff4fc7a75abab62f3ddce43b6ab232";
+import acme from "github.com/kaitk/goose-acme@a890b030efbe8f9e49b7af9f3e68dd8cccc7e9f5";
+import hash from "github.com/kaitk/goose-hash@v0.0.10";
+import plod from "github.com/kaitk/plod@<tag>";
+import plod.https;
+
+thread_fn worker(cfg: http::Config, app: App, site: plod::Serving) {
+    var a = app;
+    http::exit_on_error(plod::serve(cfg, a, St { .. }, site, handle, resume, mail));
+}
+
+fn main() {
+    http::exit_on_error(http::stop_on_signals());
+    var site = plod::Site { .. };
+    site.names.push("example.com");
+    let problem = plod::run_site(http::Config { .. }, site, App { .. }, worker);
+    if problem.len > 0 { write_stderr(str(problem, "\n")); exit(1); }
+}
+```
+
+The names decide what it serves:
+
+- **No names:** plain HTTP, on `Config`'s address and port.
+- **Names:** HTTPS on port 443, with a certificate for each name from Let's Encrypt, and
+  port 80. Running it accepts the CA's terms of service, which goose-acme logs.
+- **Names, and a certificate and key file:** HTTPS on port 443 with that pair, and port 80.
+
+`plod::Site` has these fields:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `data` | `$XDG_DATA_HOME/plod`, or `~/.local/share/plod` | The directory for the account key and the certificates, in `acme/` there. Logged at the start. A container must mount it, or each start orders new certificates |
+| `cert`, `key` | none | A certificate chain and its key, PEM files |
+| `https_port`, `http_port` | 443, 80 | The ports to bind, as behind a port mapping. Redirects and `Alt-Svc` name 443 whatever they are |
+| `directory` | Let's Encrypt | The CA's ACME directory, an https URL |
+| `ca` | the system's store | The PEM file that `directory`'s own certificate chains to, for a private CA |
+| `names` | none | The site's DNS names, without wildcards. Lower case, a final dot, and repeats don't matter |
+
+| Call | Does |
+|---|---|
+| `plod::run_site(cfg, site, worker)`, `plod::run_site(cfg, site, app, worker)` | Opens the ports, gets the certificates, and runs the workers, each `worker(cfg, serving)` or `worker(cfg, app, serving)`, as `http::run` does. Returns `""` after a stop, or why the site can't be served, a line for each problem. It handles no signals: call `http::stop_on_signals` first |
+| `plod::serve(cfg, app, fresh, serving)` with a block, `(..., handle, resume, mail)`, or `(..., handle, resume, mail, ended)` | `plod::serve`'s forms, for that worker. It makes and frees the TLS server |
+| `plod::check_site(site)` | The problems with the site's names, files, and settings, a line each, or `""`. It opens no port, asks no CA, and creates no file |
+
+**What stops the start.** `check_site` reports the first five, `run_site` all of them:
+
+- a name that isn't a DNS name, or, for Let's Encrypt, one that no public CA issues for: a
+  single label, or one under `.local`, `.internal`, `.home.arpa`, or `.test`. Another
+  `directory`, or a pair of files, allows any DNS name. An IP address is always refused,
+  since a client sends none as its name;
+- names that take more than 4,096 bytes together, a line each;
+- one file without the other or without names, or a pair that doesn't load, doesn't cover
+  every name, or whose key other users can read. Its group may read it. Windows has no such
+  check;
+- no data directory: `data` empty, with neither `XDG_DATA_HOME` nor `HOME` set;
+- a port that isn't from 1 to 65535, the same port twice, a `directory` that isn't an https
+  URL, or a `ca` file that doesn't load;
+- beside names, a `Config` with `tls`, `h3`, `h2c`, `listeners`, or a Unix socket's address;
+- a port that can't be bound, or a data directory that can't be written.
+
+A CA that can't be reached or refuses stops nothing. The certificates in the data directory
+are served, and the others are tried again.
+
+**Port 443** serves HTTP/1.1, HTTP/2, and HTTP/3, the last over UDP. `Config.address` is
+honored; an empty one listens on IPv6 and IPv4, or on IPv4 where IPv6 is off.
+
+- A client that sends no name, or one without a certificate, is refused with the TLS alert
+  `unrecognized_name`. A health check by address therefore needs the name, as
+  `curl --resolve example.com:443:127.0.0.1 https://example.com/health` sends it, or can only
+  check that the port takes a connection.
+- A request whose `Host` or `:authority` isn't one of the names gets 421
+  `misdirected_request`, before middleware, routes, and `ended`. A port in it, case, and one
+  final dot don't matter.
+- Answers over TCP carry `Alt-Svc: h3=":443"; ma=86400`, so that browsers move to HTTP/3.
+  The few that goose-http writes before the handler, such as 400 and 431, don't.
+
+**Port 80** has a thread of its own with small limits, and never runs a route. It answers the
+CA's challenges and sends any other request for one of the names to `https://` that name,
+with its path and query and status 308. Another host gets 421, and an unknown challenge 404.
+
+**Certificates.** One thread orders and renews them. It tries HTTP-01, which needs port 80
+reachable from the internet, and then TLS-ALPN-01, which needs port 443. New connections of
+every worker use a new certificate at once, and open ones go on. Files are read again every
+10 seconds and used once their contents change. A pair that doesn't load or doesn't cover the
+names is logged once, if the next check still finds it, and the one in use stays.
+
+**Stopping.** `run_site` returns once the workers have ended, port 80 within a second or
+so, and the certificate thread within 5 seconds, or without it: an order cut short is made
+again at the next start. The process's loops have then stopped for good (`http::stop`).
+
+**Behind a proxy or a CDN**, HTTPS must reach the program. Cloudflare's Full (strict) mode
+works; Flexible asks port 80, whose redirect it follows in a loop.
+
+Windows has no TLS listeners in goose-http, so a site with names doesn't start there.
 
 ## 2. Middleware
 

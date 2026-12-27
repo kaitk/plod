@@ -34,6 +34,7 @@ what the page shows matches what the code does.
 15. [Long responses and files](15-long-responses.md): `plod::begin`, `plod::send`, an export in pieces, `plod::file`, Server-Sent Events with `plod::pause`
 16. [Testing the application](16-testing.md): a whole route with its jobs, use cases played, routes given a reply, timing over HTTP
 17. [Embedded Linux](17-embedded-linux.md): one worker and small limits on a board
+18. [HTTPS](18-https.md): `plod::Site`, `plod::run_site`, a certificate for each name, ports 80 and 443
 
 ## Where to go next
 

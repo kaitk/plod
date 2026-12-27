@@ -67,6 +67,10 @@ pass their tests on arm64 Linux. It provides:
   ([reference](docs/reference.md#2-middleware)).
 - **WebSocket and HTTPS**, in optional modules: TLS 1.3, with h2 or HTTP/1.1 by ALPN
   ([reference](docs/reference.md#13-https)).
+- **A site with HTTPS**, in an optional module: a certificate for each name from Let's
+  Encrypt or from files, HTTP/1.1, HTTP/2, and HTTP/3 on port 443, and redirects from
+  port 80, with no proxy in front. Linux and macOS
+  ([tutorial](docs/tutorial/18-https.md), [reference](docs/reference.md#14-a-site-with-https)).
 - **Protocol Buffers**, in an optional module: the binary wire format, read into your
   own types without allocating, and written
   ([reference](docs/reference.md#7-protocol-buffers)); and gRPC's unary calls, in
@@ -93,10 +97,10 @@ Plod and its optional modules use these Goose packages, each in a repository of 
 | Package | What it does | Used by |
 |---|---|---|
 | [goose-http](https://github.com/kaitk/goose-http) | The server: HTTP/1.1 and h2, a loop per worker, lanes, and mail between threads | Plod itself |
-| [goose-tls](https://github.com/kaitk/goose-tls) | A TLS 1.3 server in Goose, and a client, over OpenSSL 3 | `plod.tls` |
-| [goose-acme](https://github.com/kaitk/goose-acme) | Certificates from Let's Encrypt or any ACME CA, through HTTP-01 or TLS-ALPN-01 | HTTPS without a proxy |
+| [goose-tls](https://github.com/kaitk/goose-tls) | A TLS 1.3 server in Goose, and a client, over OpenSSL 3 | `plod.tls`, `plod.h3`, and `plod.https` |
+| [goose-acme](https://github.com/kaitk/goose-acme) | Certificates from Let's Encrypt or any ACME CA, through HTTP-01 or TLS-ALPN-01 | `plod.https` |
 | [goose-compress](https://github.com/kaitk/goose-compress) | gzip, deflate, and zstd encoders, whole or streamed, and gzip and zstd decoders | `plod.compression`, and `plod.grpc_gzip` |
-| [goose-hash](https://github.com/kaitk/goose-hash) | SHA-1, SHA-256, HMAC, PBKDF2, and secure random bytes | `plod.websocket`'s handshake, and `plod.jwt` |
+| [goose-hash](https://github.com/kaitk/goose-hash) | SHA-1, SHA-256, HMAC, PBKDF2, and secure random bytes | `plod.websocket`'s handshake, `plod.jwt`, and `plod.https` |
 | [goose-postgres](https://github.com/kaitk/goose-postgres) | The PostgreSQL protocol, with pipelined queries and no I/O of its own | A lane's database |
 | [goose-sqlite](https://github.com/kaitk/goose-sqlite) | SQLite, built from the amalgamation it carries | A lane's database, or a route's |
 
