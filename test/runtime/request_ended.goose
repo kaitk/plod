@@ -9,7 +9,7 @@
 // rather than printed, and the golden file is the same everywhere.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import http.hpack;
 import http.h2frame;
 import http.shared;

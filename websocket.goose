@@ -3,7 +3,7 @@
 // needs goose-hash, which its root file declares at the tag goose-http's
 // websocket.goose names:
 //
-//   import http from "github.com/kaitk/goose-http@v0.8.31";
+//   import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 //   import hash from "github.com/kaitk/goose-hash@v0.0.10";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.websocket;
@@ -13,7 +13,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import http.websocket;
 

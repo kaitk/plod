@@ -1,7 +1,7 @@
 // plod::route: an answer, a failure from two calls below it, one with text
 // the failure owns, and a failure after an answer, which leaves it.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import plod from "../../";
 import expect from "../";
 import common;

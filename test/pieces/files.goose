@@ -6,7 +6,7 @@
 // call's mark, on each answer that serves a file and on no error. Writes
 // test_files/ in the working directory.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import plod from "../../";
 import expect from "../";
 import common;

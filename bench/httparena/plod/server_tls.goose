@@ -3,9 +3,9 @@
 // ALPN chooses, with HTTP/3 on UDP 8443 beside it.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import compress from "github.com/kaitk/goose-compress@v0.1.8";
-import tls from "github.com/kaitk/goose-tls@v0.0.11";
+import tls from "github.com/kaitk/goose-tls@b55ecfd414ff4fc7a75abab62f3ddce43b6ab232";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import pg from "github.com/kaitk/goose-postgres@v0.0.24";
 import plod from "github.com/kaitk/plod@v0.5.32";
@@ -15,11 +15,10 @@ import app;
 
 thread_fn worker(cfg: http::Config, ctx: tls::Context) {
     var server = http::tls_server(ctx);
-    var h3 = plod::h3_server(ctx, St { .. });
+    var h3 = plod::h3_server(St { .. });
     var app = App { db: pg::pool(db_cfg, per_worker) };
     let e = plod::serve(cfg, app, St { .. }, server, h3) { cx => on_call(cx); };
     pg::close(app.db);
-    http::release(h3);
     http::release(server);
     if e.code != 0 { http::report(e); }
 }

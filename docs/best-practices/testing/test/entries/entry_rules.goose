@@ -1,7 +1,7 @@
 // The entries' rules, called as plain functions. The clock is a parameter,
 // so each case is the same on every run.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import plod from "../../../../../";
 import app from "../../";
 

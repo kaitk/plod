@@ -9,7 +9,7 @@
 // fixed: each request goes through plod::on_event, the code plod::serve
 // runs, and each reply message addressed to it comes back as a REPLY.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import plod from "../../";
 import .api_gen;
 import .app;

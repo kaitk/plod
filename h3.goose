@@ -3,32 +3,31 @@
 // TLS on the same listener, and costs more per request than h2, so it's served
 // only where a program imports this module and a listener asks:
 //
-//   import http from "github.com/kaitk/goose-http@v0.8.31";
-//   import tls from "github.com/kaitk/goose-tls@v0.0.11";
+//   import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+//   import tls from "github.com/kaitk/goose-tls@b55ecfd414ff4fc7a75abab62f3ddce43b6ab232";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.h3;
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
-import tls from "github.com/kaitk/goose-tls@v0.0.11";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import tls from "github.com/kaitk/goose-tls@b55ecfd414ff4fc7a75abab62f3ddce43b6ab232";
 import http.tls;
 import http.h3;
 
-// A worker's HTTP/3 server for serve with state that starts as fresh, on its
-// own reference to ctx, whose ALPN protocols must list "h3". http::release
-// frees it once serve has returned.
-fn h3_server<S>(ctx: tls::Context, fresh: S) -> http::H3ServerOf<Slot<S>> {
-    return http::h3_server(ctx, Slot<S> { state: fresh });
+// A worker's HTTP/3 server for serve with state that starts as fresh.
+// Its connections are the TlsServer's beside it, whose context, or the one its
+// chooser moves a connection to, must list "h3".
+fn h3_server<S>(fresh: S) -> http::H3ServerOf<Slot<S>> {
+    return http::h3_server(Slot<S> { state: fresh });
 }
 
 // serve, with TLS as plod.tls's serve gives it, and HTTP/3 with h3 on the
 // listeners with h3. Its block repeats serve's.
 //
 //   var server = http::tls_server(ctx);
-//   var h3 = plod::h3_server(ctx, St { .. });
+//   var h3 = plod::h3_server(St { .. });
 //   plod::serve(cfg, app, St { .. }, server, h3) { cx => handle(cx) };
-//   http::release(h3);
 //   http::release(server);
 fn serve<A, S, C, H>(cfg: http::Config, app: A&, fresh: S, server: http::TlsServerOf<C>&,
                      h3: http::H3ServerOf<Slot<S>>&) -> http::Error {

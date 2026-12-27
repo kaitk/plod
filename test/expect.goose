@@ -7,7 +7,7 @@
 namespace expect;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 
 // A stream as the loop gives an exchange, for a test that plays the loop:
 // its address in box, in slot, and room in the worker's timer table for 16

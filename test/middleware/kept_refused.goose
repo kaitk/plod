@@ -6,7 +6,7 @@
 // 503 too. A route whose job plod::ask sent before the budget refused the
 // fields gets 500, with no Retry-After to send the job again.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import plod from "../../";
 import expect from "../";
 

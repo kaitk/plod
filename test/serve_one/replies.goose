@@ -6,7 +6,7 @@
 // whole and in pieces, and with messages narrower than the job, a timeout,
 // and a wait with no wake left.
 import std;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import plod from "../../";
 import expect from "../";
 

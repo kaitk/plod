@@ -5,17 +5,18 @@
 // are goose-tls's, each trusting the one certificate it should get.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.31";
-import tls from "github.com/kaitk/goose-tls@v0.0.11";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import tls from "github.com/kaitk/goose-tls@b55ecfd414ff4fc7a75abab62f3ddce43b6ab232";
 import plod from "../../";
 import plod.tls;
 
 struct Chooser { challenge: tls::Context }
 
-fn http::tls_hello(c: Chooser&, conn: tls::Conn) {
+fn http::tls_hello(c: Chooser&, conn: tls::Conn) -> bool {
     if tls::server_name(conn) == "acme.test" && tls::offers(conn, "acme-tls/1") {
-        tls::use_context(conn, c.challenge);
+        return tls::use_context(conn, c.challenge);
     }
+    return true;
 }
 
 fn handle(cx) {

@@ -3,7 +3,7 @@
 // Content-Length and while gathering a chunked body in route_before_body.
 import std;
 import json;
-import http from "github.com/kaitk/goose-http@v0.8.31";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
 import plod from "../../";
 import expect from "../";
 import common;

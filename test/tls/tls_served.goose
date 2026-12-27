@@ -6,8 +6,8 @@
 // got of them.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.8.31";
-import tls from "github.com/kaitk/goose-tls@v0.0.11";
+import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import tls from "github.com/kaitk/goose-tls@b55ecfd414ff4fc7a75abab62f3ddce43b6ab232";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "../../";
 import expect from "../";
@@ -67,10 +67,9 @@ fn mail_forms(cfg: http::Config, ctx: tls::Context) {
     var server = http::tls_server(ctx);
     var app = plod::NoState { .. };
     plod::serve(cfg, app, St { .. }, server, route, resume, mail);
-    var h3 = plod::h3_server(ctx, St { .. });
+    var h3 = plod::h3_server(St { .. });
     plod::serve(cfg, app, St { .. }, server, h3, route, resume, mail);
     plod::serve_epoll(cfg, app, St { .. }, server, h3, route, resume, mail);
-    http::release(h3);
     http::release(server);
 }
 

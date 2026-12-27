@@ -85,7 +85,6 @@ Planned:
 - JWTs signed with RS256 and ES256, and JWKS.
 - Sessions and rate limiting. Until then, read cookies with `plod::cookie`, and rely
   on goose-http's per-connection limits.
-- HTTP/3 for routes that wait. It works today for routes that answer at once.
 
 ## Packages
 
