@@ -29,7 +29,8 @@ update their verdicts, the setup in `docs/development.md` and the links in
 The import in `plod.goose` selects goose-http. Use `scripts/move-http-pin.sh REF`
 with a full hash or a tag to update imports together. Match goose-compress,
 goose-hash and goose-tls to the references in goose-http's `compression.goose`,
-`websocket.goose` and `tls.goose`. Check the spike READMEs when changing the
+`websocket.goose` and `tls.goose`. `https.goose` selects goose-acme, which must
+import the same goose-http, goose-tls and goose-hash. Check the spike READMEs when changing the
 tested version. The quick start and `docs/tutorial/01-running.md` use the
 published Plod and goose-http pair.
 
