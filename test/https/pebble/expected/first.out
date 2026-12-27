@@ -1,0 +1,19 @@
+a certificate each: true
+one.plod.test
+  HTTP/1.1 / 200, HTTP/2 the same: true
+  HTTP/3 with its certificate: true, true
+  HTTP/1.1 /double/4 200, HTTP/2 the same: true
+  HTTP/3 with its certificate: true, true
+  HTTP/1.1 /events 200, HTTP/2 the same: true
+  HTTP/3 with its certificate: true, true
+two.plod.test
+  HTTP/1.1 / 200, HTTP/2 the same: true
+  HTTP/3 with its certificate: true, true
+  HTTP/1.1 /double/4 200, HTTP/2 the same: true
+  HTTP/3 with its certificate: true, true
+  HTTP/1.1 /events 200, HTTP/2 the same: true
+  HTTP/3 with its certificate: true, true
+three.plod.test is refused: true, over QUIC true
+127.0.0.1 is refused: true, over QUIC true
+port 80 redirects: true
+run_site: ''
