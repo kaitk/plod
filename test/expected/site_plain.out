@@ -1,0 +1,10 @@
+GET / 200 hello
+GET /double/21 200 42
+GET /events 200 data: left 2
+
+data: left 1
+
+
+GET /none 404 {"error":"not_found"}
+the site's ports are open: false
+run_site: ''

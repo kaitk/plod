@@ -1,0 +1,147 @@
+GET /
+  HTTP/1.1 200 alt-svc h3=":443"; ma=86400 hello
+  HTTP/2   200 alt-svc h3=":443"; ma=86400 hello
+  HTTP/3   200 hello
+GET /double/21
+  HTTP/1.1 200 alt-svc h3=":443"; ma=86400 42
+  HTTP/2   200 alt-svc h3=":443"; ma=86400 42
+  HTTP/3   200 42
+GET /events
+  HTTP/1.1 200 alt-svc h3=":443"; ma=86400 data: left 2
+
+data: left 1
+
+
+  HTTP/2   200 alt-svc h3=":443"; ma=86400 data: left 2
+
+data: left 1
+
+
+  HTTP/3   200 data: left 2
+
+data: left 1
+
+
+GET /error
+  HTTP/1.1 503 alt-svc h3=":443"; ma=86400 {"error":"not_now"}
+  HTTP/2   503 alt-svc h3=":443"; ma=86400 {"error":"not_now"}
+  HTTP/3   503 {"error":"not_now"}
+GET /none
+  HTTP/1.1 404 alt-svc h3=":443"; ma=86400 {"error":"not_found"}
+  HTTP/2   404 alt-svc h3=":443"; ma=86400 {"error":"not_found"}
+  HTTP/3   404 {"error":"not_found"}
+POST
+  HTTP/1.1 200 alt-svc h3=":443"; ma=86400 body
+  HTTP/2   200 alt-svc h3=":443"; ma=86400 body
+the whole answer over HTTP/1.1
+HTTP/1.1 200 OK
+Alt-Svc: h3=":443"; ma=86400
+Connection: close
+Content-Type: text/plain; charset=utf-8
+Content-Length: 5
+
+hello
+over IPv6
+  200 alt-svc h3=":443"; ma=86400 hello
+  308 
+host three.example
+  HTTP/1.1 421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/2   421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/3   421 {"error":"misdirected_request"}
+host ONE.example.:443
+  HTTP/1.1 200 alt-svc h3=":443"; ma=86400 hello
+  HTTP/2   200 alt-svc h3=":443"; ma=86400 hello
+  HTTP/3   200 hello
+host one.example..
+  HTTP/1.1 421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/2   421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/3   421 {"error":"misdirected_request"}
+host one.example:x
+  HTTP/1.1 421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/2   421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/3   421 {"error":"misdirected_request"}
+host [::1]:443
+  HTTP/1.1 421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/2   421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/3   421 {"error":"misdirected_request"}
+host 127.0.0.1
+  HTTP/1.1 421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/2   421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/3   421 {"error":"misdirected_request"}
+host example
+  HTTP/1.1 421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/2   421 alt-svc h3=":443"; ma=86400 {"error":"misdirected_request"}
+  HTTP/3   421 {"error":"misdirected_request"}
+421 with a body, and then another request
+HTTP/1.1 421 
+Alt-Svc: h3=":443"; ma=86400
+Content-Type: application/json
+Content-Length: 31
+
+{"error":"misdirected_request"}HTTP/1.1 200 OK
+Alt-Svc: h3=":443"; ma=86400
+Connection: close
+Content-Type: text/plain; charset=utf-8
+Content-Length: 5
+
+hello
+a name without a certificate
+  TLS over TCP: unrecognized_name
+  QUIC: closed, 368
+no name
+  TLS over TCP: unrecognized_name
+  QUIC: closed, 368
+port 80
+  "GET /a/b?c=d&e HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://one.example/a/b?c=d&e
+  "POST /a HTTP/1.1\r\nHost: TWO.example.:8080\r\nContent-Length: 5\r\n\r\nhello"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://two.example/a
+  "GET //evil.example/a HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://one.example//evil.example/a
+  "GET /\\evil.example HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://one.example/\evil.example
+  "GET http://one.example HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://one.example/
+  "GET http://two.example?a HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://two.example/?a
+  "GET http://evil.example/a HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 421 
+  "GET http://one.example@evil.example/a HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 421 
+  "OPTIONS * HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://one.example/
+  "CONNECT one.example:443 HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 400 Bad Request
+  "GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n"
+    HTTP/1.1 421 
+  "GET / HTTP/1.1\r\nHost: one.example/evil\r\n\r\n"
+    HTTP/1.1 400 Bad Request
+  "GET / HTTP/1.1\r\nHost: one.example\r\nHost: evil.example\r\n\r\n"
+    HTTP/1.1 400 Bad Request
+  "GET / HTTP/1.1\r\n\r\n"
+    HTTP/1.1 400 Bad Request
+  "GET / HTTP/1.0\r\n\r\n"
+    HTTP/1.1 421 
+  "GET /a\rSet-Cookie:b HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 400 Bad Request
+  "GET /a\nSet-Cookie:b HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 400 Bad Request
+  "GET /a%0d%0aSet-Cookie:b HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://one.example/a%0d%0aSet-Cookie:b
+  "GET /.well-known/acme-challenge/unknown HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 404 Not Found
+  "GET /.well-known/acme-challenge/../../a HTTP/1.1\r\nHost: one.example\r\n\r\n"
+    HTTP/1.1 404 Not Found
+  "GET /double/21 HTTP/1.1\r\nHost: one.example\r\n\r\nGET / HTTP/1.1\r\nHost: one.example\r\nConnection: close\r\n\r\n"
+    HTTP/1.1 308 Permanent Redirect
+    Location: https://one.example/double/21
+run_site: ''
+the ports are closed: true

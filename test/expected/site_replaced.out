@@ -1,0 +1,14 @@
+the first pair: in use true, problem false, logged false
+again: in use true, problem false, logged false
+another certificate: in use true, problem true, logged false
+still: in use true, problem true, logged true
+and still: in use true, problem true, logged true
+its key, for one name: in use true, problem true, logged true
+still: in use true, problem true, logged true
+the first pair again: in use true, problem false, logged false
+an empty certificate, once: in use true, problem true, logged false
+the first pair again: in use true, problem false, logged false
+the first pair: 200 alt-svc h3=":443"; ma=86400 hello
+the second pair is served, and the first isn't: true
+the connection made before: 200 alt-svc h3=":443"; ma=86400 hello
+run_site: ''

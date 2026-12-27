@@ -1,0 +1,8 @@
+without a certificate: unrecognized_name
+HTTP/1.1 308 Permanent Redirect
+Connection: close
+Location: https://one.example/a
+Content-Length: 0
+
+
+run_site: '', in time: true

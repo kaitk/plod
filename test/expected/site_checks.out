@@ -1,0 +1,74 @@
+no names:
+  no problem
+names for a public CA:
+  no problem
+names no public CA issues for:
+  the name 'localhost' is a single label, which no public CA issues for
+  the name 'printer.local' is private, and no public CA issues for it
+  the name 'a.internal' is private, and no public CA issues for it
+  the name 'nas.home.arpa' is private, and no public CA issues for it
+  the name 'home.arpa' is private, and no public CA issues for it
+  the name 'a.test' is private, and no public CA issues for it
+  the name 'A.LOCAL.' is private, and no public CA issues for it
+the same for another directory:
+  no problem
+names that aren't:
+  the name '' isn't a DNS name
+  the name '.' isn't a DNS name
+  the name 'a..b' isn't a DNS name
+  the name 'a b' isn't a DNS name
+  the name '*.one.example' is a wildcard: give each host's name
+  the name '192.0.2.1' is an IP address, which a TLS client never sends as a name
+  the name '2001:db8::1' is an IP address, which a TLS client never sends as a name
+  the name '[::1]' isn't a DNS name
+  the name 'one.example:443' isn't a DNS name
+  the name 'https://one.example' isn't a DNS name
+  the name '-a.example' isn't a DNS name
+  the name 'b??cher.example' isn't a DNS name
+  the name 'a?b.example' isn't a DNS name
+  the name 'one.example..' isn't a DNS name
+a name too long:
+  the name 'a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.a23456789.' isn't a DNS name
+too many names:
+  the names take 6290 bytes together, a line each, of at most 4096
+ports out of range:
+  https_port 0 isn't a port from 1 to 65535
+  http_port 65536 isn't a port from 1 to 65535
+the same port twice:
+  https_port and http_port are the same port
+a directory without TLS, and no such CA file:
+  the CA's directory isn't an https URL: http://ca.example/dir
+  can't read the CA's certificate file none.pem
+files:
+  no problem
+files that cover not every name:
+  the certificate file pair.crt doesn't cover two.example
+  the certificate file pair.crt doesn't cover a.b.two.example
+  the certificate file pair.crt doesn't cover three.example
+files without names:
+  a certificate or key file needs the site's names
+a certificate alone:
+  a certificate file needs a key file
+a key alone:
+  a key file needs a certificate file
+a key alone, without names:
+  a key file needs a certificate file
+  a certificate or key file needs the site's names
+no such certificate:
+  can't read the certificate file none.crt
+no such key:
+  can't read the key file none.key
+a key others can read:
+  other users can read the key file open.key (chmod o-r)
+Config.tls and h3:
+  a site with names sets Config.tls itself
+  a site with names sets Config.h3 itself
+Config.h2c:
+  a site with names can't have Config.h2c
+a Unix socket:
+  a site with names can't listen on a Unix socket
+Config.listeners:
+  a site with names can't have Config.listeners
+a data directory that can't be made:
+  can't make pair.crt/data/acme a private directory
+the ports are closed: true

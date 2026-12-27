@@ -1,0 +1,16 @@
+443 taken: can't bind port PORT+0: Address already in use
+  PORT+0 is open: true
+  PORT+1 is open: false
+  PORT+2 is open: false
+80 taken: can't bind port PORT+1: Address already in use
+  PORT+0 is open: false
+  PORT+1 is open: true
+  PORT+2 is open: false
+a program's own port taken: can't bind port PORT+2: Address already in use
+  PORT+0 is open: false
+  PORT+1 is open: false
+  PORT+2 is open: true
+443 taken over UDP: can't bind UDP port PORT+0: Address already in use
+  PORT+0 is open: false
+  PORT+1 is open: false
+  PORT+2 is open: false

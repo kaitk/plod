@@ -1,0 +1,3 @@
+// ks_set is goose-tls's. A sidecar of the client's own keeps its extern out
+// of package http's, whose JIT library would otherwise need it.
+c_sources = [];
