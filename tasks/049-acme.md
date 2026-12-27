@@ -7,128 +7,116 @@ Caddy does: it listens on 443 and 80, gets a certificate for each name from Let'
 renews it while serving, and redirects plain HTTP. One binary then faces the internet without a
 proxy in front.
 
-The parts exist. [goose-acme](https://github.com/kaitk/goose-acme) `v0.0.7` orders and renews
-certificates on a lane, and its module `acme.serve` hands them to a server's workers.
-`plod.tls` serves with a certificate chooser. What's missing is the wiring: today a program
-would write the plan, the lane, a second thread for port 80, the redirect and the shutdown
-itself. Waddle, a reverse proxy on the same packages, did that wiring in its task 019. Use its
-`waddle.goose` (`order`, `plain_worker`, `redirect`), `proxy/certs.goose` and
-`test/test_acme.py` as the worked example.
+The parts exist: [goose-acme](https://github.com/kaitk/goose-acme) `v0.0.7` orders and renews
+certificates on a lane and hands them to a server's workers, and `plod.tls` serves with a
+certificate chooser. The wiring between them is missing. The two applications built on Plod each
+carry their own copy of part of it: reading certificate files again when they change, choosing
+between TLS and plain HTTP in the worker, and a redirect listener. Move that into Plod.
+
+Those two applications are the only users. Design it fresh, keep nothing for compatibility, and
+move both to it as part of this task.
 
 ## Design
 
-The names and forms below are a proposal. Check them against what Goose allows before building
-on them, and keep the difference from the `README.md` quick start this small:
+A site is a plain struct that the program fills from its own configuration. Plod reads no
+environment variables. The names below are a proposal: check them against what Goose allows.
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.31";
-import tls from "github.com/kaitk/goose-tls@v0.0.11";
-import acme from "github.com/kaitk/goose-acme@v0.0.7";
-import plod from "github.com/kaitk/plod@<tag>";
 import plod.https;
 
 thread_fn worker(cfg: http::Config, site: plod::Site) {
-    let e = plod::serve(cfg, site) { cx => handle(cx) };
-    http::report(e);
+    http::exit_on_error(plod::serve(cfg, site) { cx => handle(cx) });
 }
 
 fn main() {
-    plod::run_site(http::Config { port: 8080, .. }, ["example.com", "www.example.com"], worker);
+    var site = plod::Site { .. };
+    site.names.push("example.com");
+    site.data.append("/var/lib/example");
+    plod::run_site(http::Config { port: 8080, .. }, site, worker);
 }
 ```
 
-- **With names,** the program serves HTTPS on 443 and redirects port 80. `Config.port` is
-  unused.
-- **With no names,** it serves plain HTTP on `Config.port`, with no lane and no OpenSSL work.
-  This is for local development and for running behind a proxy. The same binary does both, so
-  a program can read its names from its own configuration.
-- **A module of its own,** `plod.https`, as `plod.tls` is. A program that doesn't import it
-  builds without goose-acme, goose-tls and OpenSSL, and `Cx` and the request path don't change.
-- **`plod.tls` stays** for a program with certificate files or a chooser of its own.
+| The site has | The program serves |
+|---|---|
+| No names | Plain HTTP on `Config`'s address and port, for local development and behind a proxy |
+| Names | HTTPS on 443, with a certificate for each name from Let's Encrypt, and port 80 |
+| Names, and a certificate and key file | HTTPS on 443 with that pair, read again when it changes, and port 80. For an origin certificate from a CDN, or a private CA |
 
-Each setting goes in the environment, since it belongs to the machine and not the program:
-
-| Variable | Default | Why it can't be inferred |
+| Field | Default | Why it's there |
 |---|---|---|
-| `PLOD_DATA` | `/var/lib/plod` | Where the account key and certificates are kept |
-| `PLOD_ACME_DIRECTORY` | Let's Encrypt | Let's Encrypt's staging service, or Pebble in tests. `SSL_CERT_FILE`, which OpenSSL reads, trusts a private CA |
-| `PLOD_HTTPS_PORT`, `PLOD_HTTP_PORT` | 443, 80 | Tests, and hosts where low ports can't be bound. They change only the bind: redirects name the public 443 |
+| `names` | None | The site |
+| `data` | None, needed for certificates from a CA | Where the account key and certificates are kept. The program has a data directory already |
+| `cert`, `key` | None | Files of the program's own |
+| `https_port`, `http_port` | 443, 80 | Tests, and hosts where low ports can't be bound. They change only the bind: redirects name the public 443 |
+| `directory` | Let's Encrypt | The staging service, or Pebble in tests |
 
-There is no setting for a contact address, the challenge type or the CA's terms. Running the
-program accepts the terms, which the docs say and goose-acme logs when it makes the account.
+Nothing else is set: no contact address, challenge type or terms. Running the program accepts the
+CA's terms, which the docs say and goose-acme logs when it makes the account.
+
+It is a module of its own, `plod.https`. A program that doesn't import it builds without
+goose-acme, goose-tls and OpenSSL, and neither `Cx` nor the request path changes. `plod.tls` stays
+beneath it, for a chooser of the program's own.
 
 ### Behavior
 
-Match Waddle, so that the two behave alike:
-
-- **Challenges:** HTTP-01 first, then TLS-ALPN-01, which goose-acme does by itself. HTTP-01
-  passes a proxy that ends TLS, such as Cloudflare's.
+- **Challenges:** HTTP-01, then TLS-ALPN-01, which goose-acme does by itself.
 - **One certificate a name,** so a `www` without DNS can't block the apex.
-- **A name that isn't the site's,** no name, or one whose certificate isn't there yet is
-  refused in the handshake.
+- **A name without a certificate,** because it isn't the site's or isn't issued yet, is refused in
+  the handshake. With files, every client gets the one pair.
 - **Port 80** answers open challenge tokens, sends a known host to HTTPS with 308 and the same
   target, and gives an unknown host 421. It never runs a route.
 - **A CA that fails** stops neither the start nor the certificates held. Retries back off and
   are logged.
-- **A data directory that can't be written** stops the start. Otherwise each restart would order
-  again until the CA's limits refuse.
-- **Names no public CA issues for** stop the start with a message that offers plain HTTP: IP
-  addresses, single labels such as `localhost`, `.local`, `.internal`, `.home.arpa`, `.test`
-  and wildcards.
+- **What stops the start,** with a message the program can print: a data directory that can't be
+  written, a pair that doesn't load, and names no public CA issues for without files (IP
+  addresses, single labels, `.local`, `.internal`, `.home.arpa`, `.test`). A program's own check of
+  its configuration needs the last two without starting to serve.
+- **A replaced pair** that doesn't load is logged once, and the one in use stays.
 
 ### To settle first
 
-- **The forms of `plod::serve`.** `plod.tls` repeats each form, with `resume`, `mail` and
-  `ended`, for a TLS server. A `plod::Site` should work with all of them without a third copy.
-  If one worker can't serve both plain HTTP and TLS from a single call, say so and choose the
-  smallest alternative.
-- **`run_site` with a worker state.** `plod::run` also takes an `app`, such as a lane's address.
-- **The port argument.** `plod::run` reads the port from the first argument. Decide what that
-  means with names. Refusing it is the simplest.
-- **Two programs on one machine** would share `/var/lib/plod`. Check whether goose-acme's cache
-  allows that. Otherwise the docs must say to set `PLOD_DATA` for each.
-- **Windows.** goose-acme can't make its cache private there. Plain HTTP must work, and names
-  may be refused.
+- **The forms of `plod::serve`.** One application passes `handle, resume, mail` and the other also
+  `ended`. The worker should make one call for plain HTTP and TLS alike. If Goose can't express
+  that without a third copy of every form, choose the smallest alternative.
+- **How `run_site` takes the program's `app`,** and work the program starts beside its workers,
+  such as a metrics listener. One application calls `http::run` itself for this.
+- **Which thread runs port 80,** and how it stops with the rest within `Config.grace_ms`.
 
 ### Leave out
 
-- Certificate files beside automatic ones, and reloading them. A program can do both today with
-  `plod.tls` and `acme::choose`, so add a form only when one needs it.
-- HTTP/3. A route can't wait on it yet.
+- Several sites in one program, and files for some names with a CA for others.
+- HTTP/3, on which a route can't wait yet.
 - A CA of its own for `localhost`, on-demand certificates, wildcards and DNS-01.
-- Proxying, static sites and a config file. Those are Waddle's.
+- Proxying, static sites and a config file.
 
 ### Traps
 
-- goose-acme's lane orders nothing until as many threads as `Plan.workers` have joined. Port
+- goose-acme's lane orders nothing until as many threads as `Plan.workers` have joined, and port
   80's thread counts as one.
 - goose-acme imports goose-http and goose-tls by tag, and a program holds one version of each.
   Moving Plod's pins past goose-acme's needs a goose-acme release first.
+- A server that has only certificates from a CA refuses a client that sends no name, so a health
+  check by address needs plain HTTP, the name, or only a connection.
 - Pebble's certificates lack fields that Python 3.13 checks by default. Clear
   `ssl.VERIFY_X509_STRICT` in a Python client.
 
 ## Acceptance criteria
 
-- [ ] The quick start with names in place of a port gets a certificate for each name from Pebble
-      by HTTP-01, and by TLS-ALPN-01 when port 80 can't be reached
+- [ ] A program that names its site gets a certificate for each name from Pebble by HTTP-01, and
+      by TLS-ALPN-01 when port 80 can't be reached
 - [ ] Certificates are renewed while it serves, without a dropped connection, and found again
       after a restart with the CA down
+- [ ] A certificate file pair is served, and a replaced one without a restart
 - [ ] The same program without names serves plain HTTP and opens neither 443 nor 80
-- [ ] A route that waits on a lane works over it, on both loops
-- [ ] Each behavior above has a test. The ones that need a CA run from a committed script that
-      builds Pebble, as goose-acme's and Waddle's `scripts/pebble.sh` do, and skip without it
-- [ ] A program that doesn't import the module builds without goose-acme and OpenSSL, as
-      `test/tls/without_tls.goose` shows for `plod.tls`, and its cost per request is unchanged
+- [ ] Each behavior above has a test. Those that need a CA run from a committed script that builds
+      Pebble, as goose-acme's `scripts/pebble.sh` does, and skip without it
+- [ ] A program that doesn't import the module builds without goose-acme and OpenSSL, and its cost
+      per request is unchanged
 - [ ] `README.md`, `docs/reference.md` and a tutorial page show it, with the data directory, the
-      ports, running behind Cloudflare (Full (strict), since Flexible loops the redirect) and
-      the CA's terms. `docs/decisions.md` records the choice
-- [ ] A certificate from Let's Encrypt's staging service, for a public name. This needs a host
-      that the name reaches, so it may come after the rest
+      ports, Cloudflare (Full (strict), since Flexible loops the redirect) and the CA's terms.
+      `docs/decisions.md` records the choice
+- [ ] Both applications use it, with their own certificate and redirect code removed
+- [ ] A certificate from Let's Encrypt's staging service, for a public name. This needs a host that
+      the name reaches, so it may come after the rest
 
-## Done before
-
-goose-acme is a package of its own because goose-tls can't depend on an HTTP client, and other
-Goose servers can use it. Its hooks in goose-tls and goose-http are in place. A Plod server got
-and renewed a certificate from Pebble through a chooser on 2026-10-22, by hand and not committed.
-goose-acme's own tests cover its cache layout and file modes. For the earlier plan, see
-`git show f89613b7:tasks/049-acme.md`.
+The earlier plan, for building goose-acme itself, is in `git show f89613b7:tasks/049-acme.md`.
