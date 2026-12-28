@@ -1,7 +1,7 @@
 // plod::timed: the Server-Timing field, its value padded to a fixed width,
 // and nothing added when nothing was written.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 import expect from "../";
 import common;

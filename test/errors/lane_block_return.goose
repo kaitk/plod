@@ -1,7 +1,7 @@
 // error: job_must_not_return_out_of_lane
 // A lane's block can't return out of plod::lane, which would end its thread.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 
 enum Writes { Create { project: i64 } }

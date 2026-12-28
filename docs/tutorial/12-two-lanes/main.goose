@@ -8,7 +8,7 @@
 //   curl -s -X POST 'localhost:8080/v1/projects/1/members?user=3'
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../../";
 import db from "../db/";
 

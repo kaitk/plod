@@ -1,7 +1,7 @@
 // plod::body beside plod::body_in_pieces, before it and after it: the
 // second read fails with body_already_read.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 import expect from "../";
 import common;

@@ -88,7 +88,7 @@ A module of its own, `rest.shared` (`shared.goose`), which `rest` doesn't import
 The program:
 
 ```rust
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import rest from "github.com/kaitk/goose-rest@<tag>";
 import rest.shared;
 

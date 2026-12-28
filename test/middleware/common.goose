@@ -2,7 +2,7 @@
 // a route behind CORS and Server-Timing that answers at a later call: at
 // WAKE, at TIMEOUT, or at a body's END.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 import expect from "../";
 

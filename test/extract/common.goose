@@ -1,7 +1,7 @@
 // What the extractors' tests share: a context to call a route with, the
 // route that answers with what an extractor read, and the requests.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 import expect from "../";
 

@@ -2,7 +2,7 @@
 // A thread that takes the writer lane's jobs, but runs only the reports
 // lane's: plod::lane gives each job as a Writes, which no run takes.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 
 enum Writes { Create { project: i64 } }

@@ -6,8 +6,8 @@
 // got of them.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
-import tls from "github.com/kaitk/goose-tls@bf2d6f471fd79b9391834226e51a39e3b308cf2d";
+import http from "github.com/kaitk/goose-http@v0.9.0";
+import tls from "github.com/kaitk/goose-tls@v0.0.12";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "../../";
 import expect from "../";

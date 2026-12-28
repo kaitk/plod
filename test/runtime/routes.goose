@@ -6,7 +6,7 @@
 // OPTIONS, 501, and 400 for a dot-segment. Each answer is printed whole but
 // for its body, so a second answer appended would show.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 import expect from "../";
 

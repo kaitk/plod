@@ -1,7 +1,7 @@
 // plod gen's errors for a document it can't read: another OpenAPI
 // version, no schemas, and JSON that doesn't parse.
 import std;
-import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import http from "github.com/kaitk/goose-http@v0.9.0";
 import plod from "../../";
 import plod.gen.gen;
 import common;
