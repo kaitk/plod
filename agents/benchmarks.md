@@ -18,3 +18,6 @@
   left the instruction count unchanged cost 12% in cycles on a loop that takes a byte at a
   time (2026-10-20). Scan such loops 16 bytes at a time with std's `find_any` and a
   `ByteSet`, in place of building with alignment flags.
+- Compare two versions built from folders whose paths have several lengths. A program holds its
+  sources' paths, so the length moves its constants: one version of `bench/routes/hand60.goose` took
+  110 instructions a request more, 1%, with the same machine code (2026-12-28).
