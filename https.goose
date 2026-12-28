@@ -409,6 +409,9 @@ fn check_pair(site: const Serving&, cert: const u8[:], key: const u8[:], used: u
     var now: u8[>..] = [];
     let ctx, bad = read_pair(cert, key, site.names, now, used);
     let why = if tls::ok(ctx) { publish_pair(site.table, site.names, ctx) } else { copy(bad) };
+    // Some of the names may have ctx now: the next check sets them all, whatever
+    // the files are by then.
+    if tls::ok(ctx) && why.len > 0 { used.clear(); }
     if why.len == 0 {
         told.clear();
         if tls::ok(ctx) {
@@ -457,12 +460,12 @@ fn read_pair(cert: const u8[:], key: const u8[:], names: const u8[:], pair: u8[>
 // names it isn't set for, a line each, or "".
 fn publish_pair(table: tls::Table, names: const u8[:], ctx: tls::Context) -> u8[>..] {
     var why: u8[>..] = [];
-    if tls::not_after(ctx) < time() as i64 { write_line("plod: the certificate file's certificate has expired"); }
     each_split(names, '\n') {
         if it.len > 0 && !tls::set_certificate(table, it, ctx) {
             problem(why, str("the certificate can't be set for ", it, ": ", tls::error_text()));
         }
     };
+    if why.len == 0 && tls::not_after(ctx) < time() as i64 { write_line("plod: the certificate file's certificate has expired"); }
     tls::free(ctx);
     return why;
 }
