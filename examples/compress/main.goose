@@ -11,7 +11,7 @@
 //   curl -s --compressed -D - 'localhost:8080/v1/events?limit=100'
 //   curl -s --compressed -D - 'localhost:8080/v1/export?limit=1000'
 import std;
-import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
 import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import plod from "../../";
 import plod.compression;

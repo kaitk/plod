@@ -9,7 +9,7 @@
 //   curl -s -X PUT -H 'X-User: 1' 'localhost:8080/v1/projects/1/tasks/3/assignee?user=2'
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
 import plod from "../../../";
 import db from "../db/";
 import .database;

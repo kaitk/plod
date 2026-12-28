@@ -1,7 +1,7 @@
 // An array that a body within its route's limit can fill with more than
 // 256 MB is refused, and one that can't isn't.
 import std;
-import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
 import plod from "../../";
 import plod.gen.gen;
 import common;

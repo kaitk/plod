@@ -6,7 +6,7 @@ namespace plod;
 import std;
 import json;
 import os;
-import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
 
 // A request's context: its head, its body, where its answer goes, the
 // application's request state, which goose-http keeps in the

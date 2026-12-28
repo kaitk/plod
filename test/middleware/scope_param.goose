@@ -3,7 +3,7 @@
 // nested parameters, 404, 405, and OPTIONS inside, and the path after the
 // block.
 import std;
-import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
 import plod from "../../";
 import expect from "../";
 import common;

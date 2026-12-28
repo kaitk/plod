@@ -2,7 +2,7 @@
 // is 1048576 code points of 4 bytes, or 4194304 in a format that's ASCII. A
 // parameter is a slice of the request, with no buffer, so it has no such limit.
 import std;
-import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
 import plod from "../../";
 import plod.gen.gen;
 import common;

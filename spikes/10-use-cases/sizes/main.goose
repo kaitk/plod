@@ -2,7 +2,7 @@
 // when the use case's variant, the job, waits in cx.state. Sizes are of the
 // packed layout (spec C.2), from bytes_of a one-element array.
 import std;
-import http from "github.com/kaitk/goose-http@08dc25822a9d268920d6f2a0be798803655bbc09";
+import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
 import plod from "../../../";
 
 // docs/best-practices/lanes/app.goose's state: steps, no payload.
