@@ -3,7 +3,7 @@
 // program needs goose-compress, which its root file declares at the tag this
 // file names:
 //
-//   import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+//   import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 //   import compress from "github.com/kaitk/goose-compress@v0.1.8";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.grpc;
@@ -11,7 +11,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import .grpc;
 

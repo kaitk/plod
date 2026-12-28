@@ -3,7 +3,7 @@
 // and given back once when the wait ends, however it ends. After each event,
 // Conn ends the wait as goose-http's call does, and the promise must agree.
 import std;
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import plod from "../../";
 import expect from "../";
 

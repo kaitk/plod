@@ -219,8 +219,8 @@ use them, declare goose-tls in the root file at the reference goose-http's `tls.
 names, import the module, and give each worker goose-http's `http::TlsServer`:
 
 ```rust
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
-import tls from "github.com/kaitk/goose-tls@05807d55ed493c47ff70e686040b8aac9680e09f";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import tls from "github.com/kaitk/goose-tls@bf2d6f471fd79b9391834226e51a39e3b308cf2d";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.tls;
 
@@ -305,9 +305,9 @@ isn't imported by `plod`, so a program without it builds without goose-acme, goo
 OpenSSL. The root file declares goose-tls, goose-acme, and goose-hash beside goose-http:
 
 ```rust
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
-import tls from "github.com/kaitk/goose-tls@05807d55ed493c47ff70e686040b8aac9680e09f";
-import acme from "github.com/kaitk/goose-acme@eb2911a3e0505784eac9897c6cbe857de6f4774f";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import tls from "github.com/kaitk/goose-tls@bf2d6f471fd79b9391834226e51a39e3b308cf2d";
+import acme from "github.com/kaitk/goose-acme@73a73f13ded0a5905517aec69e3aa44f321a0491";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.https;
@@ -534,7 +534,7 @@ the root file at the tag goose-http's `compression.goose` names, and import the
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.compression;
@@ -715,7 +715,7 @@ them, declare goose-hash in the root file at the tag `jwt.goose` names, and impo
 module:
 
 ```rust
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.jwt;
@@ -1352,7 +1352,7 @@ goose-hash in the root file at the tag goose-http's `websocket.goose` names, imp
 module, and keep the connection's `http::WebSocket` in the request state:
 
 ```rust
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.websocket;
@@ -1731,7 +1731,7 @@ block, which reads the value with the call for the field's type into the program
 struct and arrays:
 
 ```rust
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import plod from "github.com/kaitk/plod@<tag>";
 import plod.protobuf;
 

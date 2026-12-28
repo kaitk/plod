@@ -4,7 +4,7 @@
 // lane. And what the reply carries back of the job. Sizes are of the packed
 // layout (spec C.2), from bytes_of a one-element array.
 import std;
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import plod from "../../../";
 
 // Spike 10's states: docs/best-practices/lanes/app.goose's steps, the one

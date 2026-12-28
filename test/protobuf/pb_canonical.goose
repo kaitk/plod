@@ -1,7 +1,7 @@
 // plod's protobuf writers against the encodings protobuf's encoding guide
 // gives, each read back, and HttpArena's SumRequest { a: 1, b: 2 }.
 import std;
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import plod from "../../";
 import plod.protobuf;
 import expect from "../";

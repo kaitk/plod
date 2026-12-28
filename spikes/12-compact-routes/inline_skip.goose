@@ -8,7 +8,7 @@
 //   goose -O2 -o inline_skip.c inline_skip.goose
 //   grep -E '^static .*_g[0-9]*\(' inline_skip.c | grep -v ';'
 import std;
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
 import plod from "../../";
 
 struct Item { id: i64, owner: i64 }

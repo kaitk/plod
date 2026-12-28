@@ -2,9 +2,9 @@
 // and port, with neither of the site's ports opened, no certificate and no 421.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
-import tls from "github.com/kaitk/goose-tls@05807d55ed493c47ff70e686040b8aac9680e09f";
-import acme from "github.com/kaitk/goose-acme@eb2911a3e0505784eac9897c6cbe857de6f4774f";
+import http from "github.com/kaitk/goose-http@ebaf7e5746b363c35f2c405aa1518a08b13b5cef";
+import tls from "github.com/kaitk/goose-tls@bf2d6f471fd79b9391834226e51a39e3b308cf2d";
+import acme from "github.com/kaitk/goose-acme@73a73f13ded0a5905517aec69e3aa44f321a0491";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "../../";
 import expect from "../";
