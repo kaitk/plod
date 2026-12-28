@@ -1,6 +1,6 @@
 # 049: HTTPS by default for a named site
 
-Status: in-progress. Built and tested on branches; the releases and the staging check remain.
+Status: in-progress. Built, tested and released; the staging check remains.
 
 A Plod program that names its site should serve it over HTTPS with nothing else to set up, as
 Caddy does: it listens on 443 and 80, gets a certificate for each name from Let's Encrypt,
@@ -153,7 +153,9 @@ With goose-acme `v0.0.7`, goose-http `v0.8.31` and goose-tls `v0.0.11`, on macOS
 
 ## Results
 
-Checked 2026-12-28, with goose-tls, goose-http and goose-acme pinned by commit.
+Checked 2026-12-28, with goose-tls, goose-http and goose-acme pinned by commit, and the tests
+again with the releases: goose-tls `v0.0.12`, goose-http `v0.9.0`, goose-acme `v0.0.8` and Plod
+`v0.7.0`.
 
 - **Tests:** `scripts/test.sh` and `scripts/pebble.sh` pass on macOS arm64. goose-http's tests pass
   there and on Linux arm64, with aioquic as the HTTP/3 client on both loops. Both applications'
@@ -186,7 +188,7 @@ Checked 2026-12-28, with goose-tls, goose-http and goose-acme pinned by commit.
       ports, Cloudflare (Full (strict), since Flexible loops the redirect) and the CA's terms.
       `docs/decisions.md` records the choice
 - [x] Both applications use it, with their own certificate and redirect code removed
-- [ ] goose-tls, goose-http, goose-acme and Plod are released in that order, and every pin by
+- [x] goose-tls, goose-http, goose-acme and Plod are released in that order, and every pin by
       commit is a release tag
 - [ ] A certificate from Let's Encrypt's staging service, for a public name. This needs a host that
       the name reaches, so it may come after the rest
