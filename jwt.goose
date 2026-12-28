@@ -3,7 +3,7 @@
 // that imports this module needs goose-hash, for HMAC-SHA-256, which its
 // root file declares at the tag below:
 //
-//   import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
+//   import http from "github.com/kaitk/goose-http@3bf5c0cd92f0201bc9d2088ae4c16ce6562865fb";
 //   import hash from "github.com/kaitk/goose-hash@v0.0.10";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.jwt;

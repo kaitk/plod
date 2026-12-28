@@ -3,9 +3,9 @@
 // be written, after which its ports are closed again.
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
+import http from "github.com/kaitk/goose-http@3bf5c0cd92f0201bc9d2088ae4c16ce6562865fb";
 import tls from "github.com/kaitk/goose-tls@05807d55ed493c47ff70e686040b8aac9680e09f";
-import acme from "github.com/kaitk/goose-acme@ba96a55bf170569f5ebc6f6052527d351e133f65";
+import acme from "github.com/kaitk/goose-acme@77cc4257f53c353f5b4f6d155825f8f7b3992cbb";
 import hash from "github.com/kaitk/goose-hash@v0.0.10";
 import plod from "../../";
 import expect from "../";

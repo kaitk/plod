@@ -2,7 +2,7 @@
 // error it must give, or the code it must write. The code it writes is
 // tested by test/generated/ and by scripts/test.sh's golden files.
 import std;
-import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
+import http from "github.com/kaitk/goose-http@3bf5c0cd92f0201bc9d2088ae4c16ce6562865fb";
 import plod from "../../";
 import plod.gen.gen;
 

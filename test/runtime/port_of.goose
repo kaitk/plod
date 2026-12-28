@@ -1,7 +1,7 @@
 // plod::port_of, which plod::run reads the port argument with: a port from 1 to
 // 65535, and 0, which plod::run refuses, for anything else.
 import std;
-import http from "github.com/kaitk/goose-http@2e41edcb1b0f717c3b00cc63fc1dbe6187587e05";
+import http from "github.com/kaitk/goose-http@3bf5c0cd92f0201bc9d2088ae4c16ce6562865fb";
 import plod from "../../";
 
 fn main() {
