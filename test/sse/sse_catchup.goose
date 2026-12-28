@@ -3,7 +3,7 @@
 // begins with more to send wakes itself to continue the catch-up at once,
 // and a call that sends without pausing again gets MORE next.
 import std;
-import http from "github.com/kaitk/goose-http@3bf5c0cd92f0201bc9d2088ae4c16ce6562865fb";
+import http from "github.com/kaitk/goose-http@4962ed28dc69e577d7ad84497bbc8a8a0917195b";
 import plod from "../../";
 import expect from "../";
 import common;
