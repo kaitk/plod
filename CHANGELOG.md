@@ -3,6 +3,44 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.7.0 (2026-12-28)
+
+HTTPS by default for a program that names its site, with no proxy in front, and routes that
+wait over HTTP/3. goose-http `v0.9.0`, from `v0.8.31`, and goose-tls `v0.0.12`, from
+`v0.0.11`. Built with Goose `v2026.6`, and goose-compress `v0.1.8` and goose-hash `v0.0.10`,
+as before.
+
+Breaking, and what a program changes:
+
+- `plod::h3_server(fresh)` takes no context, and nothing is released after `plod::serve`:
+  HTTP/3's connections use the TLS server's context and chooser. Drop the first argument
+  and the `http::release(h3)`.
+- A program with a chooser of its own returns a `bool` from `http::tls_hello`: true to go
+  on, and false to refuse the client.
+- A stop is final: after `http::stop()`, the process's loops don't serve again.
+
+Added:
+
+- `plod.https`, a module that serves the hosts a program names in a `plod::Site`: HTTP/1.1,
+  HTTP/2, and HTTP/3 on port 443, with a certificate for each name from Let's Encrypt, or a
+  pair of files read again when they change, and port 80, which redirects and answers the
+  CA's challenges. Without names, the same program serves plain HTTP. `plod::run_site` runs
+  it, `plod::serve` takes its `plod::Serving` in a worker, and `plod::check_site` finds the
+  problems with a site's settings. A program that imports it declares goose-tls `v0.0.12`,
+  goose-acme `v0.0.8`, and goose-hash `v0.0.10`, and builds with OpenSSL. Not on Windows
+  ([tutorial](docs/tutorial/18-https.md), [reference](docs/reference.md#14-a-site-with-https)).
+- Routes wait over HTTP/3 as they do over HTTP/2: `plod::ask`, `cx.pause`, and
+  `cx.after_pass` failed there with 503.
+
+Changed, by goose-http
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.9.0/CHANGELOG.md)):
+
+- `http::Config.memory_budget` covers what HTTP/3's clients hold, in one share with TCP's.
+- An HTTP/3 stream whose client holds its response for `Config.write_ms` is reset, and a
+  flood of new or reset HTTP/3 connections and requests is limited.
+- `http::open_listeners(cfg)`, called in main, finds a port that can't be had before any
+  worker starts.
+
 ## v0.6.10 (2026-12-26)
 
 Redirects, and goose-http `v0.8.31`, from `v0.8.28`, with which Linux programs no longer

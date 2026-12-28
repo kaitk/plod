@@ -119,8 +119,8 @@ a program also needs a C compiler:
 Save this as `hello.goose`:
 
 ```rust
-import http from "github.com/kaitk/goose-http@v0.8.31";
-import plod from "github.com/kaitk/plod@v0.6.10";
+import http from "github.com/kaitk/goose-http@v0.9.0";
+import plod from "github.com/kaitk/plod@v0.7.0";
 
 fn handle(cx) {
     cx.routes() { cx =>
