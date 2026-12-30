@@ -3,6 +3,23 @@
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 Plod was named goose-rest up to `v0.3.4`; the entries before `v0.4.0` keep that name.
 
+## v0.7.1 (2026-12-30)
+
+goose-http `v0.10.0`, from `v0.9.0`, and goose-acme `v0.0.9`, from `v0.0.8`. No program
+changes its code but its pins. Built with Goose `v2026.6`, and goose-compress `v0.1.8`,
+goose-hash `v0.0.10`, and goose-tls `v0.0.12`, as before.
+
+Changed, by goose-http
+([its changelog](https://github.com/kaitk/goose-http/blob/v0.10.0/CHANGELOG.md)):
+
+- With `http::Config.max_trusted` and `http::trust(out)`, clients that a handler knows keep
+  their TCP connections at `max_conns`, and others give way. Off by default.
+- With `http::Config.head_first`, a handler gets a request's head before its body, and can
+  refuse at once. Off by default.
+- On h2, a handler that answered before the request's body ended gets no more of it.
+- At `max_conns`, `serve_epoll` with several listeners takes waiting clients from each in
+  turn.
+
 ## v0.7.0 (2026-12-28)
 
 HTTPS by default for a program that names its site, with no proxy in front, and routes that
