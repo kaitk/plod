@@ -1,5 +1,5 @@
 import std;
-import http from "github.com/kaitk/goose-http@v0.9.0";
+import http from "github.com/kaitk/goose-http@v0.10.0";
 import compress from "github.com/kaitk/goose-compress@v0.1.8";
 import plod from "../../";
 import plod.compression;

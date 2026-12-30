@@ -2,7 +2,7 @@
 // Plod: plod::try_ask there finds no room, as at goose-http's own CLOSED,
 // and sends no job.
 import std;
-import http from "github.com/kaitk/goose-http@v0.9.0";
+import http from "github.com/kaitk/goose-http@v0.10.0";
 import plod from "../../";
 import expect from "../";
 

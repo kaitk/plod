@@ -4,7 +4,7 @@
 namespace plod;
 
 import std;
-import http from "github.com/kaitk/goose-http@v0.9.0";
+import http from "github.com/kaitk/goose-http@v0.10.0";
 
 // A request that has ended, as ended gets it. Its slices last until ended
 // returns.

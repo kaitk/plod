@@ -3,7 +3,7 @@
 // struct and arrays of the program's own, and written again to the same
 // bytes.
 import std;
-import http from "github.com/kaitk/goose-http@v0.9.0";
+import http from "github.com/kaitk/goose-http@v0.10.0";
 import plod from "../../";
 import plod.protobuf;
 import expect from "../";

@@ -21,9 +21,9 @@
 // goose-hash, which its root file declares at the references goose-http and
 // goose-acme name:
 //
-//   import http from "github.com/kaitk/goose-http@v0.9.0";
+//   import http from "github.com/kaitk/goose-http@v0.10.0";
 //   import tls from "github.com/kaitk/goose-tls@v0.0.12";
-//   import acme from "github.com/kaitk/goose-acme@v0.0.8";
+//   import acme from "github.com/kaitk/goose-acme@v0.0.9";
 //   import hash from "github.com/kaitk/goose-hash@v0.0.10";
 //   import plod from "github.com/kaitk/plod@<tag>";
 //   import plod.https;
@@ -31,9 +31,9 @@ namespace plod;
 
 import std;
 import os;
-import http from "github.com/kaitk/goose-http@v0.9.0";
+import http from "github.com/kaitk/goose-http@v0.10.0";
 import tls from "github.com/kaitk/goose-tls@v0.0.12";
-import acme from "github.com/kaitk/goose-acme@v0.0.8";
+import acme from "github.com/kaitk/goose-acme@v0.0.9";
 import http.tls;
 import http.h3;
 import acme.serve;

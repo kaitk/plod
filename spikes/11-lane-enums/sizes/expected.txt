@@ -1,11 +1,11 @@
-tier M (NoState): state 1, Slot 59, Exchange 203, RingConn 250; 250 KB per 1,000 connections
-tiers C and D (Heavy): state 9, Slot 67, Exchange 211, RingConn 258; 258 KB per 1,000 connections
-lanes, Waiting: state 1, Slot 59, Exchange 203, RingConn 250; 250 KB per 1,000 connections
-spike 10, Use with the sign-in's text: state 131, Slot 189, Exchange 333, RingConn 380; 380 KB per 1,000 connections
-spike 10, Use with ids only: state 25, Slot 83, Exchange 227, RingConn 274; 274 KB per 1,000 connections
-spike 11, the lane's mark: state 1, Slot 59, Exchange 203, RingConn 250; 250 KB per 1,000 connections
-spike 11, an outer enum holding the job: state 132, Slot 190, Exchange 334, RingConn 381; 381 KB per 1,000 connections
-spike 11, a field per lane: state 165, Slot 223, Exchange 367, RingConn 414; 414 KB per 1,000 connections
+tier M (NoState): state 1, Slot 59, Exchange 207, RingConn 254; 254 KB per 1,000 connections
+tiers C and D (Heavy): state 9, Slot 67, Exchange 215, RingConn 262; 262 KB per 1,000 connections
+lanes, Waiting: state 1, Slot 59, Exchange 207, RingConn 254; 254 KB per 1,000 connections
+spike 10, Use with the sign-in's text: state 131, Slot 189, Exchange 337, RingConn 384; 384 KB per 1,000 connections
+spike 10, Use with ids only: state 25, Slot 83, Exchange 231, RingConn 278; 278 KB per 1,000 connections
+spike 11, the lane's mark: state 1, Slot 59, Exchange 207, RingConn 254; 254 KB per 1,000 connections
+spike 11, an outer enum holding the job: state 132, Slot 190, Exchange 338, RingConn 385; 385 KB per 1,000 connections
+spike 11, a field per lane: state 165, Slot 223, Exchange 371, RingConn 418; 418 KB per 1,000 connections
 spike 10's Use: Ask image 157 bytes, echo 135 bytes
 Writes: Ask image 50 bytes, echo 28 bytes
 Reports: Ask image 34 bytes, echo 12 bytes

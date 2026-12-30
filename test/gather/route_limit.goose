@@ -3,7 +3,7 @@
 // once it passes the limit (closing the connection), and a whole body that
 // arrived with the head before the block runs.
 import std;
-import http from "github.com/kaitk/goose-http@v0.9.0";
+import http from "github.com/kaitk/goose-http@v0.10.0";
 import plod from "../../";
 import expect from "../";
 import common;

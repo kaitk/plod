@@ -3,7 +3,7 @@
 //
 //   goose docs/tutorial/05-schema/test.goose
 import std;
-import http from "github.com/kaitk/goose-http@v0.9.0";
+import http from "github.com/kaitk/goose-http@v0.10.0";
 import plod from "../../../";
 import plod.response;
 import .api_gen;
